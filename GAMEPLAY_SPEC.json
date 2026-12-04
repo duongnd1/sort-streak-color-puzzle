@@ -27,9 +27,9 @@
     "action": ["sourceRope", "sourceStartIndex", "destinationRope"],
     "indexing": "zero-based from the anchored root in C#",
     "verifiedEngine": "VerifiedBoard.Inspect, Execute, MovesAvailable, Undo, Solve",
-    "verifiedScope": ["ordinary suffix moves", "single compatible full pot and non-cascading arrival", "known-color root reveal in HF-01-equivalent state", "locked endpoint rejection", "one matching collect_type lock at threshold one"],
-    "unsupported": ["Root Swap", "direct hidden selection", "unknown hidden color", "collect_count transition", "same-color multiple unlock", "cascade", "marker x", "final collection with pending arrivals"],
-    "solverScope": "Ordinary supported states only; budget exhaustion and unsupported branches do not establish unsolvability",
+    "verifiedScope": ["R01–R05 ordinary visible suffix movement", "R06–R09 single compatible full pot and non-cascading arrival", "archived HF-01, IN-02/03 and POT-01 scoped transitions", "DESIGN_APPROVED D01–D10 including masks and typed/count locks"],
+    "unsupported": ["Root Swap", "direct hidden selection", "covered destination boundary", "unknown hidden color", "automatic collection while covered", "locked incoming ropes", "fully hidden rope", "cascade", "marker x", "final collection with pending arrivals"],
+    "solverScope": "Full-information search executes D05–D10 through the shared validator. Covered choice boundaries remain guarded, and search limits do not establish unsolvability.",
     "solverStrategy": "Deterministic best-first, exact canonical keys modulo rope permutation, original indices retained for replay. No shortest-path guarantee.",
     "snapshot": "Engine BoardSnapshot v1 preserves goal, cups, rope order and metadata, covered configured colors, incoming queue and cursor. Loads start a new Undo history.",
     "difficulty": "VerifiedDifficulty.Measure. Opening classifications are profile-scoped and counts are exact only with complete coverage. Depth, branching and forced moves refer to the replayed witness. DeadlockKnown distinguishes unknown no-move states from verified local deadlocks. Witness branching and forced counts are lower bounds when guarded alternatives exist.",
@@ -40,7 +40,7 @@
     "asset": "Assets/Resources/Levels/PilotMainLevelBank.json",
     "entry": "Play / Verified Gameplay Preview / Pilot levels",
     "ruleVersion": "DESIGN-D01-D04",
-    "scope": "Ordinary supported states with declared arrivals, plus Pilot 6 exercising the already supported HF-01 root reveal and matching collect-type lock. No rule added for fully hidden ropes or special arrivals. Preview Tests uses a validated witness when ordinary Solver cannot enter an effects state.",
+    "scope": "Ordinary supported states with declared arrivals, plus Pilot 6 exercising the already supported HF-01 root reveal and matching collect-type lock. One covered-flower arrival is available in a Preview fixture. Fully invisible ropes are unresolved. Preview Tests uses a validated witness when ordinary Solver cannot enter an effects state.",
     "acceptance": ["SOLVABILITY_PASS", "PROVISIONAL_DIFFICULTY", "NOT_TESTED_PLAY_MODE"],
     "difficultyProfile": "apk-analysis/pilot-difficulty-targets.json",
     "metrics": "Opening counts refer to the supported profile; winning ratios and witness branching are lower bounds wherever decisions are unresolved. Critical depth is the earliest constrained observation in sampled traces, estimated rather than a minimum proof. Undo recovery reports a demonstrated upper bound to a replayable prefix when a sampled local deadlock exists.",
@@ -50,7 +50,15 @@
     {"id":"D01","source":"DESIGN_APPROVED","rule":"Full monochrome neutral columns stay active; the move commits without collection, progress or arrival. Ordinary legal moves may remove flowers."},
     {"id":"D02","source":"DESIGN_APPROVED","rule":"Full monochrome wrong-target columns stay active without collection, progress or arrival. A full visible matching pot still follows the APK-verified collection branch within its observed scope."},
     {"id":"D03","source":"DESIGN_APPROVED","rule":"Arrival keeps its own configured capacity; missing required arrival data yields INVALID_CONFIG. Immediate matching-pot cascade and final collection with pending arrivals remain UNKNOWN."},
-    {"id":"D04","source":"DESIGN_APPROVED","rule":"After clearing the configured Pilot unlock level, append one free neutral empty rope using the current level capacity. Undo restores use."}
+    {"id":"D04","source":"DESIGN_APPROVED","rule":"After clearing the configured Pilot unlock level, append one free neutral empty rope using the current level capacity. Undo restores use."},
+    {"id":"D05","source":"DESIGN_APPROVED","rule":"Reveal the covered flower newly exposed at the source free end by a valid transition if its configured color is known."},
+    {"id":"D06","source":"DESIGN_APPROVED","rule":"Each flower retains an independent mask."},
+    {"id":"D07","source":"DESIGN_APPROVED","rule":"A legal segment carries masks and configured colors without revealing them just because the segment moved. Covered cut and covered destination boundary remain guarded."},
+    {"id":"D08","source":"DESIGN_APPROVED","rule":"An unlocked incoming column preserves its declared masks. Arrival does not reveal or collect masked flowers."},
+    {"id":"D09","source":"DESIGN_APPROVED","rule":"Collect-count locks open after the total valid collections from the start reach the threshold."},
+    {"id":"D10","source":"DESIGN_APPROVED","rule":"After a valid collection, open all initial locks of the matching color whose matching-color collection counter reaches the configured threshold. Preserve color counts in Undo and snapshots."},
+    {"id":"D11","source":"UNKNOWN","rule":"Locked incoming rope remains unsupported."},
+    {"id":"D12","source":"UNKNOWN","rule":"A wholly invisible rope is not defined by the flower mask model."}
   ],
   "crossBuildEvidence": {
     "referenceBuild": 381,
@@ -64,5 +72,63 @@
     {"id":"P0-NEUTRAL-FULL","status":"APK_RUNTIME_UNKNOWN","setup":"Visible ordinary neutral pot one slot short, uniform flowers; source supplies the last matching flower, no other completion, lock or hidden effect.","observe":"Whether drop is rejected, column is retained or retargeted, or cup collects; record cup delta, rope identity and queue cursor or arrival."},
     {"id":"P0-WRONG-TARGET-FULL","status":"APK_RUNTIME_UNKNOWN","setup":"Same isolation as neutral case, but destination pot has an explicit target different from the uniform flower color.","observe":"Whether drop is rejected, full column remains movable, target changes, or cup collects; record cup delta and arrival."},
     {"id":"P0-ARRIVAL-CAPACITY","status":"APK_RUNTIME_UNKNOWN","setup":"Collect a normal pot of capacity M; next verified queue item is ordinary, non-full, with configured capacity N < M; exclude final win, locks and cascade.","observe":"Confirm arrival and queue identity. On the new rope first attempt its N-count free slots plus one (still within M), then from identical state exactly its N-count free slots. Record commit, occupancy and collection effects."}
-  ]
+  ],
+  "apkLevelDesignAudit": {"build":381,"scope":"observational evidence only, not normative rules for Unity","architecture":"predefined records plus tag-bearing variant selection, chapter experiment and effective patches","generatorReadiness":"READY_FOR_PROTOTYPE_BLOCKED_EQUIVALENCE","referenceProfile":"apk-analysis/apk-main-1-23-reference-profile.json","dna":"apk-analysis/apk-level-design-dna.json","audit":"apk-analysis/apk-level-design-audit.md"},
+  "dnaPilot": {
+    "asset":"Assets/Resources/Levels/PilotMainLevelBankDna.json",
+    "entry":"Play / Verified Gameplay Preview / Pilot levels / APK DNA Pilot",
+    "reference":"APK 1.0.10 build 381, 77 static records / 49 unique IDs plus partial effective configurations",
+    "scope":"Original generated layouts 1–23; existing 24–25 retained as provisional. Separate Add Rope preview unlock key.",
+    "mechanics":"Level 6 demonstrates the supported hidden root reveal and Level 8 demonstrates it with one matching collect_type lock. Other APK patterns including generic hidden arrivals, count locks and fully covered ropes remain outside the production profile.",
+    "validation":"Reference ranges guide ranking. Phase statistics are computed from replayed witnesses and bounded alternate branches with complete state available. Player-information difficulty and APK runtime equivalence remain unmeasured.",
+    "gate":{"solvability":"PASS","structuralProfile":"21/23","mechanicProfile":"4/23","difficulty":"REFERENCE_DIFFICULTY_PROVISIONAL","integration":"NOT_TESTED","finalAcceptance":"PROVISIONAL"}
+  },
+  "mechanicCoverageCheckpoint": {
+    "coveredArrival": {"status":"APK_VERIFIED_IN_SCOPE","evidence":["POT-01","HF-08"],"scope":"Unlocked targeted capacity-six column, full with one known covered marker at serialized index 1. Placement on the right preserves the cover. No new interaction or reveal semantics are assumed."},
+    "typedLockSearch": {"status":"HEADLESS_VERIFIED","scope":"Distinct matching collect_type locks at threshold one. Full-information search preserves indexed state and masks. Live Hint uses a replay-validated guide while covered colors are present."},
+    "unknown": ["Reveal outside HF-01 including general non-root and multiple covers", "Post-arrival actions on other hidden patterns", "Locks in the incoming queue", "collect_count threshold timing and counter scope", "Simultaneous unlock of several same-color locks", "Fully hidden rope visibility and action semantics"],
+    "checkpoint":"apk-analysis/PilotMainLevelBankDna.pre-coverage.json",
+    "report":"apk-analysis/apk-dna-pilot-coverage.json"
+  },
+  "hiddenLockVerifiedTransfers": {
+    "IN-02":{"status":"APK_VERIFIED_IN_SCOPE","rule":"Visible C leaves the observed six-slot source AB?AC and completes the five-C pot. The remaining AB?A retains its cover, including during collection and matching type-lock resolution."},
+    "IN-03":{"status":"APK_VERIFIED_IN_SCOPE","rule":"A visible matching pair can enter the observed target ?OOO. The configured root remains covered at six flowers and prevents collection in this scope."},
+    "search":"Indexed covered states and the shared validator. Player-facing hints use validated fixture/witness actions while covers remain.",
+    "unknown":["Non-root and multiple reveals","Moving a segment containing covers","Locked arrivals","Count lock crossing and scope","Simultaneous same-color unlock","Fully hidden rope"],
+    "checkpoint":"apk-analysis/PilotMainLevelBankDna.pre-hidden-lock.json",
+    "evidence":"apk-analysis/apk-dna-hidden-lock-evidence.json"
+  },
+  "dnaPilotV2": {
+    "asset":"Assets/Resources/Levels/PilotMainLevelBankDnaV2.json",
+    "entry":"Play / Verified Gameplay Preview / Pilot levels / DNA V2",
+    "rules":"DESIGN-D01-D10, with D05–D10 distinguished from archived APK evidence",
+    "reference":"Generate from one packaged or partial effective variant at a time. Missing runtime queue suffixes remain unknown.",
+    "gate":{"solvability":"25/25","structural":"21/23","selectedMechanics":"5/23 including four retained scope passes","integration":"NOT_TESTED","difficulty":"PROVISIONAL"},
+    "unknown":["Covered-cut choice and covered matching boundary","Automatic collection while covered","Missing hidden color mapping","Locked arrivals","Wholly invisible rope","Cascades and pending terminal arrivals"],
+    "evidence":"apk-analysis/apk-dna-pilot-v2-benchmark.json"
+  },
+  "fullMechanicAudit": {
+    "evidence":"apk-analysis/full-mechanic-coverage-audit.md",
+    "terminalPreview":"NoLegalMove requires zero Applied and zero Unsupported moves in a valid non-won position. Unknown is distinct; Undo, Add Rope and Restart remain usable.",
+    "measurement":{"coreCompleteBefore":0,"coreCompleteAfter":0,"coreDenominator":12,"previewScopedIntegrationBefore":8,"previewScopedIntegrationAfter":9,"previewCoreDenominator":10},
+    "playModeSmoke":"Tools / Sort Streak / Run Verified Play Mode Smoke",
+    "playMode":"NOT_TESTED"
+  },
+  "apkRuntime480Main23To24": {
+    "source":"APK_RUNTIME_BUILD_480",
+    "main23LayoutId":"e27be283eb8bada981021b4bf8ad8224",
+    "main24LayoutId":"2b66dc9217830e5188eef0168aeeee25",
+    "evidence":"apk-analysis/runtime-480-main23-24/cases.json",
+    "changesToOfficialRules":0,
+    "coveredCut":{"occupiedDestination":"Rejected in HF480-01","emptyDestination":"Full six-flower segment transferred with cover retained in HF480-02 and reversed in HF480-03","unity":"D07 currently guards the covered cut. Evidence isolated from official rules."},
+    "fullRopes":{"neutral":"Retained and transferable","wrongTarget":"Retained and transferable","matchingTarget":"Collected when full in the observed visible cases"},
+    "pending":["Covered destination boundary","Cascade or multiple collection","Variable incoming capacity","Locked arrivals","Win with pending queue","Native helper behaviors"]
+  },
+  "remainingMechanicsFollowup": {
+    "masterV3":"SOURCE_PENDING",
+    "hiddenHint":"Outside the verified witness, offer a legal non-collecting move on uncovered endpoints using the shared validator. The result is not a winning proof and is independent of concealed color assignments.",
+    "settledEffects":"One committed transaction reports collection delta, arrived slot, unlocked count and whether a flower revealed. A guarded transition emits no effects.",
+    "stillUnverified":["Direct covered cut and covered boundary color comparison","Automatic collection while covered","Cascade or multiple collections","Internal APK effect order","Terminal win with pending queue","Root Swap","marker x","Sunlight/ice/recipe runtime rules","Locked incoming ropes"],
+    "playMode":"NOT_TESTED"
+  }
 }

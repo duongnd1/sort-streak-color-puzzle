@@ -7,6 +7,10 @@
 .env
 .env.*
 /apk-analysis/*
+!/apk-analysis/full-mechanic-coverage-audit.md
+!/apk-analysis/runtime-480-main23-24/
+/apk-analysis/runtime-480-main23-24/*
+!/apk-analysis/runtime-480-main23-24/cases.json
 !/apk-analysis/build-main-pilot.cs
 !/apk-analysis/run-gameplay-regression.ps1
 !/apk-analysis/verify-ordinary-segments.cs

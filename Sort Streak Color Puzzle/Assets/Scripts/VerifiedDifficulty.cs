@@ -11,7 +11,7 @@ namespace SortStreak
             public int EmptyRopes, FreeSlots, OccupiedSlots, IncomingCount, IncomingOccupiedSlots;
             public int? WitnessLength, WitnessFirstCollectionDepth, WitnessForcedMoves;
             public double? WitnessMeanBranching;
-            public bool Supported, DeadlockInProfile, WitnessBranchingIsLowerBound;
+            public bool Supported, DeadlockInProfile, WitnessBranchingIsLowerBound, UsesHiddenInformation;
             public bool DeadlockKnown { get { return Supported && (LegalOpenings > 0 || UnsupportedOpenings == 0); } }
             public bool LegalOpeningCountExact { get { return Supported && UnsupportedOpenings == 0; } }
             public bool WinningOpeningCountExact { get { return LegalOpeningCountExact && UnresolvedOpenings == 0; } }
@@ -21,7 +21,8 @@ namespace SortStreak
         public static Metrics Measure(VerifiedBoard board, int statesPerSearch, int millisecondsPerSearch)
         {
             var snapshot = board.ExportSnapshot();
-            var result = new Metrics { IncomingCount = board.Incoming, Supported = board.SupportsOrdinarySearch() };
+            var result = new Metrics { IncomingCount = board.Incoming, Supported = board.SupportsDifficultySearch(),
+                UsesHiddenInformation = board.ContainsCoveredFlowers() };
             if (!result.Supported) return result;
             for (int i = 0; i < board.Count; i++)
             {
@@ -37,7 +38,8 @@ namespace SortStreak
                     result.IncomingOccupiedSlots += snapshot.Queue[i].Flowers.Length;
 
             result.LegalOpenings = board.CountOpenings(out result.UnsupportedOpenings);
-            result.DeadlockInProfile = !board.Won && result.LegalOpenings == 0 && result.UnsupportedOpenings == 0;
+            result.DeadlockInProfile = !board.Won && VerifiedBoard.ClassifyOpenings(result.LegalOpenings,
+                result.UnsupportedOpenings) == VerifiedPositionStatus.NoLegalMove;
             foreach (var action in board.MovesAvailable())
             {
                 var child = VerifiedBoard.FromSnapshot(snapshot);
