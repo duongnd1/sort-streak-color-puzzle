@@ -58,6 +58,13 @@ static class VerifySegmentExecution
         Check(board.Execute(Move(0, 0, 1), arrivals) == VerifiedMoveStatus.Applied, "POT collect");
         Check(board.Cups == 1 && board.Get(0).Count == 0 && board.Incoming == 0 &&
             arrivals.SequenceEqual(new[] { 1 }) && Flowers(board.Get(1)).SequenceEqual(new[] { 1 }), "POT replace and retain source");
+        string afterCollect = board.StateKey();
+        Check(board.Undo() && board.StateKey() == before && board.Cups == 0 && board.Incoming == 1,
+            "Undo restores the just-collected pot and returns the arrival to the queue");
+        arrivals.Clear();
+        Check(board.Execute(Move(0, 0, 1), arrivals) == VerifiedMoveStatus.Applied &&
+            board.StateKey() == afterCollect && arrivals.SequenceEqual(new[] { 1 }),
+            "Replaying after Undo draws the same arrival and reproduces the collected state");
         Check(board.Execute(Move(1, 0, 2)) == VerifiedMoveStatus.Applied && board.Won && board.Get(2) == null, "final retire");
         Check(board.Undo() && board.Undo() && board.StateKey() == before, "restore queue and cups");
         List<Board.SegmentMove> solution;
@@ -96,7 +103,9 @@ static class VerifySegmentExecution
         board = new VerifiedBoard(2, new[] { start[0], start[1], locked });
         Check(board.Execute(Move(2, 0, 0)) == VerifiedMoveStatus.Rejected &&
             board.Execute(Move(0, 0, 2)) == VerifiedMoveStatus.Rejected, "lock endpoints");
-        Check(board.Solve(64, out solution) == VerifiedSearchStatus.Unsupported, "solver special scope");
+        VerifiedBoard.SearchMetrics lockSearch;
+        board.Solve(64, 0, out solution, out lockSearch);
+        Check(!lockSearch.OutsideOrdinaryScope, "supported color lock can be searched");
         Check(board.Execute(Move(0, 0, 1)) == VerifiedMoveStatus.Applied &&
             board.Get(2).Condition == VerifiedBoard.LockCondition.None, "collect_type one match");
         Check(board.Undo() && board.Get(2).Condition == VerifiedBoard.LockCondition.CollectType, "lock undo");
@@ -107,7 +116,7 @@ static class VerifySegmentExecution
         var countLock = new VerifiedBoard.Rope(6, -1, new[] { 2 }, null, VerifiedBoard.LockCondition.CollectCount, 0, 2);
         board = new VerifiedBoard(2, new[] { start[0], start[1], countLock });
         before = board.StateKey();
-        Check(board.Execute(Move(0, 0, 1)) == VerifiedMoveStatus.Unsupported && board.StateKey() == before, "count lock unresolved");
+        Check(board.Execute(Move(0, 0, 1)) == VerifiedMoveStatus.Applied && board.Get(2).Condition == VerifiedBoard.LockCondition.CollectCount, "count lock remains below threshold");
         board = new VerifiedBoard(2, start, Rope(1, 1, 1, 1, 1, 1, 1));
         before = board.StateKey();
         Check(board.Execute(Move(0, 0, 1)) == VerifiedMoveStatus.Unsupported && board.StateKey() == before, "cascade unresolved");
@@ -245,6 +254,311 @@ static class VerifySegmentExecution
             "Restart from original board resets usage");
     }
 
+    static void VerifiedMechanicCoverage()
+    {
+        var arrival = new VerifiedBoard.Rope(6, 2, new[] { 1, 3, 2, 0, 2, 2 }, new[] { 1 });
+        var first = new VerifiedBoard.Rope(6, -1, new[] { 2 }, null, VerifiedBoard.LockCondition.CollectType, 0, 1);
+        var second = new VerifiedBoard.Rope(6, -1, new[] { 2 }, null, VerifiedBoard.LockCondition.CollectType, 1, 1);
+        var board = new VerifiedBoard(3, new[] { Rope(-1, 0), Rope(0, 0, 0, 0, 0, 0), first, second }, arrival);
+        string before = board.StateKey();
+        var arrivals = new List<int>();
+        Check(board.Inspect(Move(0, 0, 1)) == VerifiedMoveStatus.Applied &&
+            board.Execute(Move(0, 0, 1), arrivals) == VerifiedMoveStatus.Applied, "POT-01 arrival");
+        Check(board.Cups == 1 && board.Incoming == 0 && arrivals.SequenceEqual(new[] { 1 }) &&
+            board.Get(1).IsCovered(1) && board.Get(1).At(1) == -1 && board.Get(1).Count == 6,
+            "covered arrival placement and no collection");
+        Check(board.Get(2).Condition == VerifiedBoard.LockCondition.None &&
+            board.Get(3).Condition == VerifiedBoard.LockCondition.CollectType, "distinct lock resolution in same action");
+        Check(board.ExportSnapshot().Ropes[1].Flowers[1] == 3 &&
+            ActiveFlowers(board) + 6 == 14 && VerifiedBoard.FromSnapshot(board.ExportSnapshot()).StateKey() == board.StateKey(),
+            "flower conservation and snapshot of the hidden arrival");
+        var unsupported = Move(1, 1, 0);
+        string after = board.StateKey();
+        Check(board.Execute(unsupported) == VerifiedMoveStatus.Unsupported && board.StateKey() == after &&
+            !board.MovesAvailable().Any(m => m.Source == 1 && m.StartIndex == 1), "direct covered cut remains guarded");
+        Check(board.Undo() && board.StateKey() == before && board.Incoming == 1, "undo collection and placement");
+
+        board = new VerifiedBoard(3, new[] { Rope(-1, 0), Rope(0, 0, 0, 0, 0, 0), first, first }, arrival);
+        before = board.StateKey();
+        Check(board.Execute(Move(0, 0, 1)) == VerifiedMoveStatus.Applied && board.Get(2).Condition == VerifiedBoard.LockCondition.None && board.Get(3).Condition == VerifiedBoard.LockCondition.None, "D10 same-color locks open");
+        var unsupportedQueue = new VerifiedBoard.Rope(6, 2, new[] { 1, 3, 2, 0, 2, 2 }, new[] { 1, 3 });
+        board = new VerifiedBoard(3, new[] { Rope(-1, 0), Rope(0, 0, 0, 0, 0, 0) }, unsupportedQueue);
+        Check(board.Execute(Move(0, 0, 1)) == VerifiedMoveStatus.Applied && board.Get(1).IsCovered(1) && board.Get(1).IsCovered(3), "D08 multi-cover arrival preserved");
+        board = VerifiedBoard.CreateEffectsPreview();
+        List<Board.SegmentMove> witness;
+        Check(board.Solve(128, out witness) == VerifiedSearchStatus.Solved &&
+            witness.All(step => board.Execute(step) == VerifiedMoveStatus.Applied) && board.Won, "root reveal + lock Solver replay");
+        board = VerifiedBoard.CreateCoveredArrivalPreview();
+        before = board.StateKey();
+        Check(board.Execute(Move(0, 0, 1)) == VerifiedMoveStatus.Applied &&
+            board.Get(1).IsCovered(1) && board.Cups == 1, "covered arrival preview guide");
+        Check(board.Execute(Move(2, 0, 3)) == VerifiedMoveStatus.Applied && board.Won &&
+            board.Get(1).IsCovered(1), "covered arrival preview terminal");
+        Check(board.Undo() && board.Undo() && board.StateKey() == before, "covered preview undo");
+        var measured = VerifiedDifficulty.Measure(VerifiedBoard.CreateEffectsPreview(), 128, 0);
+        Check(measured.UsesHiddenInformation && measured.WitnessLength.HasValue &&
+            !measured.LegalOpeningCountExact, "full-information proof distinguished from unknown alternatives");
+    }
+
+    static void CoveredTransferProbes()
+    {
+        var source = VerifiedBoard.CreateMechanicProbe(VerifiedBoard.MechanicProbe.CoveredSource);
+        string before = source.StateKey();
+        Check(source.Execute(Move(0, 4, 1)) == VerifiedMoveStatus.Applied &&
+            source.Cups == 1 && source.Get(0).Count == 4 && source.Get(0).IsCovered(2) &&
+            source.Get(0).At(2) == -1 && source.ExportSnapshot().Ropes[0].Flowers[2] == 3,
+            "IN-02 preserves non-root mask and stored color while collecting");
+        Check(VerifiedBoard.FromSnapshot(source.ExportSnapshot()).StateKey() == source.StateKey() &&
+            source.Undo() && source.StateKey() == before, "IN-02 snapshot and undo");
+
+        var destination = VerifiedBoard.CreateMechanicProbe(VerifiedBoard.MechanicProbe.CoveredDestination);
+        before = destination.StateKey();
+        Check(destination.MovesAvailable().Any(m => m.Source == 0 && m.StartIndex == 0 && m.Destination == 1) &&
+            destination.Execute(Move(0, 0, 1)) == VerifiedMoveStatus.Applied &&
+            destination.Cups == 0 && destination.Get(1).Count == 6 && destination.Get(1).IsCovered(0),
+            "IN-03 appends visible pair and retains the cover without auto-collection");
+        Check(destination.Execute(Move(1, 1, 2)) == VerifiedMoveStatus.Applied &&
+            destination.Get(1).Count == 1 && destination.Get(1).At(0) == 0 && destination.Cups == 0,
+            "IN-03 followed by HF-01 reveal");
+        Check(destination.Undo() && destination.Undo() && destination.StateKey() == before, "Undo both cover transitions");
+
+        foreach (var probe in new[] { VerifiedBoard.MechanicProbe.QueuedLock })
+        {
+            var board = VerifiedBoard.CreateMechanicProbe(probe);
+            before = board.StateKey();
+            var move = Move(0, probe == VerifiedBoard.MechanicProbe.CoveredDrag ? 1 : 0, 1);
+            Check(board.Inspect(move) == VerifiedMoveStatus.Unsupported &&
+                board.Execute(move) == VerifiedMoveStatus.Unsupported &&
+                board.StateKey() == before && board.Moves == 0, "guarded fixture " + probe);
+        }
+
+        var combined = VerifiedBoard.CreateMechanicProbe(VerifiedBoard.MechanicProbe.CollectionArrivalUnlock);
+        var arrived = new List<int>();
+        Check(combined.Execute(Move(0, 0, 1), arrived) == VerifiedMoveStatus.Applied &&
+            combined.Cups == 1 && combined.Get(2).Condition == VerifiedBoard.LockCondition.None &&
+            combined.Get(1).IsCovered(1) && arrived.SequenceEqual(new[] { 1 }), "POT-01 settled effect combination");
+    }
+
+    static void ApprovedHiddenAndLocks()
+    {
+        var board = new VerifiedBoard(2, new[] {
+            new VerifiedBoard.Rope(6, -1, new[] { 4, 2, 3, 2, 2 }, new[] { 1, 3 }),
+            Rope(-1), Rope(-1)
+        });
+        string initial = board.StateKey();
+        Check(board.Execute(Move(0, 2, 1)) == VerifiedMoveStatus.Applied &&
+            board.Get(0).At(1) == 2 && board.Get(1).At(1) == -1 &&
+            board.ExportSnapshot().Ropes[1].Flowers[1] == 2 && ActiveFlowers(board) == 5,
+            "D05-D07 source reveal and transferred independent mask");
+        Check(board.Execute(Move(1, 2, 2)) == VerifiedMoveStatus.Applied && board.Get(1).At(1) == 2,
+            "D06 reveal only the next exposed flower");
+        Check(board.Undo() && board.Get(1).At(1) == -1 && board.Undo() && board.StateKey() == initial,
+            "D05-D07 Undo restores both masks, order and colors");
+
+        var count = new VerifiedBoard.Rope(2, -1, new int[0], null, VerifiedBoard.LockCondition.CollectCount, 0, 2);
+        var type = new VerifiedBoard.Rope(2, -1, new int[0], null, VerifiedBoard.LockCondition.CollectType, 0, 2);
+        board = new VerifiedBoard(3, new[] {
+            new VerifiedBoard.Rope(3,-1,new[]{0,0,0}),
+            new VerifiedBoard.Rope(1,0,new int[0]), new VerifiedBoard.Rope(1,0,new int[0]),
+            new VerifiedBoard.Rope(1,0,new int[0]), count,type,type
+        });
+        Check(board.Execute(Move(0, 2, 1)) == VerifiedMoveStatus.Applied && board.Cups == 1 &&
+            board.Get(4).Condition == VerifiedBoard.LockCondition.CollectCount &&
+            board.Get(5).Condition == VerifiedBoard.LockCondition.CollectType, "D09/D10 below threshold");
+        var snapshot = board.ExportSnapshot();
+        var restored = VerifiedBoard.FromSnapshot(snapshot);
+        Check(snapshot.ColorCollectionPairs.SequenceEqual(new[]{0,1}) && restored.StateKey()==board.StateKey(),
+            "D10 snapshot ordered per-color counts");
+        Check(restored.Execute(Move(0, 1, 2)) == VerifiedMoveStatus.Applied &&
+            Enumerable.Range(4,3).All(i => restored.Get(i).Condition == VerifiedBoard.LockCondition.None) &&
+            restored.Cups==2, "D09/D10 mixed lock conditions cross threshold together");
+        Check(restored.Undo() && restored.StateKey()==board.StateKey() &&
+            restored.Get(5).Condition==VerifiedBoard.LockCondition.CollectType, "D09/D10 undo counters and locks");
+        List<Board.SegmentMove> path;
+        Check(restored.Solve(256,out path)==VerifiedSearchStatus.Solved &&
+            path.All(move=>restored.Execute(move)==VerifiedMoveStatus.Applied) && restored.Won,
+            "D09/D10 Solver replay from saved state");
+    }
+
+    static void MixedCollectionLockThresholds()
+    {
+        var count = new VerifiedBoard.Rope(2, -1, new int[0], null, VerifiedBoard.LockCondition.CollectCount, 0, 2);
+        var type = new VerifiedBoard.Rope(2, -1, new int[0], null, VerifiedBoard.LockCondition.CollectType, 0, 2);
+        var board = new VerifiedBoard(3, new[] {
+            new VerifiedBoard.Rope(3,-1,new[]{0,1,0}),
+            new VerifiedBoard.Rope(1,0,new int[0]), new VerifiedBoard.Rope(1,1,new int[0]),
+            new VerifiedBoard.Rope(1,0,new int[0]), count,type
+        });
+        Check(board.Execute(Move(0,2,1))==VerifiedMoveStatus.Applied &&
+            board.Execute(Move(0,1,2))==VerifiedMoveStatus.Applied &&
+            board.Get(4).Condition==VerifiedBoard.LockCondition.None &&
+            board.Get(5).Condition==VerifiedBoard.LockCondition.CollectType,
+            "D09 counts every cup while D10 counts its own color only");
+        string before=board.StateKey();
+        var aid=new VerifiedBoard.AddRopeSettings{UnlockLevel=5,UsageLimit=1,Cost=0};
+        Check(board.AddRope(aid,2,5)==VerifiedMoveStatus.Applied &&
+            board.ExportSnapshot().ColorCollectionPairs.SequenceEqual(new[]{0,1,1,1}) &&
+            board.Execute(Move(0,0,3))==VerifiedMoveStatus.Applied && board.Get(5).Condition==VerifiedBoard.LockCondition.None,
+            "D10 counter survives Add Rope");
+        Check(board.Undo() && board.Undo() && board.StateKey()==before, "Undo restores aid and typed counter");
+        board=new VerifiedBoard(2,new[]{Rope(-1,0),new VerifiedBoard.Rope(6,0,new[]{0},new[]{0})});
+        before=board.StateKey();
+        Check(board.Execute(Move(0,0,1))==VerifiedMoveStatus.Unsupported && board.StateKey()==before,
+            "Matching an unrevealed boundary remains unknown");
+    }
+
+    static void VerifiedTerminalRecovery()
+    {
+        var playedIntoDeadlock = new VerifiedBoard(1, new[] {
+            new VerifiedBoard.Rope(2, -1, new[] { 0, 1 }),
+            new VerifiedBoard.Rope(2, -1, new[] { 1 })
+        });
+        string playableState = playedIntoDeadlock.StateKey();
+        Check(playedIntoDeadlock.GetPositionStatus() == VerifiedPositionStatus.Playable &&
+            playedIntoDeadlock.Execute(Move(0, 1, 1)) == VerifiedMoveStatus.Applied &&
+            playedIntoDeadlock.GetPositionStatus() == VerifiedPositionStatus.NoLegalMove && playedIntoDeadlock.Cups == 0,
+            "A legal non-collecting move can leave the board with no legal moves");
+        Check(playedIntoDeadlock.Undo() && playedIntoDeadlock.StateKey() == playableState &&
+            playedIntoDeadlock.GetPositionStatus() == VerifiedPositionStatus.Playable,
+            "Undo restores playability after a deadlocking move");
+
+        var board = new VerifiedBoard(2,new[]{
+            new VerifiedBoard.Rope(2,0,new[]{0,1}),
+            new VerifiedBoard.Rope(2,1,new[]{1,0})
+        });
+        var origin=board.ExportSnapshot();
+        Check(board.GetPositionStatus()==VerifiedPositionStatus.NoLegalMove,"terminal classification deadlock");
+        var settings=new VerifiedBoard.AddRopeSettings{UnlockLevel=5,UsageLimit=1,Cost=0};
+        Check(board.AddRope(settings,1,5)==VerifiedMoveStatus.Applied &&
+            board.GetPositionStatus()==VerifiedPositionStatus.Playable,"position resumes after Add Rope");
+        List<Board.SegmentMove> path;
+        Check(board.Solve(128,out path)==VerifiedSearchStatus.Solved &&
+            path.All(m=>board.Execute(m)==VerifiedMoveStatus.Applied) &&
+            board.GetPositionStatus()==VerifiedPositionStatus.Won,"position reaches win");
+        Check(board.Undo() && board.GetPositionStatus()==VerifiedPositionStatus.Playable,
+            "position reopens after undoing win");
+        Check(VerifiedBoard.FromSnapshot(origin).GetPositionStatus()==VerifiedPositionStatus.NoLegalMove,
+            "restart publishes original position");
+
+        board=new VerifiedBoard(1,new[]{new VerifiedBoard.Rope(1,0,new[]{0}),
+            new VerifiedBoard.Rope(1,0,new int[0])},Rope(-1));
+        Check(board.GetPositionStatus()==VerifiedPositionStatus.Unknown,"only guarded transitions stay unknown");
+        board=new VerifiedBoard(1,new[]{Rope(-1,0)},new VerifiedBoard.Rope[]{null});
+        Check(board.GetPositionStatus()==VerifiedPositionStatus.InvalidConfig,"invalid position is not a deadlock");
+    }
+
+    static void Main25RecoveryAndEffects()
+    {
+        var recovery = VerifiedBoard.CreateMechanicProbe(VerifiedBoard.MechanicProbe.DeadlockRopeGrant);
+        Check(recovery.GetPositionStatus() == VerifiedPositionStatus.NoLegalMove &&
+            recovery.ApplyDeadlockRopeGrant(6) == VerifiedMoveStatus.Applied &&
+            recovery.GetPositionStatus() == VerifiedPositionStatus.Playable, "M25 grant restores play");
+        var extra = recovery.Get(2);
+        Check(extra.Capacity == 6 && extra.Target == -1 && extra.Count == 0 && recovery.Cups == 0 &&
+            recovery.Incoming == 0 && recovery.AddedRopes == 1, "M25 grant appends empty neutral without consuming queue");
+        string rescued = recovery.StateKey();
+        Check(recovery.ApplyDeadlockRopeGrant(6) == VerifiedMoveStatus.Rejected &&
+            recovery.StateKey() == rescued, "M25 a grant is applied once");
+        Board.SegmentMove hint;
+        VerifiedBoard.MoveEffects effects;
+        Check(recovery.TryGetVisibleMove(out hint) && recovery.Inspect(hint) == VerifiedMoveStatus.Applied &&
+            recovery.ExecuteTracked(hint, out effects) == VerifiedMoveStatus.Applied && effects.CupsCollected == 0,
+            "M25 recovered Validator, Hint and Executor see the grant");
+        Check(recovery.CanUndo && recovery.Undo() && recovery.StateKey() == rescued,
+            "M25 Undo works on moves made after the grant");
+        List<Board.SegmentMove> solution;
+        Check(recovery.Solve(128, out solution) == VerifiedSearchStatus.Solved &&
+            solution.All(move => recovery.Execute(move) == VerifiedMoveStatus.Applied) && recovery.Won,
+            "M25 awarded rope participates in Solver and terminal win");
+        var blockedHistory = new VerifiedBoard(1, new[] {
+            new VerifiedBoard.Rope(2, -1, new[] { 0, 1 }), new VerifiedBoard.Rope(2, -1, new[] { 1 })
+        });
+        Check(blockedHistory.Execute(Move(0, 1, 1)) == VerifiedMoveStatus.Applied &&
+            blockedHistory.ApplyDeadlockRopeGrant(6) == VerifiedMoveStatus.Applied && blockedHistory.Moves == 1 &&
+            !blockedHistory.CanUndo && !blockedHistory.Undo(), "M25 guard for unverified Undo across a grant");
+        var guardedDeadlock = new VerifiedBoard(1, new[] {
+            new VerifiedBoard.Rope(2, -1, new[] { 0, 1 }, new[] { 0 }),
+            new VerifiedBoard.Rope(2, -1, new[] { 1, 0 })
+        });
+        Check(guardedDeadlock.GetPositionStatus() == VerifiedPositionStatus.Unknown &&
+            guardedDeadlock.ApplyDeadlockRopeGrant(6) == VerifiedMoveStatus.Applied &&
+            guardedDeadlock.GetPositionStatus() == VerifiedPositionStatus.Playable,
+            "M25 an externally confirmed deadlock grant can recover an incomplete local profile");
+
+        var locks = new VerifiedBoard(3, new[] {
+            new VerifiedBoard.Rope(6, -1, new[] { 2, 3, 0 }, new[] { 1 }),
+            Rope(0, 0, 0, 0, 0, 0), Rope(-1, 1), Rope(1, 1, 1, 1, 1, 1),
+            new VerifiedBoard.Rope(6, 2, new[] { 2 }, null, VerifiedBoard.LockCondition.CollectType, 0, 1),
+            new VerifiedBoard.Rope(6, 3, new[] { 3 }, null, VerifiedBoard.LockCondition.CollectCount, 0, 2)
+        }, Rope(-1, 2, 3), Rope(-1, 3, 2));
+        Check(locks.RemainingCollectionsForLock(4) == 1 && locks.RemainingCollectionsForLock(5) == 2,
+            "M25 initial color and count locks");
+        Check(locks.ExecuteTracked(Move(0, 2, 1), out effects) == VerifiedMoveStatus.Applied &&
+            effects.CupsCollected == 1 && effects.ArrivalSlot == 1 && effects.LocksOpened == 1 &&
+            effects.FlowerRevealed && locks.Get(0).At(1) == 3 &&
+            locks.RemainingCollectionsForLock(4) == null && locks.RemainingCollectionsForLock(5) == 1,
+            "M25 first matching collection opens color lock, decrements count, and draws one arrival");
+        Check(locks.ExecuteTracked(Move(2, 0, 3), out effects) == VerifiedMoveStatus.Applied &&
+            effects.CupsCollected == 1 && effects.ArrivalSlot == 3 && effects.LocksOpened == 1 &&
+            locks.RemainingCollectionsForLock(5) == null && locks.Incoming == 0,
+            "M25 different color at count threshold opens remaining lock and draws one arrival");
+        Check(locks.Undo() && locks.RemainingCollectionsForLock(5) == 1 &&
+            VerifiedBoard.FromSnapshot(locks.ExportSnapshot()).RemainingCollectionsForLock(5) == 1,
+            "M25 count badge stays in sync with Undo and snapshot restore");
+
+        var covers = new VerifiedBoard(2, new[] {
+            new VerifiedBoard.Rope(6, -1, new[] { 2, 3, 1, 1 }, new[] { 0, 1 }), Rope(-1), Rope(-1)
+        });
+        Check(covers.ExecuteTracked(Move(0, 2, 1), out effects) == VerifiedMoveStatus.Applied &&
+            effects.FlowerRevealed && covers.Get(0).At(1) == 3 && covers.Get(0).IsCovered(0),
+            "M25 removing a visible suffix reveals the exposed non-root flower only");
+        Check(covers.ExecuteTracked(Move(0, 1, 2), out effects) == VerifiedMoveStatus.Applied &&
+            effects.FlowerRevealed && covers.Get(0).At(0) == 2,
+            "M25 a later move reveals the covered root when it becomes the free end");
+    }
+
+    static void VisibleMoveAndSettledEffects()
+    {
+        var board = new VerifiedBoard(2, new[] {
+            new VerifiedBoard.Rope(3,0,new[]{2,1},new[]{0}),
+            new VerifiedBoard.Rope(3,-1,new[]{0}),
+            new VerifiedBoard.Rope(3,-1,new[]{0})
+        });
+        string initial = board.StateKey();
+        Board.SegmentMove hint, alternative;
+        Check(board.TryGetVisibleMove(out hint) && hint.Source == 1 && hint.Destination == 2 &&
+            board.Inspect(hint) == VerifiedMoveStatus.Applied && board.StateKey() == initial,
+            "Visible-only hint is legal, excludes covered ropes and does not mutate");
+        var snapshot = board.ExportSnapshot();
+        snapshot.Ropes[0].Flowers[0] = 7;
+        Check(VerifiedBoard.FromSnapshot(snapshot).TryGetVisibleMove(out alternative) &&
+            alternative.Source == hint.Source && alternative.StartIndex == hint.StartIndex &&
+            alternative.Destination == hint.Destination, "Visible hint independent of hidden pigment");
+
+        board = VerifiedBoard.CreateMechanicProbe(VerifiedBoard.MechanicProbe.CollectionArrivalUnlock);
+        initial = board.StateKey();
+        var action = Move(0, 0, 1);
+        VerifiedBoard.MoveEffects effects;
+        Check(board.ExecuteTracked(action, out effects) == VerifiedMoveStatus.Applied &&
+            effects.CupsCollected == 1 && effects.ArrivalSlot == 1 && effects.LocksOpened == 1 &&
+            !effects.FlowerRevealed && board.Get(1).IsCovered(1), "Tracked collection, covered arrival and unlock");
+        Check(board.Undo() && board.StateKey() == initial, "Tracked move is a single undo transaction");
+        board = VerifiedBoard.CreateMechanicProbe(VerifiedBoard.MechanicProbe.CoveredDestination);
+        Check(board.ExecuteTracked(action, out effects) == VerifiedMoveStatus.Applied &&
+            effects.CupsCollected == 0 && effects.ArrivalSlot == -1 && !effects.FlowerRevealed,
+            "Filling a masked target does not report collection");
+        Check(board.ExecuteTracked(Move(1,1,2), out effects) == VerifiedMoveStatus.Applied &&
+            effects.FlowerRevealed && effects.CupsCollected == 0, "Tracked source reveal without collection");
+
+        board = new VerifiedBoard(1, new[] { new VerifiedBoard.Rope(1,0,new[]{0}),
+            new VerifiedBoard.Rope(1,0,new int[0]) }, Rope(-1));
+        initial = board.StateKey();
+        Check(!board.TryGetVisibleMove(out hint) &&
+            board.ExecuteTracked(Move(0,0,1), out effects) == VerifiedMoveStatus.Unsupported &&
+            board.StateKey() == initial && effects.ArrivalSlot == -1 && effects.CupsCollected == 0 &&
+            effects.LocksOpened == 0 && !effects.FlowerRevealed, "Guarded final arrival emits no success effects");
+    }
+
     static void Difficulty()
     {
         var board = new VerifiedBoard(1, new[] { new VerifiedBoard.Rope(2, 1, new[] { 1, 0 }), Rope(0, 0, 0, 0, 0, 0) });
@@ -311,6 +625,13 @@ static class VerifySegmentExecution
         Golden();
         ApprovedDesign();
         VerifyAddRope();
+        VerifiedMechanicCoverage();
+        CoveredTransferProbes();
+        ApprovedHiddenAndLocks();
+        MixedCollectionLockThresholds();
+        VerifiedTerminalRecovery();
+        Main25RecoveryAndEffects();
+        VisibleMoveAndSettledEffects();
         Difficulty();
         Console.WriteLine("PASS Verified execution: " + checks + " assertions");
         if (args.Length == 0) return;

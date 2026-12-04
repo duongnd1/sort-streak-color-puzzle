@@ -6,7 +6,8 @@ namespace SortStreak
     public sealed partial class GameScreen
     {
         private VerifiedBoard verifiedPreview;
-        private bool verifiedEffectsPreview;
+        private bool verifiedEffectsPreview, verifiedArrivalPreview;
+        private int mechanicProbe = -1;
         private readonly List<int> verifiedOrder = new List<int>();
         private int verifiedSource = -1, verifiedCut = -1, verifiedHint = -1;
         private int verifiedPressed = -1, verifiedPressedCut = -1;
@@ -18,6 +19,7 @@ namespace SortStreak
         private int verifiedFlightTarget, verifiedFlightTargetStart;
         private readonly Stack<int[]> verifiedOrderHistory = new Stack<int[]>();
         private string verifiedMessage;
+        private VerifiedPositionStatus verifiedPosition;
 
         [System.Serializable]
         private sealed class PilotBank
@@ -45,9 +47,11 @@ namespace SortStreak
 
         private bool pilotRopeJustUnlocked;
         private int verifiedArrival = -1;
+        private int startingCoveredFlowers;
         private static readonly Color[] ExtraPilotColors = {
             new Color32(155, 91, 217, 255), new Color32(236, 103, 34, 255),
-            new Color32(11, 164, 177, 255), new Color32(200, 74, 69, 255)
+            new Color32(11, 164, 177, 255), new Color32(200, 74, 69, 255),
+            new Color32(123, 76, 51, 255), new Color32(110, 131, 43, 255)
         };
 
         private Color VerifiedColor(int color)
@@ -76,14 +80,32 @@ namespace SortStreak
         private bool TryVerifiedGuide(out Board.SegmentMove hint)
         {
             hint = default(Board.SegmentMove);
+            if (pilotIndex < 0 && mechanicProbe >= 0)
+            {
+                var probe = (VerifiedBoard.MechanicProbe)mechanicProbe;
+                if (verifiedPreview.Moves == 0 &&
+                    (probe == VerifiedBoard.MechanicProbe.CoveredSource ||
+                    probe == VerifiedBoard.MechanicProbe.CoveredDestination ||
+                    probe == VerifiedBoard.MechanicProbe.CollectionArrivalUnlock))
+                {
+                    hint = new Board.SegmentMove(0, probe == VerifiedBoard.MechanicProbe.CoveredSource ? 4 : 0, 1);
+                    return verifiedPreview.Inspect(hint) == VerifiedMoveStatus.Applied;
+                }
+                if (verifiedPreview.Moves == 1 && probe == VerifiedBoard.MechanicProbe.CoveredDestination)
+                {
+                    hint = new Board.SegmentMove(1, 1, 2);
+                    return verifiedPreview.Inspect(hint) == VerifiedMoveStatus.Applied;
+                }
+                return false;
+            }
             var guide = pilotIndex >= 0 ? pilotBank.levels[pilotIndex].guide : null;
             var expected = pilotIndex >= 0
                 ? VerifiedBoard.FromSnapshot(pilotBank.levels[pilotIndex].board)
-                : VerifiedBoard.CreateEffectsPreview();
-            if (guide == null && (pilotIndex >= 0 || !verifiedEffectsPreview)) return false;
+                : verifiedArrivalPreview ? VerifiedBoard.CreateCoveredArrivalPreview() : VerifiedBoard.CreateEffectsPreview();
+            if (guide == null && (pilotIndex >= 0 || !verifiedEffectsPreview && !verifiedArrivalPreview)) return false;
             if (pilotIndex >= 0 && verifiedPreview.AddedRopes > 0 &&
                 expected.AddRope(pilotBank.addRope, pilotBank.levels[pilotIndex].addRopeCapacity,
-                    PlayerPrefs.GetInt(PilotAddRopeUnlockKey, 0)) != VerifiedMoveStatus.Applied)
+                    PlayerPrefs.GetInt(PilotUnlockKey, 0)) != VerifiedMoveStatus.Applied)
                 return false;
             int length = guide == null ? 2 : guide.Length;
             int matched = -1;
@@ -91,36 +113,63 @@ namespace SortStreak
             {
                 if (expected.StateKey() == verifiedPreview.StateKey()) matched = i;
                 var move = guide == null
-                    ? (i == 0 ? new Board.SegmentMove(0, 1, 1) : new Board.SegmentMove(1, 0, 2))
+                    ? FixtureGuideMove(i)
                     : guide[i].Move;
                 if (expected.Execute(move) != VerifiedMoveStatus.Applied) return false;
             }
             if (matched < 0 || !expected.Won) return false;
             hint = guide != null ? guide[matched].Move :
-                matched == 0 ? new Board.SegmentMove(0, 1, 1) : new Board.SegmentMove(1, 0, 2);
+                FixtureGuideMove(matched);
             return true;
+        }
+
+        private Board.SegmentMove FixtureGuideMove(int step)
+        {
+            if (verifiedArrivalPreview) return new Board.SegmentMove(step * 2, 0, step * 2 + 1);
+            return step == 0 ? new Board.SegmentMove(0, 1, 1) : new Board.SegmentMove(1, 0, 2);
         }
 
         private const string PilotAddRopeUnlockKey = "SortStreak.VerifiedPilot.AddRopeClearedLevel";
         private PilotBank pilotBank;
+        private int pilotVersion;
+        private string PilotUnlockKey { get { return pilotVersion == 2 ? PilotAddRopeUnlockKey + ".DnaV2" :
+            pilotVersion == 1 ? PilotAddRopeUnlockKey + ".Dna" : PilotAddRopeUnlockKey; } }
         private int pilotIndex = -1;
         private bool pilotPicker, pilotDebug;
 
+        private PilotBank ReadPilotBank(int version)
+        {
+            string resource = version == 2 ? "Levels/PilotMainLevelBankDnaV2" :
+                version == 1 ? "Levels/PilotMainLevelBankDna" : "Levels/PilotMainLevelBank";
+            var asset = Resources.Load<TextAsset>(resource);
+            var bank = asset == null ? null : JsonUtility.FromJson<PilotBank>(asset.text);
+            return bank != null && bank.schemaVersion == 1 && bank.levels != null &&
+                bank.levels.Length == 25 && bank.addRope != null ? bank : null;
+        }
+
         private void OpenPilotPicker()
         {
+            if (pilotBank == null) pilotBank = ReadPilotBank(pilotVersion);
             if (pilotBank == null)
-            {
-                var asset = Resources.Load<TextAsset>("Levels/PilotMainLevelBank");
-                if (asset != null) pilotBank = JsonUtility.FromJson<PilotBank>(asset.text);
-            }
-            if (pilotBank == null || pilotBank.schemaVersion != 1 || pilotBank.levels == null ||
-                pilotBank.levels.Length != 25 || pilotBank.addRope == null)
             {
                 verifiedMessage = "Pilot LevelBank unavailable.";
                 return;
             }
             ClearVerifiedSelection();
             pilotPicker = true;
+        }
+
+        private void ChangePilotBank(int version)
+        {
+            var bank = ReadPilotBank(version);
+            if (bank == null)
+            {
+                verifiedMessage = "Pilot version unavailable.";
+                return;
+            }
+            pilotBank = bank;
+            pilotVersion = version;
+            if (pilotIndex >= 0) LoadPilot(pilotIndex);
         }
 
         private void LoadPilot(int index)
@@ -133,11 +182,26 @@ namespace SortStreak
 
         private void DrawPilotPicker()
         {
-            Text(new Rect(24, 94, 372, 46), "Pilot Main Levels", 30, Ink, true);
+            Text(new Rect(24, 88, 372, 42), "Pilot Main Levels", 28, Ink, true);
+            if (Button(new Rect(24, 135, 113, 40), "Current Pilot", true, pilotVersion == 0))
+            {
+                ChangePilotBank(0);
+                if (!pilotPicker) return;
+            }
+            if (Button(new Rect(151, 135, 113, 40), "DNA V1", true, pilotVersion == 1))
+            {
+                ChangePilotBank(1);
+                if (!pilotPicker) return;
+            }
+            if (Button(new Rect(278, 135, 114, 40), "DNA V2", true, pilotVersion == 2))
+            {
+                ChangePilotBank(2);
+                if (!pilotPicker) return;
+            }
             for (int i = 0; i < pilotBank.levels.Length; i++)
             {
                 var level = pilotBank.levels[i];
-                if (Button(new Rect(24 + i % 5 * 75, 168 + i / 5 * 71, 67, 56), level.id.ToString(), true))
+                if (Button(new Rect(24 + i % 5 * 75, 190 + i / 5 * 66, 67, 56), level.id.ToString(), true))
                 {
                     LoadPilot(i);
                     return;
@@ -146,12 +210,35 @@ namespace SortStreak
             if (Button(new Rect(24, 570, 372, 50), "Back to board", true)) pilotPicker = false;
         }
 
-        private void StartVerifiedPreview(bool effects = false)
+        private static readonly string[] MechanicProbeLabels = {
+            "IN-02: move the last visible flower to the matching pot.",
+            "IN-03: move both visible flowers to the covered pot.",
+            "Multiple covers: move the visible suffix to expose the next flower.",
+            "Start on a visible flower to move the covered flower with it.",
+            "Count lock: collect pots to reach the displayed threshold.",
+            "Same-color locks: complete the marked pot to open both.",
+            "Queued lock: try completing the blue pot. Arrival unverified.",
+            "POT-01: complete blue to open a lock and bring in a covered column.",
+            "Main 25 recovery: apply the observed empty-rope grant."
+        };
+
+        private void OpenMechanicProbe(int index)
         {
+            StartVerifiedPreview();
+            mechanicProbe = index;
+            verifiedPreview = VerifiedBoard.CreateMechanicProbe((VerifiedBoard.MechanicProbe)index);
+            ResetVerifiedView();
+        }
+
+        private void StartVerifiedPreview(bool effects = false, bool coveredArrival = false)
+        {
+            mechanicProbe = -1;
             pilotIndex = -1;
             pilotPicker = false;
             verifiedEffectsPreview = effects;
-            verifiedPreview = effects ? VerifiedBoard.CreateEffectsPreview() : VerifiedBoard.CreatePreview();
+            verifiedArrivalPreview = coveredArrival;
+            verifiedPreview = coveredArrival ? VerifiedBoard.CreateCoveredArrivalPreview() :
+                effects ? VerifiedBoard.CreateEffectsPreview() : VerifiedBoard.CreatePreview();
             ResetVerifiedView();
         }
 
@@ -161,9 +248,13 @@ namespace SortStreak
             for (int i = 0; i < verifiedPreview.Count; i++)
                 verifiedOrder.Add(i);
             verifiedOrderHistory.Clear();
+            verifiedPosition = verifiedPreview.GetPositionStatus();
             ClearVerifiedSelection();
             verifiedFlightEnd = 0;
             verifiedArrival = -1;
+            startingCoveredFlowers = 0;
+            for (int i = 0; i < verifiedPreview.Count; i++)
+                if (verifiedPreview.Get(i) != null) startingCoveredFlowers += verifiedPreview.Get(i).CoveredCount;
             pilotRopeJustUnlocked = false;
             verifiedMessage = "";
         }
@@ -194,9 +285,17 @@ namespace SortStreak
             }
             bool idle = Time.unscaledTime >= verifiedFlightEnd;
             if (Button(new Rect(153, 24, 102, 48), "Pilot levels", idle)) OpenPilotPicker();
-            if (Button(new Rect(263, 24, 132, 48), pilotIndex >= 0 ? "Preview tests" :
-                (verifiedEffectsPreview ? "Movement test" : "Hidden / Lock test"), idle))
-                StartVerifiedPreview(pilotIndex < 0 && !verifiedEffectsPreview);
+            string testButton = pilotIndex >= 0 ? "Preview tests" :
+                mechanicProbe >= 0 ? "Test " + (mechanicProbe + 1) + "/" + MechanicProbeLabels.Length :
+                verifiedArrivalPreview ? "Mechanic cases" : verifiedEffectsPreview ? "Incoming cover" : "Hidden / Lock test";
+            if (Button(new Rect(263, 24, 132, 48), testButton, idle))
+            {
+                if (pilotIndex >= 0 || mechanicProbe == MechanicProbeLabels.Length - 1) StartVerifiedPreview();
+                else if (mechanicProbe >= 0) OpenMechanicProbe(mechanicProbe + 1);
+                else if (verifiedArrivalPreview) OpenMechanicProbe(0);
+                else if (verifiedEffectsPreview) StartVerifiedPreview(false, true);
+                else StartVerifiedPreview(true);
+            }
             if (pilotPicker)
             {
                 DrawPilotPicker();
@@ -208,7 +307,7 @@ namespace SortStreak
                 if (Button(new Rect(337, 91, 55, 43), "Next", idle && pilotIndex < pilotBank.levels.Length - 1))
                     LoadPilot(pilotIndex + 1);
                 var level = pilotBank.levels[pilotIndex];
-                Text(new Rect(83, 91, 249, 43), "Pilot " + level.id + " / " + level.target, 26, Ink, true);
+                Text(new Rect(83, 91, 249, 43), (pilotVersion == 2 ? "DNA V2 " : pilotVersion == 1 ? "DNA " : "Pilot ") + level.id + " / " + level.target, 26, Ink, true);
                 if (Button(new Rect(280, 146, 112, 32), pilotDebug ? "Hide metrics" : "Show metrics", idle))
                     pilotDebug = !pilotDebug;
             }
@@ -230,13 +329,19 @@ namespace SortStreak
                 if (id == verifiedHint)
                     Fill(area, new Color32(219, 239, 215, 255), 10);
                 VerifiedPot(new Rect(area.x + 3, area.y, area.width - 6, 39), rope.Target);
+                int? lockCount = pilotIndex >= 0 ? rope.Threshold : verifiedPreview.RemainingCollectionsForLock(id);
                 if (rope.Condition == VerifiedBoard.LockCondition.CollectType)
                 {
-                    Text(new Rect(area.x, area.y - 22, area.width - 15, 20), "Collect 1", 10, Ink, true);
+                    Text(new Rect(area.x, area.y - 22, area.width - 15, 20), "Collect " + lockCount, 10, Ink, true);
                     DrawVerifiedFlower(new Rect(area.xMax - 16, area.y - 20, 13, 13), rope.LockValue);
                 }
                 else if (rope.Condition != VerifiedBoard.LockCondition.None)
-                    Text(new Rect(area.x, area.y - 23, area.width, 21), "Locked", 11, Ink, true);
+                {
+                    string condition = rope.Condition == VerifiedBoard.LockCondition.CollectCount
+                        ? "Collect " + lockCount
+                        : "Locked";
+                    Text(new Rect(area.x, area.y - 23, area.width, 21), condition, 11, Ink, true);
+                }
                 Fill(new Rect(area.center.x - 2, area.y + 39, 4, area.height - 44), Honey, 2);
                 for (int i = 0; i < rope.Count; i++)
                 {
@@ -269,22 +374,63 @@ namespace SortStreak
             }
             string statusLabel = pilotRopeJustUnlocked ? "Level cleared! Add Rope unlocked." :
                 verifiedPreview.Won ? "Level cleared!" : verifiedMessage;
+            if (string.IsNullOrEmpty(statusLabel) && mechanicProbe >= 0) statusLabel = MechanicProbeLabels[mechanicProbe];
             if (string.IsNullOrEmpty(statusLabel) && verifiedEffectsPreview && verifiedPreview.Cups == 0)
                 statusLabel = "Move the visible group to reveal the root.";
-            if (string.IsNullOrEmpty(statusLabel) && pilotIndex >= 0 && pilotBank.levels[pilotIndex].guide != null &&
+            if (string.IsNullOrEmpty(statusLabel) && pilotIndex >= 0 && startingCoveredFlowers > 0 &&
                 verifiedPreview.Moves == verifiedPreview.AddedRopes)
-                statusLabel = "Reveal the root, then collect the marked color.";
+                statusLabel = "Move visible flowers to uncover those below.";
+            if (string.IsNullOrEmpty(statusLabel) && verifiedArrivalPreview && verifiedPreview.Cups == 0)
+                statusLabel = "Collect a pot to bring in a column with a covered flower.";
+            bool noMove = verifiedPosition == VerifiedPositionStatus.NoLegalMove;
+            bool showGrant = mechanicProbe == (int)VerifiedBoard.MechanicProbe.DeadlockRopeGrant;
+            if (!animating && noMove)
+            {
+                statusLabel = "No moves left. Undo or restart.";
+                if (pilotIndex >= 0 && verifiedPreview.InspectAddRope(pilotBank.addRope,
+                    pilotBank.levels[pilotIndex].addRopeCapacity, PlayerPrefs.GetInt(PilotUnlockKey, 0)) ==
+                    VerifiedMoveStatus.Applied)
+                    statusLabel = "No moves left. Undo, add a rope or restart.";
+                else if (showGrant && verifiedPreview.AddedRopes == 0)
+                    statusLabel = "No moves left. Apply the rope grant or restart.";
+            }
+            else if (!animating && verifiedPosition == VerifiedPositionStatus.InvalidConfig)
+                statusLabel = "Invalid level configuration.";
+            else if (!animating && verifiedPosition == VerifiedPositionStatus.Unknown && string.IsNullOrEmpty(statusLabel))
+                statusLabel = "No supported move found in this state.";
             Text(new Rect(24, 579, 372, 36), statusLabel, 16, Ink, true);
             string help = "Drag a flower, or tap a flower then a rope.";
             if (pilotIndex >= 0 && pilotDebug)
             {
                 int unknown;
                 int choices = verifiedPreview.CountOpenings(out unknown);
-                help = "Moves " + verifiedPreview.Moves + "   Legal " + choices + "   Unknown " + unknown;
+                int runs = 0, hidden = 0, locked = 0;
+                var destinations = new HashSet<int>();
+                foreach (var move in verifiedPreview.MovesAvailable()) destinations.Add(move.Destination);
+                int reachableFree = 0;
+                foreach (int id in destinations)
+                    reachableFree += verifiedPreview.Get(id).Capacity - verifiedPreview.Get(id).Count;
+                for (int i = 0; i < verifiedPreview.Count; i++)
+                {
+                    var rope = verifiedPreview.Get(i);
+                    if (rope == null) continue;
+                    if (rope.Condition != VerifiedBoard.LockCondition.None) locked++;
+                    for (int j = 0; j < rope.Count; j++)
+                    {
+                        if (rope.IsCovered(j)) hidden++;
+                        else if (j == 0 || rope.At(j - 1) != rope.At(j)) runs++;
+                    }
+                }
+                var snapshot = verifiedPreview.ExportSnapshot();
+                int queuedCovered = 0;
+                for (int i = snapshot.QueueCursor; i < snapshot.Queue.Length; i++)
+                    if (snapshot.Queue[i] != null) queuedCovered += snapshot.Queue[i].Covered.Length;
+                help = "Legal " + choices + "/?" + unknown + "  Free " + reachableFree + "  Runs " + runs +
+                    "\nCover " + hidden + "/" + startingCoveredFlowers + "  Queue " + queuedCovered + "  Locks " + locked;
             }
             if (pilotIndex >= 0)
             {
-                int cleared = PlayerPrefs.GetInt(PilotAddRopeUnlockKey, 0);
+                int cleared = PlayerPrefs.GetInt(PilotUnlockKey, 0);
                 int capacity = pilotBank.levels[pilotIndex].addRopeCapacity;
                 var settings = pilotBank.addRope;
                 bool eligible = verifiedPreview.InspectAddRope(settings, capacity, cleared) == VerifiedMoveStatus.Applied;
@@ -304,55 +450,79 @@ namespace SortStreak
                     if (verifiedPreview.AddRope(settings, capacity, cleared) == VerifiedMoveStatus.Applied)
                     {
                         verifiedOrderHistory.Push(previousOrder);
-                        verifiedOrder.Add(verifiedPreview.Count - 1);
-                        ClearVerifiedSelection();
-                        verifiedArrival = verifiedPreview.Count - 1;
-                        verifiedFlightFlowers = new int[0];
-                        verifiedFlightTarget = -1;
-                        verifiedFlightEnd = Time.unscaledTime + 0.24f;
-                        verifiedMessage = "Empty rope added on the right";
+                        ShowVerifiedExtraRope();
                     }
                 }
                 Text(new Rect(24, 618, 220, 39), pilotDebug ? help : "Drag or tap to move.", 14, Muted);
             }
+            else if (showGrant)
+            {
+                Text(new Rect(24, 618, 209, 30), "Recovery test", 14, Muted);
+                if (Button(new Rect(231, 620, 164, 36), "Apply rope grant",
+                    noMove && verifiedPreview.AddedRopes == 0 && !animating) &&
+                    verifiedPreview.ApplyDeadlockRopeGrant(6) == VerifiedMoveStatus.Applied)
+                    ShowVerifiedExtraRope();
+            }
             else
                 Text(new Rect(24, 618, 372, 30), help, 14, Muted);
-            if (Button(new Rect(24, 664, 108, 50), "Undo", verifiedPreview.Moves > 0 && !animating))
+            if (Button(new Rect(24, 664, 108, 50), "Undo", verifiedPreview.CanUndo && !animating))
             {
                 pilotRopeJustUnlocked = false;
                 verifiedPreview.Undo();
+                verifiedPosition = verifiedPreview.GetPositionStatus();
                 verifiedOrder.Clear();
                 verifiedOrder.AddRange(verifiedOrderHistory.Pop());
                 ClearVerifiedSelection();
                 verifiedMessage = "";
             }
-            if (Button(new Rect(155, 664, 108, 50), "Hint", !verifiedPreview.Won && !animating))
+            if (Button(new Rect(155, 664, 108, 50), "Hint", verifiedPosition == VerifiedPositionStatus.Playable && !animating))
             {
-                List<Board.SegmentMove> solution;
-                var status = verifiedPreview.Solve(4000, out solution);
-                Board.SegmentMove hint = default(Board.SegmentMove);
-                bool hasHint = status == VerifiedSearchStatus.Solved && solution.Count > 0;
-                if (hasHint) hint = solution[0];
-                else hasHint = TryVerifiedGuide(out hint);
+                Board.SegmentMove hint;
+                bool hasHint = TryVerifiedGuide(out hint);
+                bool protectedInformation = verifiedPreview.ContainsCoveredFlowers();
+                var status = VerifiedSearchStatus.Unsupported;
+                bool visibleOnly = !hasHint && protectedInformation && verifiedPreview.TryGetVisibleMove(out hint);
+                hasHint |= visibleOnly;
+                if (!hasHint && !protectedInformation)
+                {
+                    List<Board.SegmentMove> solution;
+                    status = verifiedPreview.Solve(4000, out solution);
+                    hasHint = status == VerifiedSearchStatus.Solved && solution.Count > 0;
+                    if (hasHint) hint = solution[0];
+                }
                 if (hasHint)
                 {
                     verifiedSource = hint.Source;
                     verifiedCut = hint.StartIndex;
                     verifiedHint = hint.Destination;
-                    verifiedMessage = "Cut at flower " + (verifiedCut + 1) + ", then move to the green column.";
+                    verifiedMessage = (visibleOnly ? "Legal move: cut at " : "Cut at flower ") +
+                        (verifiedCut + 1) + ", then move to green.";
                 }
                 else
-                    verifiedMessage = "Hint: " + status;
+                    verifiedMessage = protectedInformation ? "No visible-only hint here. Try Undo." : "Hint: " + status;
             }
             if (Button(new Rect(286, 664, 108, 50), "Restart", !animating))
             {
                 if (pilotIndex >= 0) LoadPilot(pilotIndex);
-                else StartVerifiedPreview(verifiedEffectsPreview);
+                else if (mechanicProbe >= 0) OpenMechanicProbe(mechanicProbe);
+                else StartVerifiedPreview(verifiedEffectsPreview, verifiedArrivalPreview);
             }
-            if (!animating && !verifiedPreview.Won)
+            if (!animating && !verifiedPreview.Won && !noMove && verifiedPosition != VerifiedPositionStatus.InvalidConfig)
                 HandleVerifiedInput(input);
             if (animating || dragging)
                 GUI.changed = true;
+        }
+
+        private void ShowVerifiedExtraRope()
+        {
+            verifiedArrival = verifiedPreview.Count - 1;
+            verifiedOrder.Add(verifiedArrival);
+            verifiedPosition = verifiedPreview.GetPositionStatus();
+            ClearVerifiedSelection();
+            verifiedFlightFlowers = new int[0];
+            verifiedFlightTarget = -1;
+            verifiedFlightEnd = Time.unscaledTime + 0.24f;
+            verifiedMessage = "Empty rope added on the right";
         }
 
         private void DrawVerifiedFlower(Rect rect, int color)
@@ -438,9 +608,8 @@ namespace SortStreak
             int[] flowers = new int[source.Count - cut];
             for (int i = 0; i < flowers.Length; i++)
                 flowers[i] = source.At(cut + i);
-            var arrivals = new List<int>();
-            int beforeCups = verifiedPreview.Cups;
-            var result = verifiedPreview.Execute(new Board.SegmentMove(from, cut, to), arrivals);
+            VerifiedBoard.MoveEffects effects;
+            var result = verifiedPreview.ExecuteTracked(new Board.SegmentMove(from, cut, to), out effects);
             if (result != VerifiedMoveStatus.Applied)
             {
                 verifiedMessage = result == VerifiedMoveStatus.InvalidConfig ? "Invalid level configuration." :
@@ -449,16 +618,17 @@ namespace SortStreak
             }
             if (pilotIndex >= 0 && verifiedPreview.Won && pilotBank.levels[pilotIndex].id == pilotBank.addRope.UnlockLevel)
             {
-                pilotRopeJustUnlocked = PlayerPrefs.GetInt(PilotAddRopeUnlockKey, 0) != pilotBank.addRope.UnlockLevel;
-                PlayerPrefs.SetInt(PilotAddRopeUnlockKey, pilotBank.addRope.UnlockLevel);
+                pilotRopeJustUnlocked = PlayerPrefs.GetInt(PilotUnlockKey, 0) != pilotBank.addRope.UnlockLevel;
+                PlayerPrefs.SetInt(PilotUnlockKey, pilotBank.addRope.UnlockLevel);
                 PlayerPrefs.Save();
             }
             verifiedOrderHistory.Push(verifiedOrder.ToArray());
-            verifiedOrder.RemoveAll(id => verifiedPreview.Get(id) == null || arrivals.Contains(id));
-            verifiedOrder.AddRange(arrivals);
-            verifiedArrival = arrivals.Count == 1 ? arrivals[0] : -1;
+            verifiedOrder.RemoveAll(id => verifiedPreview.Get(id) == null || id == effects.ArrivalSlot);
+            if (effects.ArrivalSlot >= 0) verifiedOrder.Add(effects.ArrivalSlot);
+            verifiedPosition = verifiedPreview.GetPositionStatus();
+            verifiedArrival = effects.ArrivalSlot;
             verifiedFlightFlowers = flowers;
-            verifiedFlightTarget = beforeCups == verifiedPreview.Cups ? to : -1;
+            verifiedFlightTarget = effects.CupsCollected == 0 ? to : -1;
             verifiedFlightTargetStart = target.Count;
             verifiedFlightFrom = sourceFlower.position;
             verifiedFlightTo = targetFlower.position;
@@ -466,7 +636,11 @@ namespace SortStreak
             verifiedFlightStep = 46;
             verifiedFlightEnd = Time.unscaledTime + 0.24f;
             ClearVerifiedSelection();
-            verifiedMessage = arrivals.Count > 0 ? "New pot from the right" : "";
+            verifiedMessage = effects.ArrivalSlot >= 0 ? "New pot from the right" : "";
+            if (effects.LocksOpened > 0)
+                verifiedMessage += (verifiedMessage.Length > 0 ? " · " : "") + "Unlocked: " + effects.LocksOpened;
+            if (effects.FlowerRevealed)
+                verifiedMessage += (verifiedMessage.Length > 0 ? " · " : "") + "Flower revealed";
         }
     }
 }

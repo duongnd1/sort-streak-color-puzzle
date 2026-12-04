@@ -6,6 +6,8 @@ namespace SortStreak
     public enum VerifiedMoveStatus { Applied, Rejected, Unsupported, InvalidConfig }
     public enum VerifiedSearchStatus { Solved, NoLegalMove, Exhausted, LimitReached, Unsupported, Timeout, InvalidConfig }
 
+    public enum VerifiedPositionStatus { Playable, Won, NoLegalMove, Unknown, InvalidConfig }
+
     [Flags]
     public enum VerifiedDependency
     {
@@ -58,6 +60,7 @@ namespace SortStreak
             public bool IsCovered(int index) { return covered.Contains(index); }
             internal bool HasMechanics { get { return covered.Count > 0 || Condition != LockCondition.None; } }
             internal bool HasCovered { get { return covered.Count > 0; } }
+            internal int CoveredCount { get { return covered.Count; } }
             internal int ConfiguredColor(int index) { return flowers[index]; }
             internal Rope Unlocked() { return new Rope(Capacity, Target, flowers, new List<int>(covered).ToArray()); }
             internal RopeSnapshot Snapshot()
@@ -86,11 +89,13 @@ namespace SortStreak
             internal int Cups;
             internal int Next;
             internal int AddedRopes;
+            internal SortedDictionary<int, int> ColorCollections;
         }
 
         private readonly Stack<State> undo = new Stack<State>();
         private readonly Rope[] incoming;
         private State state;
+        private int undoFloor;
         public readonly int Goal;
 
         public VerifiedBoard(int goal, Rope[] ropes, params Rope[] incoming)
@@ -136,12 +141,74 @@ namespace SortStreak
             });
         }
 
+        internal static VerifiedBoard CreateCoveredArrivalPreview()
+        {
+            return new VerifiedBoard(2, new[] {
+                new Rope(6, -1, new[] { 0 }),
+                new Rope(6, 0, new[] { 0, 0, 0, 0, 0 }),
+                new Rope(6, -1, new[] { 1 }),
+                new Rope(6, 1, new[] { 1, 1, 1, 1, 1 })
+            }, new Rope(6, 2, new[] { 1, 3, 2, 0, 2, 2 }, new[] { 1 }));
+        }
+
+        internal enum MechanicProbe { CoveredSource, CoveredDestination, MultipleCovers, CoveredDrag,
+            CountLock, SameColorLocks, QueuedLock, CollectionArrivalUnlock, DeadlockRopeGrant }
+
+        internal static VerifiedBoard CreateMechanicProbe(MechanicProbe probe)
+        {
+            var one = new Rope(6, -1, new[] { 0 });
+            var pot = new Rope(6, 0, new[] { 0, 0, 0, 0, 0 });
+            var empty = new Rope(6, -1, new int[0]);
+            var colorLock = new Rope(6, 2, new[] { 2 }, null, LockCondition.CollectType, 0, 1);
+            switch (probe)
+            {
+                case MechanicProbe.CoveredSource:
+                    return new VerifiedBoard(2, new[] { new Rope(6, -1, new[] { 1, 2, 3, 1, 0 }, new[] { 2 }), pot, empty });
+                case MechanicProbe.CoveredDestination:
+                    return new VerifiedBoard(2, new[] { new Rope(6, -1, new[] { 0, 0 }),
+                        new Rope(6, 0, new[] { 0, 0, 0, 0 }, new[] { 0 }), empty });
+                case MechanicProbe.MultipleCovers:
+                    return new VerifiedBoard(2, new[] { new Rope(6, 0, new[] { 0, 1, 2, 0, 0, 0 }, new[] { 0, 2 }), empty });
+                case MechanicProbe.CoveredDrag:
+                    return new VerifiedBoard(2, new[] { new Rope(6, 0, new[] { 0, 1, 0, 1, 0, 0 }, new[] { 2 }), empty });
+                case MechanicProbe.CountLock:
+                    return new VerifiedBoard(2, new[] { one, pot, new Rope(6, 2, new[] { 2 }, null, LockCondition.CollectCount, 0, 2) });
+                case MechanicProbe.SameColorLocks:
+                    return new VerifiedBoard(2, new[] { one, pot, colorLock, colorLock });
+                case MechanicProbe.QueuedLock:
+                    return new VerifiedBoard(2, new[] { one, pot, empty }, colorLock);
+                case MechanicProbe.CollectionArrivalUnlock:
+                    return new VerifiedBoard(2, new[] { one, pot, colorLock },
+                        new Rope(6, 2, new[] { 1, 3, 2, 0, 2, 2 }, new[] { 1 }));
+                case MechanicProbe.DeadlockRopeGrant:
+                    return new VerifiedBoard(2, new[] {
+                        new Rope(6, 0, new[] { 0, 0, 0, 0, 0, 1 }),
+                        new Rope(6, 1, new[] { 1, 1, 1, 1, 1, 0 })
+                    });
+                default:
+                    throw new ArgumentOutOfRangeException("probe");
+            }
+        }
+
         public int Count { get { return state.Ropes.Length; } }
         public int Cups { get { return state.Cups; } }
         public int Moves { get { return undo.Count; } }
+        public bool CanUndo { get { return undo.Count > undoFloor; } }
         public int Incoming { get { return incoming.Length - state.Next; } }
         public bool Won { get { return Cups >= Goal; } }
         public Rope Get(int index) { return state.Ropes[index]; }
+
+        public int? RemainingCollectionsForLock(int index)
+        {
+            Rope rope = Get(index);
+            if (rope == null || rope.Threshold < 1) return null;
+            if (rope.Condition == LockCondition.CollectCount) return Math.Max(0, rope.Threshold - Cups);
+            if (rope.Condition != LockCondition.CollectType || rope.LockValue < 0) return null;
+            int matching = 0;
+            if (state.ColorCollections != null)
+                state.ColorCollections.TryGetValue(rope.LockValue, out matching);
+            return Math.Max(0, rope.Threshold - matching);
+        }
 
         [Serializable]
         public sealed class AddRopeSettings
@@ -170,12 +237,34 @@ namespace SortStreak
             var result = InspectAddRope(settings, capacity, clearedLevel);
             if (result != VerifiedMoveStatus.Applied) return result;
 
+            undo.Push(state);
+            AppendNeutralRope(capacity);
+            return result;
+        }
+
+        // Applies a fulfillment reported by the host after authorization. Currency handling belongs to that host.
+        public VerifiedMoveStatus ApplyDeadlockRopeGrant(int capacity)
+        {
+            if (!HasValidConfiguration() || capacity < 1) return VerifiedMoveStatus.InvalidConfig;
+            if (AddedRopes != 0) return VerifiedMoveStatus.Rejected;
+            var position = GetPositionStatus();
+            if (position != VerifiedPositionStatus.NoLegalMove && position != VerifiedPositionStatus.Unknown)
+                return VerifiedMoveStatus.Rejected;
+
+            // The host may have confirmed a deadlock with boundaries this profile treats as unknown.
+            AppendNeutralRope(capacity);
+            // The reference does not establish what Undo does across a paid grant.
+            undoFloor = undo.Count;
+            return VerifiedMoveStatus.Applied;
+        }
+
+        private void AppendNeutralRope(int capacity)
+        {
             var ropes = new Rope[Count + 1];
             Array.Copy(state.Ropes, ropes, Count);
             ropes[Count] = new Rope(capacity, -1, new int[0]);
-            undo.Push(state);
-            state = new State { Ropes = ropes, Cups = Cups, Next = state.Next, AddedRopes = AddedRopes + 1 };
-            return result;
+            state = new State { Ropes = ropes, Cups = Cups, Next = state.Next, AddedRopes = AddedRopes + 1,
+                ColorCollections = state.ColorCollections };
         }
 
         [Serializable]
@@ -192,6 +281,7 @@ namespace SortStreak
             public int Version = 1;
             public int Goal, Cups, QueueCursor, AddedRopes;
             public RopeSnapshot[] Ropes, Queue;
+            public int[] ColorCollectionPairs;
         }
 
         // This is an engine snapshot containing covered color data, not a player-visible export.
@@ -199,6 +289,7 @@ namespace SortStreak
         {
             return new BoardSnapshot {
                 Goal = Goal, Cups = Cups, QueueCursor = state.Next, AddedRopes = AddedRopes,
+                ColorCollectionPairs = CollectionPairs(),
                 Ropes = Array.ConvertAll(state.Ropes, r => r == null ? null : r.Snapshot()),
                 Queue = Array.ConvertAll(incoming, r => r == null ? null : r.Snapshot())
             };
@@ -218,6 +309,23 @@ namespace SortStreak
             board.state.Cups = snapshot.Cups;
             board.state.Next = snapshot.QueueCursor;
             board.state.AddedRopes = snapshot.AddedRopes;
+            var pairs = snapshot.ColorCollectionPairs;
+            if (pairs != null && pairs.Length > 0)
+            {
+                if (pairs.Length % 2 != 0) throw new ArgumentException("Invalid color collection counters.");
+                board.state.ColorCollections = new SortedDictionary<int, int>();
+                int total = 0;
+                for (int i = 0; i < pairs.Length; i += 2)
+                {
+                    if (pairs[i] < 0 || pairs[i + 1] <= 0 || pairs[i + 1] > snapshot.Cups - total)
+                        throw new ArgumentException("Invalid color collection counters.");
+                    board.state.ColorCollections.Add(pairs[i], pairs[i + 1]);
+                    total += pairs[i + 1];
+                }
+                if (total != snapshot.Cups) throw new ArgumentException("Incomplete color collection counters.");
+            }
+            if (snapshot.Cups > 0 && board.HasMultiColorThreshold() && board.state.ColorCollections == null)
+                throw new ArgumentException("Missing color collection counters.");
             return board;
         }
 
@@ -249,6 +357,65 @@ namespace SortStreak
             for (int i = state.Next; i < incoming.Length; i++)
                 if (incoming[i].HasMechanics)
                     return false;
+            return true;
+        }
+
+        private static bool CanMaterializeArrival(Rope rope)
+        {
+            return rope.Condition == LockCondition.None; // D08; locked arrivals remain outside this profile.
+        }
+
+        private bool HasMultiColorThreshold()
+        {
+            foreach (var rope in state.Ropes)
+                if (rope != null && rope.Condition == LockCondition.CollectType && rope.Threshold > 1) return true;
+            return false;
+        }
+
+        private int[] CollectionPairs()
+        {
+            if (state.ColorCollections == null) return null;
+            var pairs = new int[state.ColorCollections.Count * 2];
+            int i = 0;
+            foreach (var entry in state.ColorCollections)
+            {
+                pairs[i++] = entry.Key;
+                pairs[i++] = entry.Value;
+            }
+            return pairs;
+        }
+
+        private static bool IsSupportedLock(Rope rope)
+        {
+            return rope.Condition == LockCondition.None || rope.Threshold > 0 &&
+                (rope.Condition == LockCondition.CollectCount ||
+                rope.Condition == LockCondition.CollectType && rope.LockValue >= 0);
+        }
+
+        internal bool SupportsDifficultySearch()
+        {
+            return HasValidConfiguration() && SupportsVerifiedSearch();
+        }
+
+        internal bool ContainsCoveredFlowers()
+        {
+            foreach (Rope rope in state.Ropes)
+                if (rope != null && rope.HasCovered) return true;
+            for (int i = state.Next; i < incoming.Length; i++)
+                if (incoming[i] != null && incoming[i].HasCovered) return true;
+            return false;
+        }
+
+        private bool SupportsVerifiedSearch()
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                Rope rope = Get(i);
+                if (rope == null) continue;
+                if (!IsSupportedLock(rope)) return false;
+            }
+            for (int i = state.Next; i < incoming.Length; i++)
+                if (!CanMaterializeArrival(incoming[i])) return false;
             return true;
         }
 
@@ -291,18 +458,13 @@ namespace SortStreak
             if (source.Condition != LockCondition.None || destination.Condition != LockCondition.None)
                 return VerifiedMoveStatus.Rejected;
             int size = source.Count - move.StartIndex;
-            if (destination.HasCovered)
+            if (source.IsCovered(move.StartIndex)) dependency |= VerifiedDependency.HiddenInteraction;
+            if (destination.Count > 0 && destination.IsCovered(destination.Count - 1))
                 dependency |= VerifiedDependency.CoveredDestination;
-            bool reveal = source.HasCovered;
-            if (reveal && (source.Capacity != 6 || destination.Capacity != 6 || source.Count != 6 ||
-                move.StartIndex != 1 || destination.Count != 0 || !source.IsCovered(0) ||
-                source.ConfiguredColor(0) < 0))
-                dependency |= VerifiedDependency.HiddenInteraction;
-            for (int i = move.StartIndex; i < source.Count; i++)
-                if (source.At(i) < 0 || (reveal && source.At(i) != source.At(move.StartIndex)))
-                    dependency |= VerifiedDependency.UnknownColor;
-            if (dependency != VerifiedDependency.None)
-                return VerifiedMoveStatus.Unsupported;
+            int exposed = move.StartIndex - 1;
+            if (exposed >= 0 && source.IsCovered(exposed) && source.ConfiguredColor(exposed) < 0)
+                dependency |= VerifiedDependency.UnknownColor;
+            if (dependency != VerifiedDependency.None) return VerifiedMoveStatus.Unsupported;
 
             if (!FitsSegment(size, source.At(move.StartIndex), destination.Capacity - destination.Count,
                 destination.Count == 0 ? (int?)null : destination.At(destination.Count - 1)))
@@ -310,19 +472,31 @@ namespace SortStreak
 
             var kept = new int[move.StartIndex];
             var joined = new int[destination.Count + size];
+            List<int> sourceMask = source.HasCovered ? new List<int>() : null;
+            List<int> targetMask = source.HasCovered || destination.HasCovered ? new List<int>() : null;
             for (int i = 0; i < kept.Length; i++)
+            {
                 kept[i] = source.ConfiguredColor(i);
+                // D05/D06: expose only the flower newly left at the free end.
+                if (i != exposed && source.IsCovered(i)) sourceMask.Add(i);
+            }
             for (int i = 0; i < destination.Count; i++)
-                joined[i] = destination.At(i);
+            {
+                joined[i] = destination.ConfiguredColor(i);
+                if (destination.IsCovered(i)) targetMask.Add(i);
+            }
             for (int i = 0; i < size; i++)
-                joined[destination.Count + i] = source.At(move.StartIndex + i);
-            sourceAfter = new Rope(source.Capacity, source.Target, kept);
-            destinationAfter = new Rope(destination.Capacity, destination.Target, joined);
+            {
+                joined[destination.Count + i] = source.ConfiguredColor(move.StartIndex + i);
+                if (source.IsCovered(move.StartIndex + i)) targetMask.Add(destination.Count + i);
+            }
+            sourceAfter = new Rope(source.Capacity, source.Target, kept, sourceMask == null ? null : sourceMask.ToArray());
+            destinationAfter = new Rope(destination.Capacity, destination.Target, joined, targetMask == null ? null : targetMask.ToArray());
             if (!IsCollectible(destinationAfter))
                 return VerifiedMoveStatus.Applied;
 
-            int color = destinationAfter.Target;
-            int matchingLocks = 0;
+
+
             for (int i = 0; i < Count; i++)
             {
                 Rope rope = Get(i);
@@ -330,10 +504,7 @@ namespace SortStreak
                     continue;
                 if (rope.Condition != LockCondition.None)
                 {
-                    if (rope.Condition != LockCondition.CollectType || rope.Threshold != 1)
-                        dependency |= VerifiedDependency.LockResolution;
-                    if (rope.LockValue == color && ++matchingLocks > 1)
-                        dependency |= VerifiedDependency.MultipleUnlocks;
+                    if (!IsSupportedLock(rope)) dependency |= VerifiedDependency.LockResolution;
                 }
                 else if (i != move.Source && i != move.Destination && IsCollectible(rope))
                     dependency |= VerifiedDependency.OtherFullRope;
@@ -341,7 +512,7 @@ namespace SortStreak
             if (Incoming > 0)
             {
                 Rope next = incoming[state.Next];
-                if (next.HasMechanics) dependency |= VerifiedDependency.SpecialArrival;
+                if (!CanMaterializeArrival(next)) dependency |= VerifiedDependency.SpecialArrival;
                 // DESIGN_APPROVED: each arrival keeps its own declared capacity.
                 if (IsCollectible(next)) dependency |= VerifiedDependency.ImmediateArrivalCollection;
                 if (Cups + 1 >= Goal) dependency |= VerifiedDependency.FinalWithArrival;
@@ -371,6 +542,33 @@ namespace SortStreak
             return Execute(move, arrivals, true, out ignored);
         }
 
+        public struct MoveEffects
+        {
+            public int CupsCollected, ArrivalSlot, LocksOpened;
+            public bool FlowerRevealed;
+        }
+
+        // Reports the committed transaction without exposing colors or imposing an animation order.
+        public VerifiedMoveStatus ExecuteTracked(Board.SegmentMove move, out MoveEffects effects)
+        {
+            var previous = state;
+            effects = new MoveEffects { ArrivalSlot = -1 };
+            var result = Execute(move);
+            if (result != VerifiedMoveStatus.Applied) return result;
+
+            effects.CupsCollected = state.Cups - previous.Cups;
+            if (state.Next > previous.Next) effects.ArrivalSlot = move.Destination;
+            int exposed = move.StartIndex - 1;
+            effects.FlowerRevealed = exposed >= 0 && previous.Ropes[move.Source].IsCovered(exposed) &&
+                !state.Ropes[move.Source].IsCovered(exposed);
+            if (effects.CupsCollected > 0)
+                for (int i = 0; i < previous.Ropes.Length; i++)
+                    if (previous.Ropes[i] != null && previous.Ropes[i].Condition != LockCondition.None &&
+                        state.Ropes[i] != null && state.Ropes[i].Condition == LockCondition.None)
+                        effects.LocksOpened++;
+            return result;
+        }
+
         private VerifiedMoveStatus Execute(Board.SegmentMove move, ICollection<int> arrivals, bool retainHistory, out VerifiedDependency dependency)
         {
             Rope source, destination;
@@ -378,21 +576,34 @@ namespace SortStreak
             var outcome = Plan(move, out source, out destination, out collection, out dependency);
             if (outcome != VerifiedMoveStatus.Applied)
                 return outcome;
-            var next = new State { Ropes = (Rope[])state.Ropes.Clone(), Cups = Cups, Next = state.Next, AddedRopes = AddedRopes };
+            var next = new State { Ropes = (Rope[])state.Ropes.Clone(), Cups = Cups, Next = state.Next, AddedRopes = AddedRopes,
+                ColorCollections = state.ColorCollections };
             next.Ropes[move.Source] = source;
             next.Ropes[move.Destination] = destination;
             if (collection)
             {
                 next.Cups++;
+                int matchingCollections = 1;
+                if (state.ColorCollections != null || HasMultiColorThreshold())
+                {
+                    next.ColorCollections = state.ColorCollections == null ? new SortedDictionary<int, int>() :
+                        new SortedDictionary<int, int>(state.ColorCollections);
+                    int previous;
+                    next.ColorCollections.TryGetValue(destination.Target, out previous);
+                    matchingCollections = previous + 1;
+                    next.ColorCollections[destination.Target] = matchingCollections;
+                }
                 next.Ropes[move.Destination] = Incoming == 0 ? null : incoming[next.Next++];
                 if (next.Ropes[move.Destination] != null && arrivals != null)
                     arrivals.Add(move.Destination);
                 for (int i = 0; i < next.Ropes.Length; i++)
                 {
                     Rope rope = next.Ropes[i];
-                    if (rope != null && rope.Condition == LockCondition.CollectType &&
-                        rope.LockValue == destination.Target)
-                        next.Ropes[i] = rope.Unlocked();
+                    if (rope == null) continue;
+                    bool countReached = rope.Condition == LockCondition.CollectCount && next.Cups >= rope.Threshold;
+                    bool typeReached = rope.Condition == LockCondition.CollectType && rope.LockValue == destination.Target &&
+                        matchingCollections >= rope.Threshold;
+                    if (countReached || typeReached) next.Ropes[i] = rope.Unlocked();
                 }
             }
             if (retainHistory) undo.Push(state);
@@ -402,7 +613,7 @@ namespace SortStreak
 
         public bool Undo()
         {
-            if (undo.Count == 0)
+            if (!CanUndo)
                 return false;
             state = undo.Pop();
             return true;
@@ -429,6 +640,27 @@ namespace SortStreak
                     yield return move;
         }
 
+        // Suggest an observed legal move without consulting a covered color or searching
+        // for a win. A visible-only hint cannot promise progress towards the goal.
+        public bool TryGetVisibleMove(out Board.SegmentMove hint)
+        {
+            hint = default(Board.SegmentMove);
+            foreach (var move in Candidates())
+            {
+                var source = Get(move.Source);
+                var destination = Get(move.Destination);
+                if (destination == null || source.HasCovered || destination.HasCovered) continue;
+                Rope sourceAfter, destinationAfter;
+                bool collection;
+                VerifiedDependency dependency;
+                if (Plan(move, out sourceAfter, out destinationAfter, out collection, out dependency) !=
+                    VerifiedMoveStatus.Applied || collection) continue;
+                hint = move;
+                return true;
+            }
+            return false;
+        }
+
         internal int CountOpenings(out int unsupported)
         {
             int legal = 0;
@@ -442,9 +674,26 @@ namespace SortStreak
             return legal;
         }
 
+        public VerifiedPositionStatus GetPositionStatus()
+        {
+            if (!HasValidConfiguration()) return VerifiedPositionStatus.InvalidConfig;
+            if (Won) return VerifiedPositionStatus.Won;
+            int unsupported;
+            int legal = CountOpenings(out unsupported);
+            return ClassifyOpenings(legal, unsupported);
+        }
+
+        internal static VerifiedPositionStatus ClassifyOpenings(int legal, int unsupported)
+        {
+            if (legal > 0) return VerifiedPositionStatus.Playable;
+            return unsupported > 0 ? VerifiedPositionStatus.Unknown : VerifiedPositionStatus.NoLegalMove;
+        }
+
         public string StateKey()
         {
             var key = new System.Text.StringBuilder().Append(Cups).Append('/').Append(state.Next).Append('/').Append(AddedRopes);
+            if (state.ColorCollections != null)
+                foreach (var entry in state.ColorCollections) key.Append(':').Append(entry.Key).Append('=').Append(entry.Value);
             foreach (Rope rope in state.Ropes)
             {
                 key.Append('|');
@@ -543,7 +792,8 @@ namespace SortStreak
             solution = null;
             if (!HasValidConfiguration())
                 return VerifiedSearchStatus.InvalidConfig;
-            if (!SupportsOrdinarySearch())
+            bool ordinary = SupportsOrdinarySearch();
+            if (!ordinary && !SupportsVerifiedSearch())
             {
                 metrics.OutsideOrdinaryScope = true;
                 return VerifiedSearchStatus.Unsupported;
@@ -554,7 +804,7 @@ namespace SortStreak
             var pending = new SortedSet<SearchNode>(new SearchOrder());
             // Ordinary transitions do not read display order. Equivalent permutations
             // have the same successors up to permutation and keep the same queue cursor.
-            var seen = new HashSet<string>(StringComparer.Ordinal) { CanonicalSearchKey() };
+            var seen = new HashSet<string>(StringComparer.Ordinal) { ordinary ? CanonicalSearchKey() : StateKey() };
             metrics.Unique = 1;
             pending.Add(new SearchNode { Board = this, Score = SearchScore() });
             int sequence = 0;
@@ -583,9 +833,10 @@ namespace SortStreak
                 {
                     Rope source = node.Board.Get(action.Source), target = node.Board.Get(action.Destination);
                     // Cheap necessary conditions before allocating a candidate board.
-                    if (target == null || !FitsSegment(source.Count - action.StartIndex,
+                    if (target == null || (!source.HasMechanics && !target.HasMechanics &&
+                        !FitsSegment(source.Count - action.StartIndex,
                         source.At(action.StartIndex), target.Capacity - target.Count,
-                        target.Count == 0 ? (int?)null : target.At(target.Count - 1)))
+                        target.Count == 0 ? (int?)null : target.At(target.Count - 1))))
                         continue;
                     var next = new VerifiedBoard(node.Board);
                     VerifiedDependency dependency;
@@ -599,7 +850,7 @@ namespace SortStreak
                     if (status != VerifiedMoveStatus.Applied)
                         continue;
                     firstHasMove |= node.Parent == null;
-                    string key = next.CanonicalSearchKey();
+                    string key = ordinary ? next.CanonicalSearchKey() : next.StateKey();
                     if (next.Won)
                     {
                         metrics.Unique++;

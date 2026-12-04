@@ -1,0 +1,21 @@
+{
+  "frames": [
+    ["restart-check", 0, "NALPGD", ["GDGLA", "AAPDPA", "GAGPA", "DLP", "DGLDPL", ""]],
+    ["prep1", 0, "NALPGD", ["GDGLAA", "AA", "GAGPA", "D", "DGLDPL", "LPPDP"]],
+    ["prep2", 0, "NALPGD", ["GDGLAA", "AAAGPA", "G", "D", "DGLDPL", "LPPDP"]],
+    ["prep3", 0, "NALPGD", ["GDGLAA", "AAA", "GGPA", "D", "DGLDPL", "LPPDP"]],
+    ["before-collect", 0, "NALPGD", ["GDGL", "AAAAA", "GGPA", "D", "DGLDPL", "LPPDP"]],
+    ["after-undo", 0, "NALPGD", ["GDGL", "AAAAA", "GGPA", "D", "DGLDPL", "LPPDP"]],
+    ["recollect-settled", 1, "NLPGDR", ["GDGL", "GGP", "D", "DGLDPL", "LPPDP", "GGRLDR"]],
+    ["dead-undo", 2, "NLPDRG", ["LDPLLG", "DDDGL", "Y", "LPP", "RLDDPP", "RGRR"]],
+    ["neutral-six", 6, "NGYMON", ["Y", "GGG", "OOO", "OMYGG", "YYMMMM", "MYGYOO"]],
+    ["neutral-restored", 6, "NGYMON", ["Y", "GGG", "OOOO", "OMYGG", "YYMMMM", "MYGYO"]]
+  ],
+  "touch_log_cases": [
+    ["22:05:21", 3, 4, 6, true],
+    ["22:05:26", 3, 3, 6, false],
+    ["22:05:30", 6, 6, 3, true],
+    ["22:07:08", 1, 1, 2, true]
+  ],
+  "color_key": {"A":"cyan","D":"blue","G":"green","L":"lavender","M":"pink","N":"neutral","O":"orange","P":"purple","R":"red","Y":"yellow"}
+}

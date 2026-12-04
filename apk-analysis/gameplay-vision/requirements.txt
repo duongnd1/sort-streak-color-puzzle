@@ -1,0 +1,5 @@
+av>=14
+numpy>=1.26
+opencv-python>=4.9
+scipy>=1.11
+texture2ddecoder==1.0.6
