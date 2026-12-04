@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "referenceApk": {"version": "1.0.10", "build": 381},
+  "ordinaryMovementVersion": "3.0.0",
+  "rules": [
+    {"id":"R01","scope":"ordinary visible Main 22/23","status":"PARTIALLY_VERIFIED","rule":"Source flower index selects the start of the suffix. Tutorial and empty hit areas remain open.","evidenceId":["TC-S04","CV01","CV02"],"dependencies":["ENV-381"]},
+    {"id":"R02","scope":"ordinary Main 22/23","status":"VERIFIED_CROSS_LAYOUT","rule":"Compare selected first color to destination free-end color when destination has flowers. Same-rope is a no-op in the Main 22 control.","evidenceId":["CV03","CV04","TC-M10"],"dependencies":[]},
+    {"id":"R03","scope":"ordinary visible Main 22/23","status":"VERIFIED_CROSS_LAYOUT","rule":"A selected suffix can contain mixed colors. Move its elements in order.","evidenceId":["TC-S04","CV03"],"dependencies":[]},
+    {"id":"R04","scope":"ordinary visible Main 22/23","status":"VERIFIED_CROSS_LAYOUT","rule":"Transfer the whole chosen suffix or reject it. Changing the cut is a separate action.","evidenceId":["TC-M06","CV01","CV02"],"dependencies":[]},
+    {"id":"R05","scope":"ordinary columns with observed capacity","status":"VERIFIED_CROSS_LAYOUT","rule":"Reject if the suffix exceeds destination capacity minus occupancy.","evidenceId":["TC-S15","TC-S16","CV01","CV02"],"dependencies":[]},
+    {"id":"R06","scope":"Main 23 collection","status":"PARTIALLY_VERIFIED","rule":"A full visible monochrome pot matching its target collected. A full mixed pot and a 5/6 matching pot did not.","evidenceId":["POT-01","POT-02","POT-03"],"dependencies":["TRANSITION"]},
+    {"id":"R07","scope":"Main 22/23 collected rope","status":"PARTIALLY_VERIFIED","rule":"Completed rope disappears in settled state. An emptied source may remain. Marker x and logical identity are unresolved.","evidenceId":["POT-13","L22-EXHAUSTED"],"dependencies":["TRANSITION"]},
+    {"id":"R08","scope":"first three arrivals, Main 23","status":"PARTIALLY_VERIFIED","rule":"New rope appears at rightmost display position. Internal commit order remains unknown.","evidenceId":["POT-01","IN-02","POT-13"],"dependencies":["TRANSITION"]},
+    {"id":"R09","scope":"observed Main 23 queue prefix","status":"PARTIALLY_VERIFIED","rule":"First two arrivals match the serialized prefix and a third was observed. Cascade and complete queue semantics are open.","evidenceId":["POT-07","POT-10","POT-12"],"dependencies":["TRANSITION"]},
+    {"id":"R10","scope":"archived Main 22/23","status":"PARTIALLY_VERIFIED","rule":"A covered flower occupies capacity. One exposed root revealed on suffix removal. Direct hidden interaction and general color determination are open.","evidenceId":["E23_REVEAL","E22_HIDDEN_SEGMENT"],"dependencies":["ENV-381","TRANSITION"]},
+    {"id":"R11","scope":"archived Main 22/23","status":"PARTIALLY_VERIFIED","rule":"Both locked endpoints can reject. A matching type collection opened a lock. Count threshold timing and counter scope remain open.","evidenceId":["E22_LOCKED_SOURCE","E22_LOCKED_TARGET","E23_PURPLE","E22_COUNT"],"dependencies":["ENV-381","TRANSITION"]},
+    {"id":"R12","scope":"archived Main 23","status":"PARTIALLY_VERIFIED","rule":"Collection, arrival and unlock coexist in one action. Internal effect order remains unknown.","evidenceId":["FX-04","FX-06"],"dependencies":["ENV-381","TRANSITION"]},
+    {"id":"R13","scope":"archived Main 22, final collection","status":"PARTIALLY_VERIFIED","rule":"The final visible collection reached 10/10 and a result screen followed. Deadlock and post-win APK input are unverified.","evidenceId":["L22-FINAL"],"dependencies":["ENV-381","TRANSITION"]},
+    {"id":"R14","scope":"APK Undo","status":"UNKNOWN","rule":null,"evidenceId":[],"dependencies":["ENV-381","TRANSITION"]},
+    {"id":"R15","scope":"APK extra rope","status":"UNKNOWN","rule":null,"evidenceId":[],"dependencies":["ENV-381","TRANSITION"]},
+    {"id":"ROOT-SWAP","scope":"APK","status":"UNKNOWN","rule":null,"evidenceId":["TC-S08-ROOT-DISCRIM"],"dependencies":["ROOT-SWAP"]}
+  ],
+  "integration": {
+    "profiles": ["Legacy", "Verified Gameplay Preview"],
+    "campaignProfile": "Legacy",
+    "designMode": "Reference-Based Game Design",
+    "action": ["sourceRope", "sourceStartIndex", "destinationRope"],
+    "indexing": "zero-based from the anchored root in C#",
+    "verifiedEngine": "VerifiedBoard.Inspect, Execute, MovesAvailable, Undo, Solve",
+    "verifiedScope": ["ordinary suffix moves", "single compatible full pot and non-cascading arrival", "known-color root reveal in HF-01-equivalent state", "locked endpoint rejection", "one matching collect_type lock at threshold one"],
+    "unsupported": ["Root Swap", "direct hidden selection", "unknown hidden color", "collect_count transition", "same-color multiple unlock", "cascade", "marker x", "final collection with pending arrivals"],
+    "solverScope": "Ordinary supported states only; budget exhaustion and unsupported branches do not establish unsolvability",
+    "solverStrategy": "Deterministic best-first, exact canonical keys modulo rope permutation, original indices retained for replay. No shortest-path guarantee.",
+    "snapshot": "Engine BoardSnapshot v1 preserves goal, cups, rope order and metadata, covered configured colors, incoming queue and cursor. Loads start a new Undo history.",
+    "difficulty": "VerifiedDifficulty.Measure. Opening classifications are profile-scoped and counts are exact only with complete coverage. Depth, branching and forced moves refer to the replayed witness. DeadlockKnown distinguishes unknown no-move states from verified local deadlocks. Witness branching and forced counts are lower bounds when guarded alternatives exist.",
+    "searchDiagnostics": "Terminal status, frontier size, explored count, number of guarded transitions and union of dependency flags describe the final bounded attempt. A guard encountered in a timeout is evidence of incomplete coverage, without proving that the guard blocks a winning path.",
+    "apkSolverApproved": false
+  },
+  "pilot": {
+    "asset": "Assets/Resources/Levels/PilotMainLevelBank.json",
+    "entry": "Play / Verified Gameplay Preview / Pilot levels",
+    "ruleVersion": "DESIGN-D01-D04",
+    "scope": "Ordinary supported states with declared arrivals, plus Pilot 6 exercising the already supported HF-01 root reveal and matching collect-type lock. No rule added for fully hidden ropes or special arrivals. Preview Tests uses a validated witness when ordinary Solver cannot enter an effects state.",
+    "acceptance": ["SOLVABILITY_PASS", "PROVISIONAL_DIFFICULTY", "NOT_TESTED_PLAY_MODE"],
+    "difficultyProfile": "apk-analysis/pilot-difficulty-targets.json",
+    "metrics": "Opening counts refer to the supported profile; winning ratios and witness branching are lower bounds wherever decisions are unresolved. Critical depth is the earliest constrained observation in sampled traces, estimated rather than a minimum proof. Undo recovery reports a demonstrated upper bound to a replayable prefix when a sampled local deadlock exists.",
+    "addRope": {"source":"DESIGN_APPROVED","status":"PASS_HEADLESS_PLAY_MODE_NOT_TESTED","unlock":"Clear Pilot 5, tracked independently of level selection in the Pilot save key","usageLimit":1,"cost":0,"capacity":"Declared per level in addRopeCapacity","state":"Undo restores rope array and usage. Restart loads the pristine snapshot and preserves the unlock. Solver searches with the added rope already present; base solvability never consumes this aid."}
+  },
+  "designRules": [
+    {"id":"D01","source":"DESIGN_APPROVED","rule":"Full monochrome neutral columns stay active; the move commits without collection, progress or arrival. Ordinary legal moves may remove flowers."},
+    {"id":"D02","source":"DESIGN_APPROVED","rule":"Full monochrome wrong-target columns stay active without collection, progress or arrival. A full visible matching pot still follows the APK-verified collection branch within its observed scope."},
+    {"id":"D03","source":"DESIGN_APPROVED","rule":"Arrival keeps its own configured capacity; missing required arrival data yields INVALID_CONFIG. Immediate matching-pot cascade and final collection with pending arrivals remain UNKNOWN."},
+    {"id":"D04","source":"DESIGN_APPROVED","rule":"After clearing the configured Pilot unlock level, append one free neutral empty rope using the current level capacity. Undo restores use."}
+  ],
+  "crossBuildEvidence": {
+    "referenceBuild": 381,
+    "comparisonBuild": 480,
+    "method": "Read-only copy of installed APK splits; compare SHA-256 of individual ZIP entries against archived build 381. No gameplay session on build 480.",
+    "equivalentByRule": {"P0-NEUTRAL-FULL":"UNKNOWN","P0-WRONG-TARGET-FULL":"UNKNOWN","P0-ARRIVAL-CAPACITY":"UNKNOWN"},
+    "interpretation": "Matching bundled chapter and variable-capacity fixture are static evidence. Changed active rule, level, parser and collection fixture binaries leave runtime and call-path parity unresolved. Hash differences alone do not prove behavior differences.",
+    "evidence": "QA_RESULTS.json#APK-381-480-P0-COMPARISON"
+  },
+  "priorityRuntimeProbes": [
+    {"id":"P0-NEUTRAL-FULL","status":"APK_RUNTIME_UNKNOWN","setup":"Visible ordinary neutral pot one slot short, uniform flowers; source supplies the last matching flower, no other completion, lock or hidden effect.","observe":"Whether drop is rejected, column is retained or retargeted, or cup collects; record cup delta, rope identity and queue cursor or arrival."},
+    {"id":"P0-WRONG-TARGET-FULL","status":"APK_RUNTIME_UNKNOWN","setup":"Same isolation as neutral case, but destination pot has an explicit target different from the uniform flower color.","observe":"Whether drop is rejected, full column remains movable, target changes, or cup collects; record cup delta and arrival."},
+    {"id":"P0-ARRIVAL-CAPACITY","status":"APK_RUNTIME_UNKNOWN","setup":"Collect a normal pot of capacity M; next verified queue item is ordinary, non-full, with configured capacity N < M; exclude final win, locks and cascade.","observe":"Confirm arrival and queue identity. On the new rope first attempt its N-count free slots plus one (still within M), then from identical state exactly its N-count free slots. Record commit, occupancy and collection effects."}
+  ]
+}

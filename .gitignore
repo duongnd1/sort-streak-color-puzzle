@@ -1,0 +1,23 @@
+# Publish the Unity project and selected reproducible QA artifacts.
+*.apk
+*.xapk
+*.aab
+*.keystore
+*.jks
+.env
+.env.*
+/apk-analysis/*
+!/apk-analysis/build-main-pilot.cs
+!/apk-analysis/run-gameplay-regression.ps1
+!/apk-analysis/verify-ordinary-segments.cs
+!/apk-analysis/verify-segment-execution.cs
+!/apk-analysis/pilot-regression.csv
+!/apk-analysis/pilot-benchmark.json
+!/apk-analysis/pilot-difficulty-targets.json
+!/apk-analysis/main-difficulty-benchmark.jsonl
+!/apk-analysis/task-02-mechanics-v1/
+/apk-analysis/task-02-mechanics-v1/*
+!/apk-analysis/task-02-mechanics-v1/verify-mechanics.cs
+!/apk-analysis/task-03-solver-v1/
+/apk-analysis/task-03-solver-v1/*
+!/apk-analysis/task-03-solver-v1/measure-unity-solver.cs
