@@ -1,0 +1,135 @@
+{
+  "width": 1080,
+  "height": 1920,
+  "fps": 60,
+  "seeds": [
+    [
+      {
+        "name": "flower_a",
+        "file": "0-flower_a.zlib",
+        "capacity": 25,
+        "frames": 109,
+        "source_hash": "9eaa7e27a15e01e2bb363cc6085b1f51a319e8af9e9f2eae1d98a00b87ef6970",
+        "peak_box_crossings": 17,
+        "last_frame": 72
+      },
+      {
+        "name": "flower_b",
+        "file": "0-flower_b.zlib",
+        "capacity": 18,
+        "frames": 109,
+        "source_hash": "be5fa785ff6573b40b5add47f8b22f604a5fbdc74040d8a6fce1b981d483168e",
+        "peak_box_crossings": 10,
+        "last_frame": 81
+      },
+      {
+        "name": "points",
+        "file": "0-points.zlib",
+        "capacity": 30,
+        "frames": 109,
+        "source_hash": "cadde42e75b16285a571c658d9b076c4ff2e7093ccbedc6606d0ab3acbc7708f",
+        "peak_box_crossings": 15,
+        "last_frame": 82
+      },
+      {
+        "name": "petals",
+        "file": "0-petals.zlib",
+        "capacity": 50,
+        "frames": 109,
+        "source_hash": "51bc0361e80cdb51e9a0b5cb4374c041fdafd3c9caa477726cc01f585d789559",
+        "peak_box_crossings": 32,
+        "last_frame": 96
+      }
+    ],
+    [
+      {
+        "name": "flower_a",
+        "file": "1-flower_a.zlib",
+        "capacity": 25,
+        "frames": 109,
+        "source_hash": "6858115c85327cbe6798de806711b414cfb20ba3cb3d8e85e9ed49eeb5d5483b",
+        "peak_box_crossings": 16,
+        "last_frame": 72
+      },
+      {
+        "name": "flower_b",
+        "file": "1-flower_b.zlib",
+        "capacity": 18,
+        "frames": 109,
+        "source_hash": "3ed83b992fa7d125075db44d28e89d8d30b97f92c8773f7974fa7f6afaf379f0",
+        "peak_box_crossings": 9,
+        "last_frame": 82
+      },
+      {
+        "name": "points",
+        "file": "1-points.zlib",
+        "capacity": 30,
+        "frames": 109,
+        "source_hash": "4e683ddb56511ea966ce6975a506eb419e90fff4b1d8b035aa788f9c967e7f4d",
+        "peak_box_crossings": 15,
+        "last_frame": 81
+      },
+      {
+        "name": "petals",
+        "file": "1-petals.zlib",
+        "capacity": 50,
+        "frames": 109,
+        "source_hash": "76445d5268cca0a0a7e6dae8fe23b453b335334bae4cb5f352aeece7df5e559f",
+        "peak_box_crossings": 37,
+        "last_frame": 96
+      }
+    ],
+    [
+      {
+        "name": "flower_a",
+        "file": "2-flower_a.zlib",
+        "capacity": 25,
+        "frames": 109,
+        "source_hash": "dc2f2e2aa9b126a4da995f8308e3ce894eded827ed4b25bb3babf810294328ed",
+        "peak_box_crossings": 15,
+        "last_frame": 72
+      },
+      {
+        "name": "flower_b",
+        "file": "2-flower_b.zlib",
+        "capacity": 18,
+        "frames": 109,
+        "source_hash": "28dbc88d631356e180e46b6e7e439ebcdb8b2c70a0d68606f3c8936cc3eda0d6",
+        "peak_box_crossings": 12,
+        "last_frame": 83
+      },
+      {
+        "name": "points",
+        "file": "2-points.zlib",
+        "capacity": 30,
+        "frames": 109,
+        "source_hash": "b868549a0f33922242655e77cd5d75bee26d25c8302586f56e347983049e06c9",
+        "peak_box_crossings": 15,
+        "last_frame": 81
+      },
+      {
+        "name": "petals",
+        "file": "2-petals.zlib",
+        "capacity": 50,
+        "frames": 109,
+        "source_hash": "9b514337ceeed2072f3aa2726e9a89b058686ca330f750624103de5eb7d6b679",
+        "peak_box_crossings": 41,
+        "last_frame": 98
+      }
+    ]
+  ],
+  "unity_version": "6000.3.16f1",
+  "unity_package_sha256": "094698cc0306d0abe02d6aaf0a90bdba4d2ad611966f4c429536f8eb04578972",
+  "camera": {
+    "projection": "orthographic",
+    "position": [
+      0,
+      0,
+      -5000
+    ],
+    "orthographic_size": 960,
+    "note": "Calibrated preview camera; original gameplay Canvas/UI renderer not in package."
+  },
+  "unity_noise_enabled": true,
+  "seeds_policy": "7649 + seed_index * 21911 + emitter_index * 101"
+}
