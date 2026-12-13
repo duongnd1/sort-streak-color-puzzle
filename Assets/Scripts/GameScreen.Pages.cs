@@ -22,8 +22,14 @@ namespace SortStreak
         private bool showRankResult;
         private bool showRopeUnlock;
         private AudioSource sound;
+        private AudioClip buttonTone;
         private AudioClip moveTone;
         private AudioClip collectTone;
+        private AudioClip pickTone;
+        private AudioClip rejectTone;
+        private AudioClip unlockTone;
+        private AudioClip iceTone;
+        private AudioClip winTone;
         private AudioClip musicLoop;
         private AudioSource music;
 
@@ -36,9 +42,27 @@ namespace SortStreak
 
         private int RemainingSeconds { get { return Mathf.CeilToInt(timeLeft); } }
 
+        private bool HasActiveGameplayMotion()
+        {
+            if (!startupDone) return true;
+            if (Time.unscaledTime < verifiedFlightEnd || Time.unscaledTime < verifiedHarvestAnimEnd) return true;
+            if (verifiedPressed >= 0) return true;
+            if (ropeSprings != null && ropeSprings.IsAnimating) return true;
+            if (vfx != null && vfx.IsAnimating) return true;
+            if (flow != null && flow.CurrentPage == Page.Board && (flow.CurrentMode == Mode.Timed || RopesAnimating))
+                return true;
+            return false;
+        }
+
         private void Update()
         {
             EnsureFlow();
+            if (verifiedPreview != null && ropeSprings != null)
+                ropeSprings.Step();
+            if (vfx != null)
+                vfx.Step();
+            AdaptiveFrameRate.Tick(HasActiveGameplayMotion());
+
             if (overlay == Overlay.EntryStreak || overlay == Overlay.EntryHard)
             {
                 if (Application.isFocused && Time.unscaledTime >= introUntil)
@@ -59,13 +83,29 @@ namespace SortStreak
 
         private bool apkAudioLoaded;
 
+        private static AudioClip LoadBotanicalAudio(string botanicalName, string backupRel = null)
+        {
+            var clip = Resources.Load<AudioClip>("BotanicalArt/Audio/" + botanicalName);
+            if (clip == null && !string.IsNullOrEmpty(backupRel))
+                clip = Resources.Load<AudioClip>("ApkAssets/Audio/" + backupRel);
+            return clip;
+        }
+
         private void Start()
         {
+            AdaptiveFrameRate.EnsureInitialized();
             sound = gameObject.AddComponent<AudioSource>();
             music = gameObject.AddComponent<AudioSource>();
-            var apkMove = Resources.Load<AudioClip>("ApkAssets/Audio/button");
-            var apkCollect = Resources.Load<AudioClip>("ApkAssets/Audio/reward_reveal");
-            var apkBgm = Resources.Load<AudioClip>("ApkAssets/Audio/music/bgm1");
+            buttonTone = LoadBotanicalAudio("sfx_button", "button");
+            var apkMove = LoadBotanicalAudio("sfx_drop", "sfx/juice_move");
+            var apkCollect = LoadBotanicalAudio("sfx_harvest", "sfx/juice_burst");
+            var apkBgm = LoadBotanicalAudio("bgm_garden", "music/bgm1");
+            pickTone = LoadBotanicalAudio("sfx_pick", "sfx/juice_pick");
+            rejectTone = LoadBotanicalAudio("sfx_reject", "sfx/merge_reject");
+            unlockTone = LoadBotanicalAudio("sfx_unlock", "sfx/wood_unlock");
+            iceTone = LoadBotanicalAudio("sfx_ice", "sfx/ice_shatter");
+            winTone = LoadBotanicalAudio("sfx_win", "sfx/level_complete_rich");
+
             apkAudioLoaded = apkMove != null || apkCollect != null || apkBgm != null;
             moveTone = apkMove != null ? apkMove : MakeTone("Move", new[] { 440f }, 0.08f);
             collectTone = apkCollect != null ? apkCollect : MakeTone("Collect", new[] { 523.25f, 659.25f, 783.99f }, 0.07f);
@@ -74,8 +114,14 @@ namespace SortStreak
                 293.66f, 349.23f, 392, 196 }, 0.45f);
             music.clip = musicLoop;
             music.loop = true;
-            music.volume = apkBgm != null ? 0.30f : 0.13f;
+            music.volume = apkBgm != null ? 0.34f : 0.13f;
             ApplyMusic();
+        }
+
+        private void PlaySfx(AudioClip clip, float volume = 0.85f)
+        {
+            if (clip != null && sound != null && Enabled("Sound"))
+                sound.PlayOneShot(clip, volume);
         }
 
         private void OnDestroy()
@@ -89,6 +135,8 @@ namespace SortStreak
             if (sky != null) Destroy(sky);
             if (gardenSky != null) Destroy(gardenSky);
             if (bakedHexTex != null) Destroy(bakedHexTex);
+            if (ribbonStripMat != null) Destroy(ribbonStripMat);
+            ClearArtCaches();
         }
 
         private static AudioClip MakeTone(string name, float[] notes, float seconds)
@@ -128,12 +176,9 @@ namespace SortStreak
 
         private void PlayMoveFeedback(bool collected)
         {
-            if (sound != null && Enabled("Sound"))
-                sound.PlayOneShot(collected ? collectTone : moveTone);
-#if UNITY_ANDROID || UNITY_IOS
-            if (collected && Enabled("Vibration", 0))
-                Handheld.Vibrate();
-#endif
+            PlaySfx(collected ? collectTone : moveTone);
+            if (collected) HapticFeedback.HeavyTick();
+            else HapticFeedback.MediumTick();
         }
 
         private int NextMain()
@@ -200,6 +245,7 @@ namespace SortStreak
             }
             RecordRoundRanking();
             PlayerPrefs.Save();
+            InvalidateProgressCache();
             overlay = PlayerPrefs.GetInt(CheckInKey(), 0) == 0 ? Overlay.DailyCheckIn : ResultStart();
         }
 
@@ -233,11 +279,15 @@ namespace SortStreak
             if (!startupDone)
             {
                 float elapsed = Time.realtimeSinceStartup - startupAt;
-                startupDone = elapsed >= 1.4f || input.type == EventType.MouseUp;
-                if (input.type == EventType.MouseUp) input.Use();
+                // Pre-warm art and UnifiedCampaign after first splash frame so Home opens in <1ms
+                if (elapsed >= 0.03f)
+                {
+                    EnsureApkArt();
+                    EnsureUnifiedCampaignLoaded();
+                }
+                startupDone = elapsed >= 0.35f || input.type == EventType.MouseUp || input.type == EventType.MouseDown;
+                if (input.type == EventType.MouseUp || input.type == EventType.MouseDown) input.Use();
                 DrawWordmark(269);
-                if (elapsed >= 0.55f)
-                    Text(new Rect(20, 356, 380, 39), "Preparing your game", 19, Muted, false, TextAnchor.MiddleCenter);
                 return;
             }
 
@@ -245,7 +295,7 @@ namespace SortStreak
             {
                 if (overlay != Overlay.None)
                     LeaveOverlay();
-                else if (flow.CurrentPage == Page.Board)
+                else if (flow.CurrentPage == Page.Board || verifiedPreview != null)
                     ShowSettings();
                 else
                     Back();
@@ -262,10 +312,12 @@ namespace SortStreak
             GUI.enabled = false;
             DrawPage(input, false);
             GUI.enabled = enabled;
-            Fill(new Rect(0, 0, Width, canvasHeight), new Color32(25, 33, 52, 156), 0);
+            // Full-Bleed dim backdrop across 100% of physical screen (no undimmed margins on iPad/Tablets!)
+            Rect dimRect = fullScreenLogical.width > 0f ? fullScreenLogical : new Rect(0, 0, canvasWidth, canvasHeight);
+            Fill(dimRect, new Color32(14, 26, 18, 168), 0);
 
             Matrix4x4 previous = GUI.matrix;
-            GUI.matrix = previous * Matrix4x4.Translate(new Vector3(0, FooterOffset / 2, 0));
+            GUI.matrix = previous * Matrix4x4.Translate(new Vector3((canvasWidth - Width) * 0.5f, FooterOffset * 0.5f, 0));
             try { DrawOverlay(); }
             finally { GUI.matrix = previous; }
         }
@@ -331,12 +383,16 @@ namespace SortStreak
                 case Overlay.RankResult: DrawRankResult(); break;
                 case Overlay.Rules: DrawRules(); break;
                 case Overlay.Profile: DrawProfile(); break;
-                case Overlay.Help: DrawInfo("How to play",
-                    "Move the end group onto a matching color or an empty rope.",
-                    "Fill a rope with the flower shown on its pot to collect a cup."); break;
-                case Overlay.Privacy: DrawInfo("Privacy",
-                    "Settings and progress are stored on this device.",
-                    "This project uses local profiles and scores."); break;
+                case Overlay.Help: DrawInfo(UiText.HowToPlay,
+                    UiText.Pick("Drag or tap a matching fruit group onto a ribbon of the same color or an empty ribbon.",
+                                "Kéo hoặc chạm cụm trái cây ngoài cùng sang ruy-băng cùng màu hoặc dây trống."),
+                    UiText.Pick("Fill a ribbon completely with the fruit on its picnic basket (or Event Gift Box!) to harvest!",
+                                "Lấp đầy dây bằng đúng loại quả trên giỏ mây (hoặc Hộp Quà Sự Kiện!) để thu hoạch!")); break;
+                case Overlay.Privacy: DrawInfo(UiText.Privacy,
+                    UiText.Pick("All settings, world progress and event gifts are stored locally on this device.",
+                                "Toàn bộ cài đặt, tiến độ vùng đất và hộp quà sự kiện được lưu cục bộ trên thiết bị."),
+                    UiText.Pick("Fruit Streak · Sweet Picnic Saga Edition.",
+                                "Phiên bản Fruit Streak · Sweet Picnic Saga.")); break;
                 case Overlay.RankInfo: DrawInfo("Local ranking",
                     "Earn cups by completing new puzzles.",
                     "Your best Timed Endless run is recorded separately."); break;
@@ -346,52 +402,50 @@ namespace SortStreak
         private void DrawSettings()
         {
             EnsureApkArt();
-            bool inGame = flow.CurrentPage == Page.Board;
-            Rect card = new Rect(23, 124, 374, 520);
-            if (apkDialogBg != null)
-                DrawNineSliceBox(card, apkDialogBg, 32f);
-            else
-            {
-                Surface(card, PlayBlue, SkyBlue, 27);
-                Fill(new Rect(30, 203, 360, 434), Cream, 20);
-            }
-            ShadowText(new Rect(57, 137, 262, 56), "Settings", 30, Color.white);
-            Rect closeRect = new Rect(332, 139, 44, 44);
-            bool closed;
-            if (apkBtnClose != null)
-            {
-                GUI.DrawTexture(closeRect, apkBtnClose, ScaleMode.ScaleToFit, true);
-                closed = GUI.Button(closeRect, GUIContent.none, GUIStyle.none);
-            }
-            else
-                closed = RoundAction(closeRect, "×", new Color32(202, 63, 68, 255));
-            if (closed)
+            bool inVerifiedGame = verifiedPreview != null && !mainExpansionPicker && !pilotPicker;
+            bool inLegacyGame = flow.CurrentPage == Page.Board;
+            bool inGame = inVerifiedGame || inLegacyGame;
+
+            Rect card = new Rect(23, 102, 374, 574);
+            Rect closeRect;
+            DrawFruitSwipePopup(card, UiText.Settings, out closeRect, true);
+            if (ClickButton(closeRect))
             {
                 overlay = Overlay.None;
                 return;
             }
 
-            DrawToggle("Sound", 101, 1);
-            DrawToggle("Music", 210, 0);
-            if (Application.isMobilePlatform) DrawToggle("Vibration", 319, 0);
+            // 4 Horizontal Pill Toggle Switches (Sound, Music, Haptics, 120 FPS) matching Fruit Swipe Settings!
+            DrawToggle("Sound", UiText.Sound, 78, 1, 174);
+            DrawToggle("Music", UiText.Music, 160, 0, 174);
+            DrawToggle("Vibration", UiText.Haptics, 242, 1, 174);
+            DrawToggle("HighFps", AdaptiveFrameRate.DeviceMaxFps >= 90 ? "120 FPS" : "60 FPS", 324, 1, 174);
 
-            if (Button(new Rect(57, 365, 306, 56), "How to play", true, true))
+            // Live Bilingual Switcher (English <-> Tiếng Việt)
+            Rect langRect = new Rect(54, 266, 312, 46);
+            string langTitle = UiText.LanguageLabel + ":  " + (UiText.IsVi ? "Tiếng Việt (VI)" : "English (EN)");
+            if (DrawCandyPillButton(langRect, langTitle, apkBtnSecondary, new Color32(14, 64, 148, 230), 17))
+            {
+                UiText.IsVi = !UiText.IsVi;
+                RefreshVerifiedStateCache();
+                return;
+            }
+
+            // Live Rope Skin Switcher (Satin Swallowtail Ribbon <-> Twisted Candy Cord <-> Cream Minimal)
+            Rect skinRect = new Rect(54, 322, 312, 46);
+            if (DrawCandyPillButton(skinRect, UiText.RopeSkinLabel(ActiveRopeSkinMode), fsBtnPurple != null ? fsBtnPurple : apkBtnSecondary, new Color32(84, 28, 142, 230), 16))
+            {
+                ActiveRopeSkinMode = (ActiveRopeSkinMode + 1) % 3;
+                return;
+            }
+
+            if (DrawCandyPillButton(new Rect(54, 378, 312, 46), UiText.HowToPlay, apkBtnPrimary, new Color32(22, 98, 12, 230), 17))
             {
                 overlay = Overlay.Help;
                 return;
             }
-            Rect privacy = new Rect(57, 435, 306, 54);
-            if (apkBtnOrange != null)
-            {
-                DrawNineSlicePill(privacy, apkBtnOrange);
-                ShadowText(privacy, "Privacy", 18, Color.white);
-            }
-            else
-            {
-                Surface(privacy, Cream, Honey, 16);
-                Text(privacy, "Privacy", 18, Ink, true, TextAnchor.MiddleCenter);
-            }
-            if (GUI.Button(privacy, GUIContent.none, GUIStyle.none))
+
+            if (DrawCandyPillButton(new Rect(54, 434, 312, 46), UiText.Privacy, apkBtnOrange, new Color32(142, 64, 12, 230), 17))
             {
                 overlay = Overlay.Privacy;
                 return;
@@ -399,51 +453,61 @@ namespace SortStreak
 
             if (inGame)
             {
-                string backLabel = flow.BoardReturn == Page.Home ? "Home" : ModeName(flow.CurrentMode);
-                if (Button(new Rect(49, 535, 154, 52), backLabel, true))
+                if (DrawCandyPillButton(new Rect(48, 496, 156, 48), UiText.Home, apkBtnSecondary, new Color32(14, 64, 148, 230), 17))
                 {
-                    Back();
+                    overlay = Overlay.None;
+                    if (inVerifiedGame)
+                    {
+                        mainExpansionPicker = false;
+                        verifiedPreview = null;
+                        mainExpansionIndex = -1;
+                        while (flow.CurrentPage != Page.Home) flow.Back();
+                    }
+                    else
+                        Back();
+                    return;
+                }
+                if (DrawCandyPillButton(new Rect(216, 496, 156, 48), UiText.Resume, apkBtnPrimary, new Color32(22, 98, 12, 230), 17))
+                {
                     overlay = Overlay.None;
                     return;
                 }
-                if (Button(new Rect(217, 535, 154, 52), "Restart", true))
-                    ShowRestart();
             }
-            else if (Button(new Rect(86, 535, 248, 52), "Done", true))
+            else if (DrawCandyPillButton(new Rect(84, 496, 252, 48), UiText.Done, apkBtnPrimary, new Color32(22, 98, 12, 230), 19))
+            {
                 overlay = Overlay.None;
-            Text(new Rect(40, 600, 340, 24), "v1.0.12", 13, Muted, false, TextAnchor.MiddleCenter);
+            }
+            Text(new Rect(40, 554, 340, 20), "Fruit Streak · Sweet Picnic Saga v3.0", 12, BarkInk, false, TextAnchor.MiddleCenter);
         }
 
-        private void DrawToggle(string setting, float centerX, int defaultValue)
+        private void DrawToggle(string setting, string displayLabel, float centerX, int defaultValue, float yTop = 178)
         {
             EnsureApkArt();
             bool value = Enabled(setting, defaultValue);
-            Rect icon = new Rect(centerX - 32, 226, 64, 64);
-            Texture2D circle = value ? apkCircleGreen : apkCircleGrey;
-            if (circle != null)
-                GUI.DrawTexture(icon, circle, ScaleMode.ScaleToFit, true);
+            // Horizontal Pill Switch matching Art Check/Vidu Settings!
+            Rect pill = new Rect(centerX - 33f, yTop + 10f, 66f, 38f);
+            Rect pv = PressVisualRect(pill);
+            Texture2D swTex = value ? fsToggleOn : fsToggleOff;
+            if (swTex != null)
+                GUI.DrawTexture(pv, swTex, ScaleMode.ScaleToFit, true);
             else
-                Surface(icon, Color.white, value ? new Color32(27, 149, 76, 255) : new Color32(211, 225, 226, 255), 32);
+                Surface(pv, Color.white, value ? Toast : new Color32(214, 68, 68, 255), 19f);
 
-            Texture2D glyph = setting == "Sound"
-                ? (value ? apkSoundOn : apkSoundOff)
-                : (value ? apkVibOn : apkVibOff);
-            if (glyph != null)
-                GUI.DrawTexture(new Rect(icon.x + 14, icon.y + 14, 36, 36), glyph, ScaleMode.ScaleToFit, true);
-            else
-                Text(icon, value ? "On" : "Off", 17, value ? Color.white : Ink, true, TextAnchor.MiddleCenter);
-
-            Text(new Rect(centerX - 52, 296, 104, 31), setting, 15, Ink, true, TextAnchor.MiddleCenter);
-            if (!GUI.Button(icon, GUIContent.none, GUIStyle.none))
+            Text(new Rect(centerX - 42f, yTop + 52f, 84f, 22f), displayLabel, 13, BarkInk, true, TextAnchor.MiddleCenter);
+            if (!ClickButton(pill))
                 return;
 
-            PlayerPrefs.SetInt("SortStreak." + setting, value ? 0 : 1);
+            bool nextVal = !value;
+            PlayerPrefs.SetInt("SortStreak." + setting, nextVal ? 1 : 0);
             PlayerPrefs.Save();
+            if (setting == "Vibration" && nextVal) HapticFeedback.LightTick();
             if (setting == "Music") ApplyMusic();
+            if (setting == "HighFps") AdaptiveFrameRate.HighFpsEnabled = nextVal;
         }
 
         private int StreakAtRisk()
         {
+            if (verifiedPreview != null) return 0;
             if (flow.CurrentMode != Mode.Main || IsMainComplete(flow.Index))
                 return 0;
             return Mathf.Max(0, PlayerPrefs.GetInt(WinStreakKey, 0));
@@ -451,44 +515,38 @@ namespace SortStreak
 
         private void DrawRestartConfirm()
         {
+            EnsureApkArt();
             int streak = StreakAtRisk();
-            var coral = new Color32(235, 112, 91, 255);
-            var pink = new Color32(255, 224, 218, 255);
-
-            Surface(new Rect(23, 176, 374, 388), new Color32(182, 67, 60, 255), coral, 25);
-            Fill(new Rect(30, 252, 360, 305), Cream, 20);
-            Text(new Rect(49, 187, 267, 57), "Đặt lại màn chơi", 27, Color.white, true, TextAnchor.MiddleCenter);
-            if (RoundAction(new Rect(332, 192, 45, 45), "×", new Color32(193, 60, 62, 255)))
+            Rect card = new Rect(23, 188, 374, 348);
+            Rect closeRect;
+            DrawFruitSwipePopup(card, UiText.RestartConfirmTitle, out closeRect, true, fsGirlShocked);
+            if (ClickButton(closeRect))
             {
                 overlay = restartReturn;
                 return;
             }
 
-            string detail = streak > 0
-                ? "Bạn đang có chuỗi " + streak + " trận thắng. Chơi lại sẽ làm mất chuỗi!"
-                : "Bạn có muốn chơi lại màn này từ đầu?";
-            Text(new Rect(54, 269, 312, 94), detail, 22, Ink, true, TextAnchor.MiddleCenter);
+            Text(new Rect(48, 256, 324, 86), UiText.RestartConfirmBody(streak), 18, BarkInk, true, TextAnchor.MiddleCenter);
 
-            if (RestartDialogButton(new Rect(64, 377, 292, 61), "Khởi động lại",
-                new Color32(195, 61, 56, 255), Color.white))
+            Rect restartBtn = new Rect(64, 358, 292, 54);
+            if (DrawApkPlayButton(restartBtn, UiText.Restart, "", true))
             {
                 ConfirmRestart(streak);
                 return;
             }
 
-            if (RestartDialogButton(new Rect(64, 453, 292, 58), "Hủy", pink, Ink))
+            if (DrawCandyPillButton(new Rect(64, 424, 292, 50), UiText.Cancel, apkBtnSecondary, new Color32(14, 64, 148, 230), 18))
                 overlay = restartReturn;
-        }
-
-        private bool RestartDialogButton(Rect rect, string text, Color face, Color ink)
-        {
-            Surface(rect, Color.white, face, 19);
-            Text(rect, text, 24, ink, true, TextAnchor.MiddleCenter);
-            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
         private void ConfirmRestart(int streakAtRisk)
         {
+            if (verifiedPreview != null)
+            {
+                RestartCurrentVerifiedLevel();
+                overlay = Overlay.None;
+                return;
+            }
             if (flow.CurrentMode == Mode.Timed)
                 StartTimed();
             else
@@ -526,6 +584,7 @@ namespace SortStreak
                 PlayerPrefs.SetInt(key, 1);
                 PlayerPrefs.SetInt(RewardKey, PlayerPrefs.GetInt(RewardKey, 0) + 1);
                 PlayerPrefs.Save();
+                InvalidateProgressCache();
             }
             overlay = ResultStart();
         }
@@ -614,43 +673,34 @@ namespace SortStreak
         private void DrawProfile()
         {
             EnsureApkArt();
-            Rect card = new Rect(24, 117, 372, 546);
-            if (apkDialogBg != null)
-                DrawNineSliceBox(card, apkDialogBg, 32f);
-            else
-                PanelTitle("Profile", "");
-
-            ShadowText(new Rect(40, 134, 340, 52), "Profile", 28, Color.white);
-            Rect closeRect = new Rect(334, 137, 42, 42);
-            if (apkBtnClose != null)
+            Rect card = new Rect(24, 118, 372, 546);
+            Rect closeRect;
+            DrawFruitSwipePopup(card, UiText.Profile, out closeRect, true);
+            if (ClickButton(closeRect))
             {
-                GUI.DrawTexture(closeRect, apkBtnClose, ScaleMode.ScaleToFit, true);
-                if (GUI.Button(closeRect, GUIContent.none, GUIStyle.none))
-                {
-                    overlay = Overlay.None;
-                    return;
-                }
+                overlay = Overlay.None;
+                return;
             }
 
-            int savedIdx = Mathf.Clamp(PlayerPrefs.GetInt("SortStreak.AvatarIdx", 10), 0, 11);
-            Rect preview = new Rect(54, 206, 74, 74);
+            int savedIdx = Mathf.Clamp(PlayerPrefs.GetInt("SortStreak.AvatarIdx", 0), 0, 11);
+            Rect preview = new Rect(54, 186, 74, 74);
             if (apkAvatars != null && apkAvatars[savedIdx] != null)
                 GUI.DrawTexture(preview, apkAvatars[savedIdx], ScaleMode.ScaleToFit, true);
             if (apkAvatarFrame != null)
                 GUI.DrawTexture(preview, apkAvatarFrame, ScaleMode.ScaleToFit, true);
 
-            Rect namePill = new Rect(142, 220, 224, 46);
-            if (apkNameBg != null)
-                DrawNineSlicePill(namePill, apkNameBg);
+            Rect namePill = new Rect(142, 200, 224, 46);
+            if (apkCardCream != null)
+                DrawNineSlicePill(namePill, apkCardCream);
             else
                 Surface(namePill, Biscuit, Cream, 14);
-            Text(namePill, "Player_" + PlayerPrefs.GetInt(CupsKey, 0), 18, Ink, true, TextAnchor.MiddleCenter);
+            Text(namePill, "Picnic_" + (MainClears + 1), 18, BarkInk, true, TextAnchor.MiddleCenter);
 
             for (int i = 0; i < 12; i++)
             {
                 int col = i % 4;
                 int row = i / 4;
-                Rect cell = new Rect(52 + col * 82, 298 + row * 82, 72, 72);
+                Rect cell = new Rect(52 + col * 82, 280 + row * 82, 72, 72);
                 if (apkAvatars != null && apkAvatars[i] != null)
                     GUI.DrawTexture(cell, apkAvatars[i], ScaleMode.ScaleToFit, true);
                 else
@@ -658,7 +708,7 @@ namespace SortStreak
                 if (i == savedIdx && apkAvatarFrame != null)
                     GUI.DrawTexture(new Rect(cell.x - 3, cell.y - 3, cell.width + 6, cell.height + 6),
                         apkAvatarFrame, ScaleMode.ScaleToFit, true);
-                if (GUI.Button(cell, GUIContent.none, GUIStyle.none))
+                if (ClickButton(cell))
                 {
                     PlayerPrefs.SetInt("SortStreak.AvatarIdx", i);
                     PlayerPrefs.Save();
@@ -667,36 +717,26 @@ namespace SortStreak
                 }
             }
 
-            if (Button(new Rect(56, 560, 308, 56), "Confirm", true, true))
+            if (DrawCandyPillButton(new Rect(56, 548, 308, 52), UiText.Confirm, apkBtnPrimary, new Color32(22, 98, 12, 230), 19))
                 overlay = Overlay.None;
         }
 
         private void DrawInfo(string title, string line1, string line2)
         {
             PanelTitle(title, "");
-            Text(new Rect(44, 280, 332, 58), line1, 17, Ink, false, TextAnchor.MiddleCenter);
-            Text(new Rect(44, 362, 332, 58), line2, 17, Muted, false, TextAnchor.MiddleCenter);
-            if (Primary("Back")) LeaveOverlay();
+            Text(new Rect(44, 260, 332, 78), line1, 17, BarkInk, false, TextAnchor.MiddleCenter);
+            Text(new Rect(44, 356, 332, 78), line2, 16, BarkInk, false, TextAnchor.MiddleCenter);
+            if (Primary(UiText.Done)) LeaveOverlay();
         }
 
         private void PanelTitle(string title, string subtitle)
         {
             EnsureApkArt();
-            Rect card = new Rect(24, 117, 372, 546);
-            if (apkDialogBg != null)
-            {
-                DrawNineSliceBox(card, apkDialogBg, 32f);
-                ShadowText(new Rect(40, 135, 340, 56), title, 28, Color.white);
-                Text(new Rect(40, 206, 340, 42), subtitle, 17, Muted, false, TextAnchor.MiddleCenter);
-                return;
-            }
-            Surface(card, Toast, Cream, 22);
-            Fill(new Rect(33, 127, 354, 71), Panel, 12);
-            Flower(new Rect(42, 149, 23, 23), 0);
-            if (overlay != Overlay.Settings)
-                Flower(new Rect(354, 149, 23, 23), 3);
-            Text(new Rect(40, 144, 340, 56), title, 31, Ink, true, TextAnchor.MiddleCenter);
-            Text(new Rect(40, 202, 340, 42), subtitle, 17, Muted, false, TextAnchor.MiddleCenter);
+            Rect card = new Rect(24, 122, 372, 528);
+            Rect unusedClose;
+            DrawFruitSwipePopup(card, title, out unusedClose, false, fsGirlSmile);
+            if (!string.IsNullOrEmpty(subtitle))
+                Text(new Rect(40, 184, 340, 36), subtitle, 17, BarkInk, true, TextAnchor.MiddleCenter);
         }
 
         private bool Primary(string text)

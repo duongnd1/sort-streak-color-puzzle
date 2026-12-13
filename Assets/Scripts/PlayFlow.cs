@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace SortStreak
@@ -9,7 +9,8 @@ namespace SortStreak
     internal sealed class PlayFlow
     {
         private readonly Func<DateTime> today;
-        private readonly LevelBank bank;
+        private readonly Func<LevelBank> bankLoader;
+        private LevelBank bank;
         private readonly Dictionary<string, Board> sessions = new Dictionary<string, Board>();
         private DateTime date;
         private Page boardReturn = Page.Mode;
@@ -20,6 +21,22 @@ namespace SortStreak
             this.bank = bank;
         }
 
+        internal PlayFlow(Func<DateTime> today, Func<LevelBank> bankLoader)
+        {
+            this.today = today;
+            this.bankLoader = bankLoader;
+        }
+
+        private LevelBank Bank
+        {
+            get
+            {
+                if (bank == null && bankLoader != null)
+                    bank = bankLoader();
+                return bank;
+            }
+        }
+
         internal Page CurrentPage { get; private set; }
         internal Mode CurrentMode { get; private set; }
         internal int Index { get; private set; }
@@ -28,7 +45,7 @@ namespace SortStreak
         internal string DateLabel { get { return date.ToString("ddd, dd MMM yyyy"); } }
         internal int Count { get { return CurrentMode == Mode.Daily ? 1 : Levels.Length; } }
 
-        private Level[] Levels { get { return bank.Get(CurrentMode); } }
+        private Level[] Levels { get { return Bank.Get(CurrentMode); } }
 
         internal Level GetLevel(int index)
         {
@@ -48,12 +65,14 @@ namespace SortStreak
         internal void OpenRank() { CurrentPage = Page.Rank; }
         internal Page BoardReturn { get { return boardReturn; } }
 
-        internal int MainCount { get { return bank.Get(Mode.Main).Length; } }
+        // Avoid forcing 1,262-level LevelBank.txt parse on cold boot when bank hasn't been needed yet
+        internal int MainCount { get { return bank != null ? bank.Get(Mode.Main).Length : 386; } }
 
         internal int NextMain(Func<int, bool> completed)
         {
+            int len = Bank.Get(Mode.Main).Length;
             int next = 0;
-            while (next + 1 < bank.Get(Mode.Main).Length && completed(next))
+            while (next + 1 < len && completed(next))
                 next++;
             return next;
         }

@@ -15,14 +15,38 @@ namespace SortStreak
         private int verifiedSource = -1, verifiedCut = -1, verifiedHint = -1;
         private int verifiedPressed = -1, verifiedPressedCut = -1;
         private Vector2 verifiedPress;
+        private bool verifiedDragStarted;
+        private float verifiedFlightStart;
+        private float verifiedFlightDuration = 0.20f;
         private float verifiedFlightEnd;
+        private bool verifiedFlightLandingPending;
+        private float verifiedFlightDirSign;
         private Vector2 verifiedFlightFrom, verifiedFlightTo;
         private float verifiedFlightStep, verifiedFlightDiameter;
         private int[] verifiedFlightFlowers;
         private int verifiedFlightTarget, verifiedFlightTargetStart;
+        private float verifiedHarvestAnimStart;
+        private float verifiedHarvestAnimEnd;
+        private Vector2 verifiedHarvestFrom, verifiedHarvestTo;
+        private int verifiedHarvestColor;
+        private bool verifiedHarvestIsGift;
+        private int verifiedEventColor = -1;
+        private int verifiedEventKind;
+        private int verifiedComboStreak;
+        private float verifiedLastCollectAt = -99f;
+        private int verifiedRoundScoreIq = 92;
+        private readonly int[] verifiedCollectedColors = new int[24];
+        private int verifiedCollectedCount;
+        private readonly RopeSpringSystem ropeSprings = new RopeSpringSystem();
+        private readonly VfxSystem vfx = new VfxSystem();
         private readonly Stack<int[]> verifiedOrderHistory = new Stack<int[]>();
         private string verifiedMessage;
         private VerifiedPositionStatus verifiedPosition;
+        private bool cachedDeadLoop;
+        private string cachedQuotaText = "0/1";
+        private string cachedLevelHeaderTitle = "Preview";
+        private int cachedNextUnifiedIdx = -1;
+        private readonly MainExpansionBank[] cachedExpansionBanks = new MainExpansionBank[4];
 
         [System.Serializable]
         private sealed class MainExpansionBank
@@ -58,14 +82,15 @@ namespace SortStreak
         private bool pilotRopeJustUnlocked;
         private MainExpansionBank mainExpansion;
         private int mainExpansionIndex = -1;
-        private const int MainExpansionPageSize = 10;
+        private const int MainExpansionPageSize = 20;
         private int mainExpansionPage;
         private bool mainExpansionPicker;
         private bool mainExpansionGenerated;
         private int mainExpansionSource;
         private string mainExpansionError;
-        private string levelJumpInput = "8";
+        private string levelJumpInput = "1";
         private GUIStyle levelJumpStyle;
+        private bool verifiedLastWinWasFirstClear;
         private int verifiedArrival = -1;
         private int startingCoveredFlowers;
         private static readonly Color[] ExtraPilotColors = {
@@ -154,7 +179,7 @@ namespace SortStreak
         private string PilotUnlockKey { get { return pilotVersion == 2 ? PilotAddRopeUnlockKey + ".DnaV2" :
             pilotVersion == 1 ? PilotAddRopeUnlockKey + ".Dna" : PilotAddRopeUnlockKey; } }
         private int pilotIndex = -1;
-        private bool pilotPicker, pilotDebug;
+        private bool pilotPicker;
 
         private void OpenMainExpansion()
         {
@@ -181,19 +206,41 @@ namespace SortStreak
         {
             if (mainExpansion == null || mainExpansion.levels == null || mainExpansion.levels.Length == 0)
                 return 0;
+            if (cachedNextUnifiedIdx >= 0 && cachedNextUnifiedIdx < mainExpansion.levels.Length)
+                return cachedNextUnifiedIdx;
             for (int i = 0; i < mainExpansion.levels.Length; i++)
+            {
                 if (PlayerPrefs.GetInt(MainExpansionClearKey(mainExpansion.levels[i].id), 0) == 0)
+                {
+                    cachedNextUnifiedIdx = i;
                     return i;
-            return mainExpansion.levels.Length - 1;
+                }
+            }
+            cachedNextUnifiedIdx = mainExpansion.levels.Length - 1;
+            return cachedNextUnifiedIdx;
+        }
+
+        private MainExpansionBank LoadCachedExpansionBank(int source)
+        {
+            if (source < 0 || source >= ExpansionResourcePaths.Length) return null;
+            if (cachedExpansionBanks[source] != null)
+                return cachedExpansionBanks[source];
+            var asset = Resources.Load<TextAsset>(ExpansionResourcePaths[source]);
+            if (asset == null) return null;
+            var bank = JsonUtility.FromJson<MainExpansionBank>(asset.text);
+            if (bank != null && bank.schemaVersion == 1 && bank.levels != null && bank.levels.Length > 0)
+            {
+                cachedExpansionBanks[source] = bank;
+                return bank;
+            }
+            return null;
         }
 
         private void EnsureUnifiedCampaignLoaded()
         {
             if (mainExpansion != null && mainExpansionSource == 0) return;
-            var asset = Resources.Load<TextAsset>(ExpansionResourcePaths[0]);
-            if (asset == null) return;
-            var bank = JsonUtility.FromJson<MainExpansionBank>(asset.text);
-            if (bank != null && bank.schemaVersion == 1 && bank.levels != null && bank.levels.Length > 0)
+            var bank = LoadCachedExpansionBank(0);
+            if (bank != null)
             {
                 mainExpansion = bank;
                 mainExpansionSource = 0;
@@ -208,13 +255,10 @@ namespace SortStreak
 
         private void OpenExpansionSource(int source)
         {
-            var bank = mainExpansion;
-            if (bank == null || source != mainExpansionSource)
-            {
-                var asset = Resources.Load<TextAsset>(ExpansionResourcePaths[source]);
-                bank = asset == null ? null : JsonUtility.FromJson<MainExpansionBank>(asset.text);
-            }
-            if (bank == null || bank.schemaVersion != 1 || bank.levels == null || bank.levels.Length == 0)
+            var bank = (mainExpansion != null && source == mainExpansionSource)
+                ? mainExpansion
+                : LoadCachedExpansionBank(source);
+            if (bank == null)
             {
                 mainExpansionError = ExpansionLabels[source] + " unavailable.";
                 return;
@@ -248,26 +292,43 @@ namespace SortStreak
 
         private void DrawMainExpansionPicker()
         {
-            if (Button(new Rect(24, 24, 142, 48), "‹  Home", true))
+            EnsureApkArt();
+            if (DrawApkBackButton(new Rect(14f, 16f, 48f, 48f)))
             {
                 mainExpansionPicker = false;
                 while (flow.CurrentPage != Page.Home)
                     flow.Back();
                 return;
             }
+            if (DrawApkSettingsButton(new Rect(68f, 18f, 44f, 44f)))
+            {
+                ShowSettings();
+                return;
+            }
+
             if (levelJumpStyle == null)
             {
                 levelJumpStyle = new GUIStyle(GUI.skin.textField)
                 {
                     alignment = TextAnchor.MiddleCenter,
-                    fontSize = 20,
+                    fontSize = 19,
                     fontStyle = FontStyle.Bold
                 };
+                if (botanicalFont != null) levelJumpStyle.font = botanicalFont;
             }
-            levelJumpInput = GUI.TextField(new Rect(186, 28, 118, 40), levelJumpInput, 4, levelJumpStyle);
+
+            float jumpGroupLeft = canvasWidth - 196f;
+            Rect jumpBg = new Rect(jumpGroupLeft, 20f, 98f, 40f);
+            if (apkCardCream != null)
+                DrawNineSlicePill(jumpBg, apkCardCream);
+            else
+                Surface(jumpBg, Biscuit, Cream, 14f);
+            levelJumpStyle.normal.textColor = BarkInk;
+            levelJumpStyle.focused.textColor = BarkInk;
+            levelJumpInput = GUI.TextField(jumpBg, levelJumpInput, 4, levelJumpStyle);
             bool enterPressed = Event.current.type == EventType.KeyDown &&
                 (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
-            if ((Button(new Rect(312, 24, 84, 48), "Go", true, true) || enterPressed) &&
+            if ((Button(new Rect(jumpGroupLeft + 104f, 18f, 76f, 44f), "Go", true, true) || enterPressed) &&
                 int.TryParse(levelJumpInput.Trim(), out int targetLevelId) &&
                 mainExpansion != null && mainExpansion.levels != null && mainExpansion.levels.Length > 0)
             {
@@ -281,31 +342,108 @@ namespace SortStreak
                 LoadMainExpansion(foundIdx);
                 return;
             }
+
             if (mainExpansionError != null)
-                Text(new Rect(24, 92, 372, 32), mainExpansionError, 16, Ink, true);
-            int pageCount = (mainExpansion.levels.Length + MainExpansionPageSize - 1) / MainExpansionPageSize;
+                Text(new Rect(20f, 78f, canvasWidth - 40f, 30f), mainExpansionError, 16, BarkInk, true, TextAnchor.MiddleCenter);
+
+            int totalLevels = mainExpansion.levels.Length;
+            int pageCount = (totalLevels + MainExpansionPageSize - 1) / MainExpansionPageSize;
             mainExpansionPage = Mathf.Clamp(mainExpansionPage, 0, pageCount - 1);
             int first = mainExpansionPage * MainExpansionPageSize;
-            int end = Mathf.Min(first + MainExpansionPageSize, mainExpansion.levels.Length);
-            if (mainExpansionError == null)
-                Text(new Rect(24, 92, 372, 44), "Chapter " + mainExpansion.levels[first].chapter, 30, Ink, true);
+            int end = Mathf.Min(first + MainExpansionPageSize, totalLevels);
+            int frontierIdx = NextUnifiedLevelIndex();
+
+            // Floral Chapter Banner -> Fruit Swipe Saga World Header!
+            float plaqueW = Mathf.Min(256f, canvasWidth - 52f);
+            Rect chapPlaque = new Rect((canvasWidth - plaqueW) * 0.5f, 74f, plaqueW, 56f);
+            if (fsPopupHeaderRibbon != null)
+                GUI.DrawTexture(chapPlaque, fsPopupHeaderRibbon, ScaleMode.StretchToFill, true);
+            else if (apkLevelPlaque != null)
+                GUI.DrawTexture(chapPlaque, apkLevelPlaque, ScaleMode.StretchToFill, true);
+            else
+                Surface(chapPlaque, GoldEdge, Cream, 24f);
+            if (mainExpansionError == null && first < totalLevels)
+            {
+                OutlinedText(new Rect(chapPlaque.x + 24f, chapPlaque.y + 4f, chapPlaque.width - 48f, chapPlaque.height * 0.70f),
+                    UiText.ChapterTitle(mainExpansion.levels[first].chapter), 21, Color.white, new Color32(146, 40, 20, 235));
+            }
+
+            // Responsive 4x5 Fruit Swipe 3D Level Pedestals Grid anchored cleanly between Header and Footer
+            float footerY = canvasHeight - 76f;
+            float gridTop = 142f;
+            float gridBottom = footerY - 14f;
+            float gridW = Mathf.Min(460f, canvasWidth - 32f);
+            float gridLeft = (canvasWidth - gridW) * 0.5f;
+            const int cols = 4;
+            const int rows = 5;
+            const float gapX = 10f;
+            float cellW = (gridW - gapX * (cols - 1)) / cols;
+            float availGridH = Mathf.Max(290f, gridBottom - gridTop);
+            float rowPitch = availGridH / rows;
+            float cellH = Mathf.Min(82f, rowPitch - 6f);
+
             for (int i = first; i < end; i++)
             {
                 var level = mainExpansion.levels[i];
-                int position = i - first;
-                var rect = new Rect(24 + position % 2 * 188, 150 + position / 2 * 90, 180, 84);
-                string title = "Level " + level.id;
-                string progress = PlayerPrefs.GetInt(MainExpansionClearKey(level.id), 0) != 0
-                    ? "Complete" : !string.IsNullOrEmpty(level.target) ? level.target : level.board.Goal + " cups";
-                if (!MenuRow(rect, title, progress, Mint, true)) continue;
-                LoadMainExpansion(i);
-                return;
+                int slot = i - first;
+                int c = slot % cols;
+                int r = slot / cols;
+                Rect cell = new Rect(gridLeft + c * (cellW + gapX), gridTop + r * rowPitch, cellW, cellH);
+                Rect cv = PressVisualRect(cell);
+
+                bool cleared = PlayerPrefs.GetInt(MainExpansionClearKey(level.id), 0) != 0;
+                bool isCurrent = i == frontierIdx;
+                bool isHard = level.target == "Hard" || level.target == "Boss" || level.target == "Challenge";
+
+                // Draw 3D Saga Cylindrical Pedestal!
+                Texture2D pedTex = isCurrent ? fsPedestalPink
+                    : isHard ? fsPedestalHard
+                    : cleared ? fsPedestalBlue
+                    : null;
+
+                if (pedTex != null)
+                {
+                    Rect pedRect = new Rect(cv.x + 2f, cv.y + cv.height * 0.24f, cv.width - 4f, cv.height * 0.72f);
+                    GUI.DrawTexture(pedRect, pedTex, ScaleMode.ScaleToFit, true);
+                    Color strokeCol = isCurrent ? new Color32(158, 24, 96, 235)
+                        : isHard ? new Color32(142, 64, 12, 235)
+                        : new Color32(16, 72, 152, 235);
+                    OutlinedText(new Rect(cv.x, cv.y + 4f, cv.width, cv.height * 0.58f),
+                        level.id.ToString(), 23, Color.white, strokeCol);
+                }
+                else
+                {
+                    if (fsPedestalBlue != null)
+                    {
+                        Color prev = GUI.color;
+                        GUI.color = new Color(0.76f, 0.78f, 0.84f, 0.92f);
+                        Rect pedRect = new Rect(cv.x + 2f, cv.y + cv.height * 0.24f, cv.width - 4f, cv.height * 0.72f);
+                        GUI.DrawTexture(pedRect, fsPedestalBlue, ScaleMode.ScaleToFit, true);
+                        GUI.color = prev;
+                    }
+                    else if (apkCardCream != null)
+                    {
+                        DrawNineSliceBox(cv, apkCardCream, 16f);
+                    }
+                    OutlinedText(new Rect(cv.x, cv.y + 6f, cv.width, cv.height * 0.56f),
+                        level.id.ToString(), 22, Color.white, new Color32(62, 68, 84, 225));
+                }
+
+                if (ClickButton(cell))
+                {
+                    LoadMainExpansion(i);
+                    return;
+                }
             }
-            if (Button(new Rect(24, 620, 102, 54), "‹  Prev", mainExpansionPage > 0))
+
+            // Responsive Bottom Pagination Bar
+            float navW = Mathf.Min(396f, canvasWidth - 32f);
+            float navLeft = (canvasWidth - navW) * 0.5f;
+            if (Button(new Rect(navLeft, footerY, 106f, 50f), "‹  Prev", mainExpansionPage > 0))
                 mainExpansionPage--;
-            Text(new Rect(132, 620, 156, 54), (mainExpansionPage + 1) + " / " + pageCount, 17,
-                Ink, true, TextAnchor.MiddleCenter);
-            if (Button(new Rect(294, 620, 102, 54), "Next  ›", mainExpansionPage + 1 < pageCount))
+            OutlinedText(new Rect(navLeft + 110f, footerY, navW - 220f, 50f),
+                (mainExpansionPage + 1) + " / " + pageCount, 18, Color.white, new Color32(28, 44, 22, 220));
+            if (Button(new Rect(navLeft + navW - 106f, footerY, 106f, 50f), "Next  ›", mainExpansionPage + 1 < pageCount))
                 mainExpansionPage++;
         }
 
@@ -424,50 +562,229 @@ namespace SortStreak
             ResetVerifiedView();
         }
 
+        private void RefreshVerifiedStateCache()
+        {
+            if (verifiedPreview == null) return;
+            verifiedPosition = verifiedPreview.GetPositionStatus();
+            // Compute 64-state BFS dead-loop detection ONCE per move/state transition instead of every OnGUI frame
+            cachedDeadLoop = verifiedPosition == VerifiedPositionStatus.Playable && verifiedPreview.IsClosedDeadLoop();
+            int goal = Mathf.Max(1, verifiedPreview.Goal);
+            cachedQuotaText = verifiedPreview.Cups + "/" + goal;
+            if (mainExpansionIndex >= 0 && mainExpansion != null && mainExpansionIndex < mainExpansion.levels.Length)
+                cachedLevelHeaderTitle = UiText.LevelTitle(mainExpansion.levels[mainExpansionIndex].id);
+            else if (pilotIndex >= 0 && pilotBank != null && pilotIndex < pilotBank.levels.Length)
+                cachedLevelHeaderTitle = "Pilot " + pilotBank.levels[pilotIndex].id;
+            else
+                cachedLevelHeaderTitle = "Preview";
+        }
+
+        private int GetMaxBoardCapacity()
+        {
+            if (verifiedPreview == null) return 6;
+            int maxCap = 4;
+            for (int i = 0; i < verifiedOrder.Count; i++)
+            {
+                var r = verifiedPreview.Get(verifiedOrder[i]);
+                if (r != null && r.Capacity > maxCap) maxCap = r.Capacity;
+            }
+            return maxCap;
+        }
+
+        private ScreenLayout.PlayfieldMetrics CurrentPlayfield()
+        {
+            return ScreenLayout.ComputePlayfield(canvasWidth, canvasHeight,
+                Mathf.Max(1, verifiedOrder.Count), GetMaxBoardCapacity());
+        }
+
+        private void RestartCurrentVerifiedLevel()
+        {
+            if (mainExpansionIndex >= 0) LoadMainExpansion(mainExpansionIndex);
+            else if (pilotIndex >= 0) LoadPilot(pilotIndex);
+            else if (mechanicProbe >= 0) OpenMechanicProbe(mechanicProbe);
+            else StartVerifiedPreview(verifiedEffectsPreview, verifiedArrivalPreview);
+        }
+
         private void ResetVerifiedView()
         {
             verifiedOrder.Clear();
             for (int i = 0; i < verifiedPreview.Count; i++)
                 verifiedOrder.Add(i);
             verifiedOrderHistory.Clear();
-            verifiedPosition = verifiedPreview.GetPositionStatus();
             verifiedStartedAt = Time.unscaledTime;
             int difficulty = mainExpansionIndex < 0 ? 0 : mainExpansion.levels[mainExpansionIndex].difficulty;
             verifiedCombo = pilotIndex < 0 ? new VerifiedComboTracker(1, difficulty, 0, verifiedPreview.Cups) : null;
             verifiedComboMilestones = System.Array.Empty<int>();
             ClearVerifiedSelection();
             verifiedFlightEnd = 0;
+            verifiedFlightLandingPending = false;
+            verifiedHarvestAnimEnd = 0;
+            verifiedHarvestIsGift = false;
             verifiedArrival = -1;
+            verifiedLastWinWasFirstClear = false;
+            verifiedComboStreak = 0;
+            verifiedLastCollectAt = -99f;
+            verifiedRoundScoreIq = 95;
+            verifiedCollectedCount = 0;
+            vfx.Clear();
+
+            // Select 1 Event Gift Box Collectible target color on Campaign Levels >= 5 (purely visual skin mapping matching rank_collectible!)
+            verifiedEventColor = -1;
+            int lvId = mainExpansionIndex >= 0 && mainExpansion != null ? mainExpansion.levels[mainExpansionIndex].id
+                : (pilotIndex >= 0 && pilotBank != null ? pilotBank.levels[pilotIndex].id : 0);
+            if (lvId >= 5 && verifiedPreview != null)
+            {
+                verifiedEventKind = (lvId - 5) % 5;
+                // Pick the last non-negative target color on the initial shelf so column 4/5 becomes an Event Gift Box column like Art goc!
+                for (int i = verifiedPreview.Count - 1; i >= 0; i--)
+                {
+                    var rp = verifiedPreview.Get(i);
+                    if (rp != null && rp.Target >= 0)
+                    {
+                        verifiedEventColor = rp.Target;
+                        break;
+                    }
+                }
+            }
+
             startingCoveredFlowers = 0;
             for (int i = 0; i < verifiedPreview.Count; i++)
                 if (verifiedPreview.Get(i) != null) startingCoveredFlowers += verifiedPreview.Get(i).CoveredCount;
             pilotRopeJustUnlocked = false;
             verifiedMessage = "";
+            RefreshVerifiedStateCache();
+            ropeSprings.ResetAll(verifiedOrder.Count, true);
         }
 
         private void ClearVerifiedSelection()
         {
             verifiedSource = verifiedCut = verifiedHint = verifiedPressed = verifiedPressedCut = -1;
+            verifiedDragStarted = false;
+            ropeSprings.ReleaseAllPulls();
         }
 
-        private Rect VerifiedColumn(int position)
+        private Rect VerifiedColumn(int position, ScreenLayout.PlayfieldMetrics pf)
         {
-            float width = 384f / verifiedOrder.Count;
-            return new Rect(18 + position * width, 220, width, 350);
+            return new Rect(pf.PlayLeft + position * pf.ColumnWidth, pf.PotTopY,
+                pf.ColumnWidth, pf.PlayBottomY - pf.PotTopY);
         }
 
-        private static Rect VerifiedFlower(Rect rope, int index)
+        private static Rect VerifiedFlower(Rect col, int index, ScreenLayout.PlayfieldMetrics pf)
         {
-            float diameter = Mathf.Min(45, rope.width - 8);
-            return new Rect(rope.center.x - diameter / 2, rope.y + 51 + index * 46, diameter, diameter);
+            float d = pf.FlowerDiameter;
+            float y = pf.RopeTopY + 18f + index * pf.SlotStep;
+            return new Rect(col.center.x - d * 0.5f, y, d, d);
+        }
+
+        private static float EaseOutCubic(float x)
+        {
+            float inv = 1f - Mathf.Clamp01(x);
+            return 1f - inv * inv * inv;
+        }
+
+        private static Vector2 EvalQuadraticBezier(Vector2 a, Vector2 control, Vector2 b, float t)
+        {
+            float u = 1f - t;
+            return u * u * a + 2f * u * t * control + t * t * b;
+        }
+
+        private void CompletePendingFlightImpulse()
+        {
+            if (!verifiedFlightLandingPending) return;
+            verifiedFlightLandingPending = false;
+            if (verifiedFlightTarget >= 0)
+            {
+                int dstPos = verifiedOrder.IndexOf(verifiedFlightTarget);
+                if (dstPos >= 0)
+                    ropeSprings.TriggerDrop(dstPos, verifiedFlightDirSign,
+                        verifiedFlightFlowers != null ? verifiedFlightFlowers.Length : 1);
+            }
+        }
+
+        private int FindBestDropColumn(Vector2 pointer, int sourceId, int cutIndex,
+            ScreenLayout.PlayfieldMetrics pf, out int bestPos, out bool isLegalTarget)
+        {
+            bestPos = -1;
+            isLegalTarget = false;
+            int count = verifiedOrder.Count;
+            if (count == 0 || pointer.y < pf.PotTopY - 35f || pointer.y > pf.ToolbarArea.y - 4f)
+                return -1;
+
+            float colWidth = pf.ColumnWidth;
+            float maxSnapDist = colWidth * 0.82f;
+            int nearestId = -1;
+            int nearestPos = -1;
+            float nearestDist = float.MaxValue;
+
+            int bestLegalId = -1;
+            int bestLegalPos = -1;
+            float bestLegalDist = float.MaxValue;
+
+            for (int pos = 0; pos < count; pos++)
+            {
+                Rect area = VerifiedColumn(pos, pf);
+                float dist = Mathf.Abs(pointer.x - area.center.x);
+                if (dist > maxSnapDist) continue;
+                int id = verifiedOrder[pos];
+
+                if (dist < nearestDist)
+                {
+                    nearestDist = dist;
+                    nearestId = id;
+                    nearestPos = pos;
+                }
+
+                if (sourceId >= 0 && cutIndex >= 0 && id != sourceId &&
+                    dist <= colWidth * 0.72f &&
+                    verifiedPreview.Inspect(new Board.SegmentMove(sourceId, cutIndex, id)) == VerifiedMoveStatus.Applied)
+                {
+                    if (dist < bestLegalDist)
+                    {
+                        bestLegalDist = dist;
+                        bestLegalId = id;
+                        bestLegalPos = pos;
+                    }
+                }
+            }
+
+            if (nearestId == sourceId && nearestDist <= colWidth * 0.34f)
+            {
+                bestPos = nearestPos;
+                isLegalTarget = false;
+                return sourceId;
+            }
+
+            if (bestLegalId >= 0)
+            {
+                bestPos = bestLegalPos;
+                isLegalTarget = true;
+                return bestLegalId;
+            }
+
+            bestPos = nearestPos;
+            isLegalTarget = false;
+            return nearestId;
         }
 
         private void DrawVerifiedPreview()
         {
             EnsureApkArt();
             bool isExpansion = mainExpansionIndex >= 0;
-            bool idle = Time.unscaledTime >= verifiedFlightEnd;
-            if (DrawApkBackButton(new Rect(20, 20, 52, 52)))
+            if (!isExpansion && pilotPicker)
+            {
+                DrawPilotPicker();
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            bool animating = now < verifiedFlightEnd;
+            if (!animating && verifiedFlightLandingPending)
+                CompletePendingFlightImpulse();
+            bool idle = !animating;
+
+            ScreenLayout.PlayfieldMetrics pf = CurrentPlayfield();
+
+            // Zone 1: Responsive Header Bar (Back + Settings/Pause + Floral Level Plaque + Frosted Coin Pill)
+            if (DrawApkBackButton(pf.BackButton))
             {
                 if (isExpansion)
                 {
@@ -479,139 +796,364 @@ namespace SortStreak
                 else verifiedPreview = null;
                 return;
             }
-            if (!isExpansion && pilotPicker)
+            if (DrawApkSettingsButton(pf.SettingsButton))
             {
-                DrawPilotPicker();
+                ShowSettings();
                 return;
             }
 
             var expLevel = isExpansion ? mainExpansion.levels[mainExpansionIndex] : null;
-            string levelTitle = expLevel != null ? "Level " + expLevel.id
-                : (pilotIndex >= 0 ? "Pilot " + pilotBank.levels[pilotIndex].id : "Preview");
-            Text(new Rect(100, 18, 210, 32), levelTitle, 24, Ink, true, TextAnchor.MiddleCenter);
             string diffTag = expLevel != null ? expLevel.target : "";
-            if (diffTag == "Hard" || diffTag == "Boss" || diffTag == "Challenge")
+            bool hasHardBadge = diffTag == "Hard" || diffTag == "Boss" || diffTag == "Challenge";
+
+            if (apkLevelPlaque != null)
+                GUI.DrawTexture(pf.LevelPlaque, apkLevelPlaque, ScaleMode.StretchToFill, true);
+            else
+                Surface(pf.LevelPlaque, GoldEdge, Cream, 24f);
+
+            float titleYOffset = !string.IsNullOrEmpty(diffTag) && diffTag != "Normal" && diffTag != "Easy" ? 3f : 8f;
+            OutlinedText(new Rect(pf.LevelPlaque.x + 8f, pf.LevelPlaque.y + titleYOffset, pf.LevelPlaque.width - 16f, 32f),
+                cachedLevelHeaderTitle, 21, BarkInk, new Color(1f, 0.98f, 0.90f, 0.85f));
+
+            if (hasHardBadge)
             {
                 if (apkFireIcon != null)
-                    GUI.DrawTexture(new Rect(176, 51, 14, 15), apkFireIcon, ScaleMode.ScaleToFit, true);
-                Text(new Rect(192, 48, 80, 22), diffTag, 14, new Color32(215, 75, 55, 255), true, TextAnchor.MiddleLeft);
+                    GUI.DrawTexture(new Rect(pf.LevelPlaque.center.x - 32f, pf.LevelPlaque.y + 33f, 13f, 14f),
+                        apkFireIcon, ScaleMode.ScaleToFit, true);
+                Text(new Rect(pf.LevelPlaque.center.x - 16f, pf.LevelPlaque.y + 30f, 64f, 18f),
+                    diffTag, 11, new Color32(204, 52, 32, 255), true, TextAnchor.MiddleLeft);
             }
-            else if (!string.IsNullOrEmpty(diffTag))
+            else if (diffTag == "Frozen")
             {
-                Text(new Rect(100, 48, 210, 22), diffTag, 14, Muted, true, TextAnchor.MiddleCenter);
+                Text(new Rect(pf.LevelPlaque.x, pf.LevelPlaque.y + 30f, pf.LevelPlaque.width, 18f),
+                    "❄ Frozen", 11, new Color32(24, 118, 186, 255), true, TextAnchor.MiddleCenter);
             }
-            DrawCoins(new Rect(304, 20, 96, 50));
 
-            // Quota shelf (cups progress)
-            Rect quotaRect = new Rect(18, 102, 384, 72);
+            DrawCoins(pf.CoinPill);
+
+            // Zone 2: IQ Genius Gauge (above Quota Shelf) + Reference Top-Arch Quota Shelf (0/N + harvested Full Baskets & Event Gift Boxes!)
             if (apkQuotaBarBg != null)
-                DrawNineSliceBox(quotaRect, apkQuotaBarBg, 18f);
+                GUI.DrawTexture(pf.QuotaShelf, apkQuotaBarBg, ScaleMode.StretchToFill, true);
             else
-                Surface(quotaRect, Biscuit, Cream, 14);
+                Surface(pf.QuotaShelf, Biscuit, Cream, 18f);
+
+            // Compact IQ Genius Gauge badge along top-left of Quota Shelf (centered inside wooden bezel)
+            if (fsIqBarFull != null && fsIqBarEmpty != null)
+            {
+                Rect iqBar = new Rect(pf.QuotaShelf.x + 14f, pf.QuotaShelf.y + 10f, 96f, 20f);
+                GUI.DrawTexture(iqBar, fsIqBarEmpty, ScaleMode.StretchToFill, true);
+                float iqRatio = Mathf.Clamp01(verifiedRoundScoreIq / 180f);
+                if (iqRatio > 0.02f)
+                {
+                    GUI.BeginGroup(new Rect(iqBar.x, iqBar.y, iqBar.width * iqRatio, iqBar.height));
+                    GUI.DrawTexture(new Rect(0f, 0f, iqBar.width, iqBar.height), fsIqBarFull, ScaleMode.StretchToFill, true);
+                    GUI.EndGroup();
+                }
+                OutlinedText(iqBar, "IQ " + verifiedRoundScoreIq, 11, Color.white, new Color32(42, 22, 8, 235));
+            }
+
+            OutlinedText(pf.QuotaCounter, cachedQuotaText, 15, BarkInk, new Color(1f, 0.98f, 0.90f, 0.85f));
+
+            // Event Gift Box progress pill on top-right of Quota Shelf when active!
+            if (verifiedEventColor >= 0 && fsGiftBoxClosed != null && fsGiftBoxClosed.Length > 0)
+            {
+                int evProgress = PlayerPrefs.GetInt("SortStreak.EventGifts", 0);
+                int evTarget = evProgress < 3 ? 3 : (evProgress < 6 ? 6 : 12);
+                Rect evBadge = new Rect(pf.QuotaShelf.xMax - 84f, pf.QuotaShelf.y + 6f, 70f, 20f);
+                Fill(evBadge, new Color32(255, 236, 198, 235), 10f);
+                Texture2D gTex = fsGiftBoxClosed[verifiedEventKind % fsGiftBoxClosed.Length];
+                if (gTex != null)
+                    GUI.DrawTexture(new Rect(evBadge.x + 3f, evBadge.y - 2f, 22f, 22f), gTex, ScaleMode.ScaleToFit, true);
+                Text(new Rect(evBadge.x + 24f, evBadge.y, 44f, evBadge.height),
+                    evProgress + "/" + evTarget, 11, PillInk, true, TextAnchor.MiddleCenter);
+            }
+
             int goal = Mathf.Max(1, verifiedPreview.Goal);
             int cups = verifiedPreview.Cups;
-            int shownSlots = Mathf.Min(goal, 10);
-            float slotStep = 340f / Mathf.Max(1, shownSlots);
+            int shownSlots = Mathf.Min(goal, 12);
+            float innerShelfW = pf.QuotaShelf.width - 42f;
+            float qStep = innerShelfW / Mathf.Max(1, shownSlots);
+            float miniW = Mathf.Min(26f, qStep - 2f);
+            float miniSeatY = pf.QuotaShelf.yMax - 12f;
             for (int s = 0; s < shownSlots; s++)
             {
-                Rect slotR = new Rect(40 + s * slotStep + (slotStep - 24f) * 0.5f, 118, 24, 26);
-                if (s < cups && apkPotPark != null)
-                    Pot(slotR, s % ApkColorNames.Length, false);
-                else if (apkQuotaSlotEmpty != null)
-                    GUI.DrawTexture(slotR, apkQuotaSlotEmpty, ScaleMode.ScaleToFit, true);
-                else
-                    Fill(slotR, Biscuit, 4);
-            }
-            Rect tabR = new Rect(166, 156, 88, 24);
-            if (apkQuotaCountTab != null)
-                GUI.DrawTexture(tabR, apkQuotaCountTab, ScaleMode.StretchToFill, true);
-            else
-                Fill(tabR, Honey, 6);
-            Text(tabR, cups + "/" + goal, 14, Ink, true, TextAnchor.MiddleCenter);
-
-            if (isExpansion && idle && verifiedPreview.Won && mainExpansionIndex + 1 < mainExpansion.levels.Length)
-            {
-                if (DrawApkPlayButton(new Rect(110, 586, 200, 52), "Next Level", "", false))
+                float sx = pf.QuotaShelf.x + 21f + s * qStep + (qStep - miniW) * 0.5f;
+                Rect slotR = new Rect(sx, miniSeatY - miniW, miniW, miniW);
+                if (s < cups)
                 {
-                    LoadMainExpansion(mainExpansionIndex + 1);
-                    return;
+                    int colHist = s < verifiedCollectedCount ? verifiedCollectedColors[s] : (s % ApkColorNames.Length);
+                    if (colHist == verifiedEventColor && verifiedEventColor >= 0 && fsGiftBoxClosed != null && fsGiftBoxClosed.Length > 0)
+                    {
+                        Texture2D gTex = fsGiftBoxClosed[verifiedEventKind % fsGiftBoxClosed.Length];
+                        if (gTex != null)
+                            GUI.DrawTexture(FitBottomAnchoredAspect(slotR, gTex), gTex, ScaleMode.StretchToFill, true);
+                        else
+                            Pot(slotR, colHist, false, true);
+                    }
+                    else
+                    {
+                        // Show Overflowing Full Fruit Basket on the Quota Shelf (exact native aspect!)
+                        Pot(slotR, colHist, false, true);
+                    }
                 }
+                else if (apkQuotaSlotEmpty != null)
+                    GUI.DrawTexture(FitBottomAnchoredAspect(slotR, apkQuotaSlotEmpty), apkQuotaSlotEmpty, ScaleMode.StretchToFill, true);
+                else
+                    Fill(slotR, Biscuit, 4f);
             }
 
-            bool animating = Time.unscaledTime < verifiedFlightEnd;
             Event input = Event.current;
             bool dragging = verifiedPressed >= 0 && verifiedPressedCut >= 0 &&
-                Vector2.Distance(input.mousePosition, verifiedPress) > 8;
+                (verifiedDragStarted || Vector2.Distance(input.mousePosition, verifiedPress) > 7f);
+            if (dragging && !verifiedDragStarted)
+            {
+                verifiedDragStarted = true;
+                PlaySfx(pickTone != null ? pickTone : moveTone, 0.65f);
+                HapticFeedback.LightTick();
+            }
 
-            // Wooden shelf bar under pots
-            if (apkShelfBoard != null)
-                GUI.DrawTexture(new Rect(10, 224, 400, 28), apkShelfBoard, ScaleMode.StretchToFill, true);
-            else
-                Fill(new Rect(12, 226, 396, 12), new Color32(215, 165, 100, 255), 5);
+            int hoverColPos = -1;
+            bool hoverIsLegal = false;
+            if (dragging)
+            {
+                int srcPos = verifiedOrder.IndexOf(verifiedPressed);
+                var srcRope = verifiedPreview.Get(verifiedPressed);
+                if (srcPos >= 0 && srcRope != null)
+                {
+                    float cutDepth01 = Mathf.Clamp01((verifiedPressedCut + 0.5f) / Mathf.Max(1, srcRope.Capacity));
+                    ropeSprings.SetPull(srcPos, input.mousePosition - verifiedPress, cutDepth01);
+                }
+                FindBestDropColumn(input.mousePosition, verifiedPressed, verifiedPressedCut,
+                    pf, out hoverColPos, out hoverIsLegal);
+            }
 
+            // Zone 3: Authentic 3-Layer Z-Order Playfield matching Art goc & Fruit Swipe Blueprint!
+            // Layer 1 (Back): Column Hover Capsules + Empty Picnic Baskets / Open Event Gift Box sitting ON TOP of Shelf Plank
             for (int position = 0; position < verifiedOrder.Count; position++)
             {
                 int id = verifiedOrder[position];
                 var rope = verifiedPreview.Get(id);
-                Rect area = VerifiedColumn(position);
+                if (rope == null) continue;
+                Rect area = VerifiedColumn(position, pf);
                 if (animating && id == verifiedArrival)
-                    area.x += area.width * Mathf.Clamp01((verifiedFlightEnd - Time.unscaledTime) / 0.24f);
+                {
+                    float slideT = Mathf.Clamp01((verifiedFlightEnd - now) / Mathf.Max(0.05f, verifiedFlightDuration));
+                    area.x += area.width * slideT * slideT;
+                }
+
+                float ropeSpan = Mathf.Min(area.height - 44f, 24f + Mathf.Max(3, rope.Capacity) * pf.SlotStep);
+                Rect capsuleRect = new Rect(area.x + 2f, pf.RopeTopY - 4f, area.width - 4f, ropeSpan + 16f);
+
                 if (id == verifiedHint)
-                    Fill(area, new Color32(219, 239, 215, 120), 10);
+                {
+                    if (apkColHighlightGreen != null)
+                        GUI.DrawTexture(capsuleRect, apkColHighlightGreen, ScaleMode.StretchToFill, true);
+                    else
+                        Fill(capsuleRect, new Color32(132, 244, 156, 95), capsuleRect.width * 0.5f);
+                }
+                else if (dragging && position == hoverColPos && id != verifiedPressed)
+                {
+                    Texture2D capTex = hoverIsLegal ? apkColHighlightGreen : apkColHighlightRed;
+                    if (capTex != null)
+                        GUI.DrawTexture(capsuleRect, capTex, ScaleMode.StretchToFill, true);
+                    else
+                        Fill(capsuleRect, hoverIsLegal
+                            ? (Color)new Color32(132, 244, 156, 95)
+                            : (Color)new Color32(252, 118, 118, 80), capsuleRect.width * 0.5f);
+                }
 
-                // Scale rope height to match column Capacity so cap=5 vs cap=6 is visually clear
-                float ropeH = Mathf.Min(378f, 66f + Mathf.Max(4, rope.Capacity) * 46f);
-                DrawApkRope(new Rect(area.center.x - 10, area.y + 34, 20, ropeH - 34), rope.Target);
-                VerifiedPot(new Rect(area.x + 2, area.y - 6, area.width - 4, 42), rope.Target);
+                float potScale = ropeSprings.GetPotScale(position);
+                // Match container body width 1:1 with visual fruit width (fruit sprite has ~8% edge padding -> 0.88 * FlowerDiameter)
+                // and lock 100% to each container texture's exact native aspect ratio with clean headroom below QuotaShelf!
+                float basePotW = Mathf.Min(area.width - 3f, pf.FlowerDiameter * 0.88f) * potScale;
+                float plankSeatY = pf.CanopyBar.y + 7f;
+                float maxPotH = Mathf.Max(34f, (plankSeatY - pf.QuotaShelf.yMax - 8f) * potScale);
+                Rect potSeat = new Rect(
+                    area.center.x - basePotW * 0.5f,
+                    plankSeatY - basePotW,
+                    basePotW,
+                    basePotW);
 
+                bool isEventCol = verifiedEventColor >= 0 && rope.Target == verifiedEventColor;
+                bool hasIceInCol = rope.CutContainsIce(0);
+                if (isEventCol && fsGiftBoxOpen != null)
+                {
+                    Rect giftRect = FitBottomAnchoredAspect(potSeat, fsGiftBoxOpen, maxPotH);
+                    GUI.DrawTexture(giftRect, fsGiftBoxOpen, ScaleMode.StretchToFill, true);
+                    // Draw translucent preview of target Event Sweet inside open gift box cavity!
+                    if (fsEventSweets != null && fsEventSweets.Length > 0)
+                    {
+                        Texture2D sw = fsEventSweets[verifiedEventKind % fsEventSweets.Length];
+                        if (sw != null)
+                        {
+                            Color prev = GUI.color;
+                            GUI.color = new Color(1f, 1f, 1f, 0.82f);
+                            float swSz = giftRect.width * 0.44f;
+                            GUI.DrawTexture(new Rect(giftRect.center.x - swSz * 0.5f, giftRect.y + giftRect.height * 0.50f, swSz, swSz),
+                                sw, ScaleMode.ScaleToFit, true);
+                            GUI.color = prev;
+                        }
+                    }
+                }
+                else if (hasIceInCol && fsBasketFrozen != null && rope.Target < 0)
+                {
+                    Rect frozRect = FitBottomAnchoredAspect(potSeat, fsBasketFrozen, maxPotH);
+                    GUI.DrawTexture(frozRect, fsBasketFrozen, ScaleMode.StretchToFill, true);
+                }
+                else
+                {
+                    Pot(potSeat, rope.Target, true, false, maxPotH);
+                }
+            }
+
+            // Layer 2 (Middle): Full-width Honey-Wood 3D Shelf Plank cradling basket bottoms + Peeking White Bunny on right!
+            Rect shelfPlank = new Rect(6f, pf.CanopyBar.y + 3f, canvasWidth - 12f, 23f);
+            if (apkShelfBoard != null)
+                GUI.DrawTexture(shelfPlank, apkShelfBoard, ScaleMode.StretchToFill, true);
+            else
+                Surface(shelfPlank, new Color32(152, 96, 38, 255), new Color32(238, 186, 116, 255), 8f);
+
+            // Cute Peeking White Bunny resting paws on right corner of shelf (reacts surprised when Out of Moves!)
+            bool noMovePreview = verifiedPosition == VerifiedPositionStatus.NoLegalMove || cachedDeadLoop;
+            Texture2D bunnyTex = noMovePreview && fsShelfBunnySurprised != null ? fsShelfBunnySurprised : fsShelfBunnyHappy;
+            if (bunnyTex != null)
+            {
+                float bW = 46f;
+                float bH = bW * ((float)bunnyTex.height / Mathf.Max(1, bunnyTex.width));
+                GUI.DrawTexture(new Rect(shelfPlank.xMax - bW - 2f, shelfPlank.y - bH + 10f, bW, bH),
+                    bunnyTex, ScaleMode.ScaleToFit, true);
+            }
+
+            // Layer 3 (Front): Peg-Hooked Swallowtail Satin Ribbons / Candy Cords + 3D Capacity Flower Knots + Fruits + Ice + Crate Locks!
+            for (int position = 0; position < verifiedOrder.Count; position++)
+            {
+                int id = verifiedOrder[position];
+                var rope = verifiedPreview.Get(id);
+                if (rope == null) continue;
+                Rect area = VerifiedColumn(position, pf);
+                if (animating && id == verifiedArrival)
+                {
+                    float slideT = Mathf.Clamp01((verifiedFlightEnd - now) / Mathf.Max(0.05f, verifiedFlightDuration));
+                    area.x += area.width * slideT * slideT;
+                }
+
+                float ropeSpan = Mathf.Min(area.height - 44f, 24f + Mathf.Max(3, rope.Capacity) * pf.SlotStep);
+                bool isEventCol = verifiedEventColor >= 0 && rope.Target == verifiedEventColor;
+
+                // Mount ribbon_top peg-hook ON THE FRONT FACE of shelfPlank (y = shelfPlank.y + 2f)!
+                float vineW = Mathf.Clamp(pf.FlowerDiameter * 0.44f, 15f, 23f);
+                float hookTopY = shelfPlank.y + 2f;
+                float totalRibbonH = (pf.RopeTopY + ropeSpan) - hookTopY;
+                DrawCurvedApkRope(new Rect(area.center.x - vineW * 0.5f, hookTopY, vineW, totalRibbonH),
+                    rope.Target, position, isEventCol);
+
+                // 3D 5-Petal Capacity Knots at every empty slot along the swaying ribbon (exact centerline match!)
+                Texture2D knotTex = rope.Target < 0 ? fsKnotPark
+                    : (fsKnots != null ? fsKnots[rope.Target % fsKnots.Length] : fsKnotPark);
+                for (int emptyIdx = rope.Count; emptyIdx < rope.Capacity; emptyIdx++)
+                {
+                    Rect emptySlot = VerifiedFlower(area, emptyIdx, pf);
+                    float sx = SampleRibbonSwayX(position, emptySlot.center.y, hookTopY, totalRibbonH, vineW);
+                    float d01 = Mathf.Clamp01((emptySlot.center.y - hookTopY) / Mathf.Max(36f, totalRibbonH));
+                    float sy = ropeSprings.GetVerticalOffset(position, d01);
+                    if (knotTex != null)
+                    {
+                        float kSz = Mathf.Clamp(pf.FlowerDiameter * 0.44f, 13f, 20f);
+                        GUI.DrawTexture(new Rect(emptySlot.center.x - kSz * 0.5f + sx, emptySlot.center.y - kSz * 0.5f + sy, kSz, kSz),
+                            knotTex, ScaleMode.ScaleToFit, true);
+                    }
+                    else
+                    {
+                        Fill(new Rect(emptySlot.center.x - 3.5f + sx, emptySlot.center.y - 3.5f + sy, 7f, 7f),
+                            new Color(1f, 1f, 0.92f, 0.85f), 3.5f);
+                    }
+                }
+
+                Vector2 landSquash = ropeSprings.GetLandingSquash(position);
                 for (int i = 0; i < rope.Count; i++)
                 {
-                    Rect flower = VerifiedFlower(area, i);
                     if (dragging && id == verifiedPressed && i >= verifiedPressedCut)
                         continue;
                     if (animating && id == verifiedFlightTarget && i >= verifiedFlightTargetStart)
                         continue;
+
+                    Rect baseFlower = VerifiedFlower(area, i, pf);
+                    float sx = SampleRibbonSwayX(position, baseFlower.center.y, hookTopY, totalRibbonH, vineW);
+                    float d01 = Mathf.Clamp01((baseFlower.center.y - hookTopY) / Mathf.Max(36f, totalRibbonH));
+                    float sy = ropeSprings.GetVerticalOffset(position, d01);
+
+                    float fw = baseFlower.width * landSquash.x;
+                    float fh = baseFlower.height * landSquash.y;
+                    Rect flower = new Rect(
+                        baseFlower.center.x - fw * 0.5f + sx,
+                        baseFlower.center.y - fh * 0.5f + sy,
+                        fw, fh);
+
                     if (id == verifiedSource && i >= verifiedCut)
-                        Fill(new Rect(flower.x - 3, flower.y - 3, flower.width + 6, flower.height + 6), Cream, 8);
+                    {
+                        if (apkFlowerAura != null)
+                        {
+                            float aw = flower.width * 1.38f;
+                            GUI.DrawTexture(new Rect(flower.center.x - aw * 0.5f, flower.center.y - aw * 0.5f, aw, aw),
+                                apkFlowerAura, ScaleMode.ScaleToFit, true);
+                        }
+                        else
+                            Fill(new Rect(flower.x - 3, flower.y - 3, flower.width + 6, flower.height + 6), Cream, 8);
+                    }
+
                     DrawVerifiedFlower(flower, rope.At(i));
                     if (rope.IsIceCube(i))
                     {
                         if (apkIceCube != null)
-                            GUI.DrawTexture(new Rect(flower.x - 3, flower.y - 3, flower.width + 6, flower.height + 6),
-                                apkIceCube, ScaleMode.ScaleToFit, true);
-                        else
                         {
-                            var frost = new Rect(flower.xMax - 19, flower.y, 19, 18);
-                            Fill(frost, new Color32(207, 239, 255, 255), 4);
-                            Text(frost, "ICE", 9, new Color32(35, 99, 143, 255), true, TextAnchor.MiddleCenter);
+                            Color prevIce = GUI.color;
+                            GUI.color = new Color(1f, 1f, 1f, 0.74f);
+                            GUI.DrawTexture(new Rect(flower.x - 3f, flower.y - 3f, flower.width + 6f, flower.height + 6f),
+                                apkIceCube, ScaleMode.ScaleToFit, true);
+                            GUI.color = prevIce;
                         }
+                        else
+                            Fill(new Rect(flower.x, flower.y, flower.width, flower.height), new Color(0.75f, 0.94f, 1f, 0.55f), 8f);
                     }
+                }
+
+                if (dragging && position == hoverColPos && id != verifiedPressed && rope.Condition == VerifiedBoard.LockCondition.None)
+                {
+                    int badgeSlot = Mathf.Min(rope.Count, Mathf.Max(0, rope.Capacity - 1));
+                    Rect markBase = VerifiedFlower(area, badgeSlot, pf);
+                    float md01 = Mathf.Clamp01((markBase.center.y - pf.RopeTopY) / Mathf.Max(36f, ropeSpan));
+                    float msx = ropeSprings.GetHorizontalOffset(position, md01);
+                    Rect markR = new Rect(markBase.center.x - 11f + msx, markBase.center.y - 11f, 22f, 22f);
+                    Texture2D markTex = hoverIsLegal ? apkColMarkTick : apkColMarkCross;
+                    if (markTex != null)
+                        GUI.DrawTexture(markR, markTex, ScaleMode.ScaleToFit, true);
                 }
 
                 int? lockCount = pilotIndex >= 0 ? rope.Threshold : verifiedPreview.RemainingCollectionsForLock(id);
                 if (rope.Condition != VerifiedBoard.LockCondition.None)
                 {
-                    Rect doorRect = new Rect(area.x + 1, area.y + 36, area.width - 2, ropeH - 34);
-                    if (apkWoodLockLeft != null && apkWoodLockRight != null)
-                    {
-                        GUI.DrawTexture(new Rect(doorRect.x, doorRect.y, doorRect.width * 0.52f, doorRect.height),
-                            apkWoodLockLeft, ScaleMode.StretchToFill, true);
-                        GUI.DrawTexture(new Rect(doorRect.x + doorRect.width * 0.48f, doorRect.y, doorRect.width * 0.52f, doorRect.height),
-                            apkWoodLockRight, ScaleMode.StretchToFill, true);
-                    }
+                    Rect doorRect = new Rect(area.x + 2f, pf.RopeTopY - 2f, area.width - 4f, ropeSpan + 2f);
                     if (apkWoodLockFrame != null)
-                        GUI.DrawTexture(doorRect, apkWoodLockFrame, ScaleMode.StretchToFill, true);
-                    if (apkWoodLockClasp != null)
-                        GUI.DrawTexture(new Rect(doorRect.center.x - 16, doorRect.center.y - 16, 32, 32),
-                            apkWoodLockClasp, ScaleMode.ScaleToFit, true);
+                        DrawNineSliceBox(doorRect, apkWoodLockFrame, 16f);
+                    else
+                        Surface(doorRect, new Color32(138, 82, 32, 255), new Color32(214, 152, 78, 235), 10f);
 
-                    Rect badge = new Rect(area.x - 2, area.y - 24, area.width + 4, 20);
-                    Fill(badge, new Color32(95, 62, 34, 220), 6);
+                    // Unstretched 3D Golden Padlock centered neatly on the wooden crate shutter!
+                    if (apkWoodLockClasp != null)
+                    {
+                        float lockW = Mathf.Min(28f, doorRect.width * 0.62f);
+                        float lockH = lockW * 1.22f;
+                        GUI.DrawTexture(new Rect(doorRect.center.x - lockW * 0.5f, doorRect.center.y - lockH * 0.45f, lockW, lockH),
+                            apkWoodLockClasp, ScaleMode.ScaleToFit, true);
+                    }
+
+                    Rect badge = new Rect(area.x - 1f, pf.PotTopY - 19f, area.width + 2f, 20f);
+                    Surface(badge, new Color32(236, 174, 68, 255), new Color32(92, 54, 22, 240), 8f);
                     if (rope.Condition == VerifiedBoard.LockCondition.CollectType)
                     {
-                        Text(new Rect(badge.x, badge.y, badge.width - 16, badge.height),
-                            "x" + lockCount, 12, Color.white, true, TextAnchor.MiddleCenter);
-                        DrawVerifiedFlower(new Rect(badge.xMax - 18, badge.y + 2, 16, 16), rope.LockValue);
+                        Text(new Rect(badge.x + 2f, badge.y, badge.width - 17f, badge.height),
+                            "x" + lockCount, 11, Color.white, true, TextAnchor.MiddleCenter);
+                        DrawVerifiedFlower(new Rect(badge.xMax - 17f, badge.y + 2f, 15f, 15f), rope.LockValue);
                     }
                     else
                     {
@@ -621,167 +1163,354 @@ namespace SortStreak
                     }
                 }
             }
+
+            // Animated White Cartoon Glove Tutorial Pointer on Level 1 (Moves == 0)
+            if (isExpansion && expLevel != null && expLevel.id == 1 && verifiedPreview.Moves == 0 &&
+                !dragging && !animating && overlay == Overlay.None && apkGuideGlove != null)
+            {
+                Board.SegmentMove tutMove;
+                if (TryVerifiedGuide(out tutMove) || verifiedPreview.TryGetVisibleMove(out tutMove))
+                {
+                    int sPos = verifiedOrder.IndexOf(tutMove.Source);
+                    int dPos = verifiedOrder.IndexOf(tutMove.Destination);
+                    if (sPos >= 0 && dPos >= 0)
+                    {
+                        Rect sFl = VerifiedFlower(VerifiedColumn(sPos, pf), tutMove.StartIndex, pf);
+                        var dRope = verifiedPreview.Get(tutMove.Destination);
+                        Rect dFl = VerifiedFlower(VerifiedColumn(dPos, pf), dRope != null ? dRope.Count : 0, pf);
+                        float cycle = (now * 0.72f) % 1f;
+                        float ease = EaseOutCubic(Mathf.Clamp01(cycle * 1.25f));
+                        Vector2 handPos = Vector2.Lerp(sFl.center, dFl.center, ease);
+                        if (apkFlowerAura != null && cycle < 0.28f)
+                        {
+                            float aw = sFl.width * 1.42f;
+                            GUI.DrawTexture(new Rect(sFl.center.x - aw * 0.5f, sFl.center.y - aw * 0.5f, aw, aw),
+                                apkFlowerAura, ScaleMode.ScaleToFit, true);
+                        }
+                        GUI.DrawTexture(new Rect(handPos.x - 8f, handPos.y - 4f, 48f, 48f),
+                            apkGuideGlove, ScaleMode.ScaleToFit, true);
+                        AdaptiveFrameRate.Wake(0.5f);
+                    }
+                }
+            }
+
+            // Dragged fruit/sweet stack with Sparkling Selection Ring, 1.12x pickup lift & SOFT RADIAL ALPHA SHADOW (0% black circle!)
             if (dragging)
             {
                 var rope = verifiedPreview.Get(verifiedPressed);
-                Rect first = VerifiedFlower(VerifiedColumn(verifiedOrder.IndexOf(verifiedPressed)), verifiedPressedCut);
+                Rect first = VerifiedFlower(VerifiedColumn(verifiedOrder.IndexOf(verifiedPressed), pf), verifiedPressedCut, pf);
                 Vector2 offset = input.mousePosition - verifiedPress;
+                const float liftScale = 1.12f;
+                const float thumbClearanceY = -16f;
+                float lw = first.width * liftScale;
+                float lh = first.height * liftScale;
+                float baseX = first.center.x + offset.x - lw * 0.5f;
+                float baseY = first.center.y + offset.y + thumbClearanceY - lh * 0.5f;
                 for (int i = verifiedPressedCut; i < rope.Count; i++)
-                    DrawVerifiedFlower(new Rect(first.x + offset.x, first.y + offset.y + 46 * (i - verifiedPressedCut),
-                        first.width, first.height), rope.At(i));
+                {
+                    float fy = baseY + pf.SlotStep * (i - verifiedPressedCut);
+                    DrawSoftDropShadow(new Rect(baseX - 4f, fy + 4f, lw + 12f, lh + 12f), 0.44f);
+                    if (i == verifiedPressedCut && apkFlowerAura != null)
+                    {
+                        float aw = lw * 1.34f;
+                        GUI.DrawTexture(new Rect(baseX + lw * 0.5f - aw * 0.5f, fy + lh * 0.5f - aw * 0.5f, aw, aw),
+                            apkFlowerAura, ScaleMode.ScaleToFit, true);
+                    }
+                    DrawVerifiedFlower(new Rect(baseX, fy, lw, lh), rope.At(i));
+                }
             }
-            if (animating)
+
+            // Parabolic Quadratic Bezier Flight Arc
+            if (animating && verifiedFlightFlowers != null && verifiedFlightFlowers.Length > 0)
             {
-                float t = Mathf.Clamp01(1 - (verifiedFlightEnd - Time.unscaledTime) / 0.24f);
-                Vector2 position = Vector2.Lerp(verifiedFlightFrom, verifiedFlightTo, t);
+                float rawT = Mathf.Clamp01((now - verifiedFlightStart) / Mathf.Max(0.05f, verifiedFlightDuration));
+                float easedT = EaseOutCubic(rawT);
+                float arcLift = Mathf.Clamp(24f + Mathf.Abs(verifiedFlightTo.x - verifiedFlightFrom.x) * 0.16f, 22f, 56f);
+                Vector2 midControl = (verifiedFlightFrom + verifiedFlightTo) * 0.5f + new Vector2(0f, -arcLift);
+                Vector2 position = EvalQuadraticBezier(verifiedFlightFrom, midControl, verifiedFlightTo, easedT);
+                float flightPop = 1f + 0.08f * Mathf.Sin(rawT * Mathf.PI);
+                float d = verifiedFlightDiameter * flightPop;
+                float shift = (d - verifiedFlightDiameter) * 0.5f;
                 for (int i = 0; i < verifiedFlightFlowers.Length; i++)
-                    DrawVerifiedFlower(new Rect(position.x, position.y + i * verifiedFlightStep,
-                        verifiedFlightDiameter, verifiedFlightDiameter), verifiedFlightFlowers[i]);
+                    DrawVerifiedFlower(new Rect(position.x - shift, position.y - shift + i * verifiedFlightStep,
+                        d, d), verifiedFlightFlowers[i]);
             }
-            string statusLabel = pilotRopeJustUnlocked ? "Level cleared! Add Rope unlocked." :
-                verifiedPreview.Won ? "Level cleared!" : verifiedMessage;
-            if (string.IsNullOrEmpty(statusLabel) && mechanicProbe >= 0) statusLabel = MechanicProbeLabels[mechanicProbe];
-            if (string.IsNullOrEmpty(statusLabel) && verifiedEffectsPreview && verifiedPreview.Cups == 0)
-                statusLabel = "Move the visible group to reveal the root.";
-            if (string.IsNullOrEmpty(statusLabel) && pilotIndex >= 0 && startingCoveredFlowers > 0 &&
-                verifiedPreview.Moves == verifiedPreview.AddedRopes)
-                statusLabel = "Move visible flowers to uncover those below.";
-            if (string.IsNullOrEmpty(statusLabel) && verifiedArrivalPreview && verifiedPreview.Cups == 0)
-                statusLabel = "Collect a pot to bring in a column with a covered flower.";
-            bool noMove = verifiedPosition == VerifiedPositionStatus.NoLegalMove ||
-                (verifiedPosition == VerifiedPositionStatus.Playable && verifiedPreview.IsClosedDeadLoop());
-            bool showGrant = mechanicProbe == (int)VerifiedBoard.MechanicProbe.DeadlockRopeGrant;
-            if (!animating && noMove)
+
+            // Collected Full Basket / Closed Event Gift Box Harvest Fly-Up Celebration to Quota Shelf!
+            if (now < verifiedHarvestAnimEnd)
             {
-                statusLabel = verifiedPosition == VerifiedPositionStatus.NoLegalMove
-                    ? "No moves left. Undo, add a rope or restart."
-                    : "Dead loop! No useful moves left. Undo, add a rope or restart.";
-                if (pilotIndex >= 0 && verifiedPreview.InspectAddRope(pilotBank.addRope,
-                    pilotBank.levels[pilotIndex].addRopeCapacity, PlayerPrefs.GetInt(PilotUnlockKey, 0)) ==
-                    VerifiedMoveStatus.Applied)
-                    statusLabel = "No moves left. Undo, add a rope or restart.";
-                else if (showGrant && verifiedPreview.AddedRopes == 0)
-                    statusLabel = "No moves left. Apply the rope grant or restart.";
-            }
-            else if (!animating && verifiedPosition == VerifiedPositionStatus.InvalidConfig)
-                statusLabel = "Invalid level configuration.";
-            else if (!animating && verifiedPosition == VerifiedPositionStatus.Unknown && string.IsNullOrEmpty(statusLabel))
-                statusLabel = "No supported move found in this state.";
-            Text(new Rect(24, 579, 372, 36), statusLabel, 16, Ink, true);
-            string help = "Drag a flower, or tap a flower then a rope.";
-            if (pilotIndex >= 0 && pilotDebug)
-            {
-                int unknown;
-                int choices = verifiedPreview.CountOpenings(out unknown);
-                int runs = 0, hidden = 0, locked = 0;
-                var destinations = new HashSet<int>();
-                foreach (var move in verifiedPreview.MovesAvailable()) destinations.Add(move.Destination);
-                int reachableFree = 0;
-                foreach (int id in destinations)
-                    reachableFree += verifiedPreview.Get(id).Capacity - verifiedPreview.Get(id).Count;
-                for (int i = 0; i < verifiedPreview.Count; i++)
+                float totalDur = Mathf.Max(0.25f, verifiedHarvestAnimEnd - verifiedHarvestAnimStart);
+                float ht = Mathf.Clamp01((now - verifiedHarvestAnimStart) / totalDur);
+                // Hold & pop on shelf for first 28% so player sees Overflowing Full Basket / Closed Gift Box, then fly up Bezier arc!
+                float flyT = ht < 0.28f ? 0f : (ht - 0.28f) / 0.72f;
+                float he = EaseOutCubic(flyT);
+                Vector2 hCtrl = (verifiedHarvestFrom + verifiedHarvestTo) * 0.5f + new Vector2(0f, -38f);
+                Vector2 hp = EvalQuadraticBezier(verifiedHarvestFrom, hCtrl, verifiedHarvestTo, he);
+                float popScale = ht < 0.28f
+                    ? (1.0f + 0.30f * Mathf.Sin((ht / 0.28f) * Mathf.PI))
+                    : Mathf.Lerp(1.22f, 0.66f, flyT * flyT);
+                float hw = pf.FlowerDiameter * 0.96f * popScale;
+                float hh = hw;
+                if (fsStarburstRing != null || apkFlowerAura != null)
                 {
-                    var rope = verifiedPreview.Get(i);
-                    if (rope == null) continue;
-                    if (rope.Condition != VerifiedBoard.LockCondition.None) locked++;
-                    for (int j = 0; j < rope.Count; j++)
+                    Texture2D ring = fsStarburstRing != null ? fsStarburstRing : apkFlowerAura;
+                    Color prev = GUI.color;
+                    GUI.color = new Color(1f, 1f, 1f, 1f - flyT * 0.85f);
+                    GUI.DrawTexture(new Rect(hp.x - hw * 0.85f, hp.y - hh * 0.85f, hw * 1.7f, hh * 1.7f),
+                        ring, ScaleMode.ScaleToFit, true);
+                    GUI.color = prev;
+                }
+                Rect hRect = new Rect(hp.x - hw * 0.5f, hp.y - hh * 0.5f, hw, hh);
+                if (verifiedHarvestIsGift && fsGiftBoxClosed != null && fsGiftBoxClosed.Length > 0)
+                {
+                    Texture2D gTex = fsGiftBoxClosed[verifiedEventKind % fsGiftBoxClosed.Length];
+                    if (gTex != null)
                     {
-                        if (rope.IsCovered(j)) hidden++;
-                        else if (j == 0 || rope.At(j - 1) != rope.At(j)) runs++;
+                        float gh = hw * ((float)gTex.height / Mathf.Max(1, gTex.width));
+                        GUI.DrawTexture(new Rect(hp.x - hw * 0.5f, hp.y - gh * 0.5f, hw, gh), gTex, ScaleMode.StretchToFill, true);
                     }
-                }
-                var snapshot = verifiedPreview.ExportSnapshot();
-                int queuedCovered = 0;
-                for (int i = snapshot.QueueCursor; i < snapshot.Queue.Length; i++)
-                    if (snapshot.Queue[i] != null) queuedCovered += snapshot.Queue[i].Covered.Length;
-                help = "Legal " + choices + "/?" + unknown + "  Free " + reachableFree + "  Runs " + runs +
-                    "\nCover " + hidden + "/" + startingCoveredFlowers + "  Queue " + queuedCovered + "  Locks " + locked;
-            }
-            if (pilotIndex >= 0)
-            {
-                int cleared = PlayerPrefs.GetInt(PilotUnlockKey, 0);
-                int capacity = pilotBank.levels[pilotIndex].addRopeCapacity;
-                var settings = pilotBank.addRope;
-                bool eligible = verifiedPreview.InspectAddRope(settings, capacity, cleared) == VerifiedMoveStatus.Applied;
-                string addLabel = !settings.IsUnlocked(cleared) ? "Clear Lv." + settings.UnlockLevel :
-                    verifiedPreview.AddedRopes >= settings.UsageLimit ? "Rope used" : "+ Rope (Free)";
-                if (verifiedPreview.Won && pilotIndex < pilotBank.levels.Length - 1)
-                {
-                    if (Button(new Rect(252, 621, 143, 36), "Next level", !animating))
-                    {
-                        LoadPilot(pilotIndex + 1);
-                        return;
-                    }
-                }
-                else if (Button(new Rect(252, 621, 143, 36), addLabel, eligible && !animating))
-                {
-                    int[] previousOrder = verifiedOrder.ToArray();
-                    if (verifiedPreview.AddRope(settings, capacity, cleared) == VerifiedMoveStatus.Applied)
-                    {
-                        verifiedOrderHistory.Push(previousOrder);
-                        ShowVerifiedExtraRope();
-                    }
-                }
-                Text(new Rect(24, 618, 220, 39), pilotDebug ? help : "Drag or tap to move.", 14, Muted);
-            }
-            else if (showGrant)
-            {
-                Text(new Rect(24, 618, 209, 30), "Recovery test", 14, Muted);
-                if (Button(new Rect(231, 620, 164, 36), "Apply rope grant",
-                    noMove && verifiedPreview.AddedRopes == 0 && !animating) &&
-                    verifiedPreview.ApplyDeadlockRopeGrant(6) == VerifiedMoveStatus.Applied)
-                    ShowVerifiedExtraRope();
-            }
-            else
-                Text(new Rect(24, 618, 372, 30), help, 14, Muted);
-            if (ToolButton(new Rect(24, 646, 76, 76), "↶", "Undo", verifiedPreview.CanUndo && !verifiedPreview.Won && !animating))
-                UndoVerifiedMove();
-            if (ToolButton(new Rect(122, 646, 76, 76), "?", "Hint", verifiedPosition == VerifiedPositionStatus.Playable && !animating))
-            {
-                Board.SegmentMove hint;
-                bool hasHint = TryVerifiedGuide(out hint);
-                bool protectedInformation = verifiedPreview.ContainsCoveredFlowers();
-                var status = VerifiedSearchStatus.Unsupported;
-                bool visibleOnly = !hasHint && protectedInformation && verifiedPreview.TryGetVisibleMove(out hint);
-                hasHint |= visibleOnly;
-                if (!hasHint && !protectedInformation)
-                {
-                    List<Board.SegmentMove> solution;
-                    status = verifiedPreview.Solve(4000, out solution);
-                    hasHint = status == VerifiedSearchStatus.Solved && solution.Count > 0;
-                    if (hasHint) hint = solution[0];
-                }
-                if (hasHint)
-                {
-                    verifiedSource = hint.Source;
-                    verifiedCut = hint.StartIndex;
-                    verifiedHint = hint.Destination;
-                    verifiedMessage = (visibleOnly ? "Legal move: cut at " : "Cut at flower ") +
-                        (verifiedCut + 1) + ", then move to green.";
+                    else Pot(hRect, verifiedHarvestColor, false, true);
                 }
                 else
-                    verifiedMessage = protectedInformation ? "No visible-only hint here. Try Undo." : "Hint: " + status;
+                {
+                    Pot(hRect, verifiedHarvestColor, false, true);
+                }
             }
-            if (ToolButton(new Rect(220, 646, 76, 76), "+", "Add rope", !verifiedPreview.Won && !animating && verifiedPreview.AddedRopes == 0))
+
+            // Render 3D Combo Praise Banners & Full-Screen Confetti Shower!
+            vfx.Draw(fsConfettiParticles, fsPraiseBanners, fsStarburstRing != null ? fsStarburstRing : apkFlowerAura);
+
+            // Zero-GC cached dead-loop check
+            bool noMove = verifiedPosition == VerifiedPositionStatus.NoLegalMove || cachedDeadLoop;
+            bool canAddExtraVine = !verifiedPreview.Won && verifiedPreview.AddedRopes == 0;
+
+            // Zone 4: Contextual Non-Cluttering Toast / Out-of-Moves Recovery Card
+            if (!animating && !verifiedPreview.Won)
+            {
+                if (noMove)
+                {
+                    float cardW = Mathf.Min(380f, canvasWidth - 28f);
+                    Rect recCard = new Rect((canvasWidth - cardW) * 0.5f, pf.ToolbarArea.y - 68f, cardW, 58f);
+                    Surface(recCard, new Color32(228, 92, 68, 255), new Color32(255, 246, 236, 245), 16f);
+                    Text(new Rect(recCard.x + 12f, recCard.y + 4f, recCard.width - 24f, 24f),
+                        UiText.OutOfMovesTitle(cachedDeadLoop), 16, new Color32(196, 48, 34, 255), true, TextAnchor.MiddleCenter);
+                    Text(new Rect(recCard.x + 12f, recCard.y + 27f, recCard.width - 24f, 24f),
+                        UiText.OutOfMovesHint(canAddExtraVine), 12, BarkInk, true, TextAnchor.MiddleCenter);
+                }
+                else if (!string.IsNullOrEmpty(verifiedMessage))
+                {
+                    float pillW = Mathf.Min(346f, canvasWidth - 40f);
+                    Rect toastR = new Rect((canvasWidth - pillW) * 0.5f, pf.ToolbarArea.y - 44f, pillW, 32f);
+                    Fill(toastR, new Color32(24, 38, 22, 182), 16f);
+                    Text(toastR, verifiedMessage, 13, Color.white, true, TextAnchor.MiddleCenter);
+                }
+            }
+
+            // Zone 5: Responsive Bottom-Anchored Booster Dock (Undo, Hint, +1 Vine with exact count, Restart with confirm)
+            int remainingVines = verifiedPreview.AddedRopes == 0 ? 1 : 0;
+            if (ToolButton(ScreenLayout.BoosterSlot(pf.ToolbarArea, 0), "↶", UiText.Undo,
+                verifiedPreview.CanUndo && !verifiedPreview.Won && !animating, false, -2))
+            {
+                UndoVerifiedMove();
+            }
+            if (ToolButton(ScreenLayout.BoosterSlot(pf.ToolbarArea, 1), "?", UiText.Hint,
+                verifiedPosition == VerifiedPositionStatus.Playable && !noMove && !verifiedPreview.Won && !animating, false, -2))
+            {
+                TriggerVerifiedHint();
+            }
+            if (ToolButton(ScreenLayout.BoosterSlot(pf.ToolbarArea, 2), "+", UiText.AddVine,
+                canAddExtraVine && !animating, noMove && canAddExtraVine, remainingVines))
             {
                 int[] previousOrder = verifiedOrder.ToArray();
-                if (verifiedPreview.ApplyDeadlockRopeGrant(6) == VerifiedMoveStatus.Applied)
+                bool applied = false;
+                if (pilotIndex >= 0 && pilotBank != null)
+                {
+                    int cleared = PlayerPrefs.GetInt(PilotUnlockKey, 0);
+                    applied = verifiedPreview.AddRope(pilotBank.addRope,
+                        pilotBank.levels[pilotIndex].addRopeCapacity, cleared) == VerifiedMoveStatus.Applied;
+                }
+                if (!applied)
+                    applied = verifiedPreview.ApplyDeadlockRopeGrant(GetMaxBoardCapacity()) == VerifiedMoveStatus.Applied;
+                if (!applied)
+                {
+                    // Allow proactive +1 Vine booster anytime in UnifiedCampaign by adding an empty neutral vine
+                    applied = TryGrantCampaignExtraVine(GetMaxBoardCapacity());
+                }
+                if (applied)
                 {
                     verifiedOrderHistory.Push(previousOrder);
                     ShowVerifiedExtraRope();
                 }
             }
-            if (ToolButton(new Rect(318, 646, 76, 76), "↻", "Restart", !animating))
+            if (ToolButton(ScreenLayout.BoosterSlot(pf.ToolbarArea, 3), "↻", UiText.Restart, !animating, false, -1))
             {
-                if (isExpansion) LoadMainExpansion(mainExpansionIndex);
-                else if (pilotIndex >= 0) LoadPilot(pilotIndex);
-                else if (mechanicProbe >= 0) OpenMechanicProbe(mechanicProbe);
-                else StartVerifiedPreview(verifiedEffectsPreview, verifiedArrivalPreview);
+                if (verifiedPreview.Moves > 0 && !noMove && !verifiedPreview.Won)
+                    ShowRestart();
+                else
+                    RestartCurrentVerifiedLevel();
             }
-            if (!animating && !verifiedPreview.Won && !noMove && verifiedPosition != VerifiedPositionStatus.InvalidConfig)
-                HandleVerifiedInput(input);
-            if (animating || dragging)
+
+            // Celebratory Fruit Swipe "COMPLETED!" Victory Modal with 3-Tier Picnic Cart & Mascots!
+            if (idle && verifiedPreview.Won)
+            {
+                DrawVerifiedVictoryModal(isExpansion);
+                return;
+            }
+
+            bool inputReady = now >= verifiedFlightEnd - 0.065f;
+            if (inputReady && !verifiedPreview.Won && !noMove && verifiedPosition != VerifiedPositionStatus.InvalidConfig)
+                HandleVerifiedInput(input, pf);
+            if (animating || dragging || ropeSprings.IsAnimating || vfx.IsAnimating || now < verifiedHarvestAnimEnd)
                 GUI.changed = true;
+        }
+
+        private bool TryGrantCampaignExtraVine(int capacity)
+        {
+            if (verifiedPreview == null || verifiedPreview.AddedRopes > 0 || verifiedPreview.Won)
+                return false;
+            var snap = verifiedPreview.ExportSnapshot();
+            var expanded = new VerifiedBoard.RopeSnapshot[snap.Ropes.Length + 1];
+            System.Array.Copy(snap.Ropes, expanded, snap.Ropes.Length);
+            expanded[snap.Ropes.Length] = new VerifiedBoard.RopeSnapshot
+            {
+                Capacity = Mathf.Max(4, capacity),
+                Target = -1,
+                Flowers = System.Array.Empty<int>(),
+                Covered = System.Array.Empty<int>(),
+                Condition = VerifiedBoard.LockCondition.None
+            };
+            snap.Ropes = expanded;
+            snap.AddedRopes = snap.AddedRopes + 1;
+            verifiedPreview = VerifiedBoard.FromSnapshot(snap);
+            return true;
+        }
+
+        private void TriggerVerifiedHint()
+        {
+            Board.SegmentMove hint;
+            bool hasHint = TryVerifiedGuide(out hint);
+            bool protectedInformation = verifiedPreview.ContainsCoveredFlowers();
+            var status = VerifiedSearchStatus.Unsupported;
+            bool visibleOnly = !hasHint && protectedInformation && verifiedPreview.TryGetVisibleMove(out hint);
+            hasHint |= visibleOnly;
+            if (!hasHint && !protectedInformation)
+            {
+                List<Board.SegmentMove> solution;
+                status = verifiedPreview.Solve(4000, out solution);
+                hasHint = status == VerifiedSearchStatus.Solved && solution.Count > 0;
+                if (hasHint) hint = solution[0];
+            }
+            if (hasHint)
+            {
+                verifiedSource = hint.Source;
+                verifiedCut = hint.StartIndex;
+                verifiedHint = hint.Destination;
+                verifiedMessage = UiText.Pick(
+                    "Move highlighted flower #" + (verifiedCut + 1) + " to the glowing green vine",
+                    "Chuyển bông hoa #" + (verifiedCut + 1) + " sang dây leo sáng màu xanh");
+                PlaySfx(pickTone != null ? pickTone : moveTone, 0.7f);
+                HapticFeedback.LightTick();
+            }
+            else
+            {
+                verifiedMessage = protectedInformation
+                    ? UiText.Pick("Uncover hidden buds or try Undo", "Hãy lật nụ hoa ẩn hoặc thử Đi lại")
+                    : "Hint: " + status;
+            }
+        }
+
+        private void DrawVerifiedVictoryModal(bool isExpansion)
+        {
+            Rect dimRect = fullScreenLogical.width > 0f ? fullScreenLogical : new Rect(0, 0, canvasWidth, canvasHeight);
+            Fill(dimRect, new Color32(18, 28, 42, 178), 0f);
+
+            float cardW = Mathf.Min(376f, canvasWidth - 32f);
+            float cardH = 474f;
+            Rect card = new Rect((canvasWidth - cardW) * 0.5f, (canvasHeight - cardH) * 0.5f + 16f, cardW, cardH);
+
+            // 3D Golden Victory Stars crowning the popup!
+            if (fsVictoryStars != null)
+            {
+                GUI.DrawTexture(new Rect(card.center.x - 98f, card.y - 84f, 196f, 78f),
+                    fsVictoryStars, ScaleMode.ScaleToFit, true);
+            }
+
+            Rect unusedClose;
+            DrawFruitSwipePopup(card, UiText.VictoryTitle, out unusedClose, false);
+
+            // Centerpiece: 3-Tier Wooden Picnic Fruit Cart + Cheering Blonde Girl & White Bunny (cleanly below ribbon!)
+            float showY = card.y + 62f;
+            if (fsVictoryCart != null)
+            {
+                GUI.DrawTexture(new Rect(card.x + 18f, showY, 174f, 178f), fsVictoryCart, ScaleMode.ScaleToFit, true);
+            }
+            if (fsGirlBunnyVictory != null)
+            {
+                GUI.DrawTexture(new Rect(card.xMax - 168f, showY + 10f, 150f, 168f), fsGirlBunnyVictory, ScaleMode.ScaleToFit, true);
+            }
+            else
+            {
+                Pot(new Rect(card.center.x - 36f, showY + 30f, 72f, 72f), 0, false, true);
+            }
+
+            Text(new Rect(card.x + 18f, card.y + 244f, card.width - 36f, 24f),
+                UiText.VictorySubtitle, 15, BarkInk, true, TextAnchor.MiddleCenter);
+
+            // IQ Genius + Coins + Saga World Mosaic Progress Tray
+            Rect statBox = new Rect(card.x + 22f, card.y + 271f, card.width - 44f, 43f);
+            if (apkCardCream != null)
+                DrawNineSlicePill(statBox, apkCardCream);
+            else
+                Surface(statBox, Biscuit, Cream, 14f);
+
+            int activeScene = StoryProgress.CurrentScene(flow.MainCount, MainClears);
+            int unlockedPieces = StoryProgress.Unlocked(flow.MainCount, MainClears, activeScene);
+            int totalPieces = StoryProgress.PiecesInScene(flow.MainCount, activeScene);
+            string rewardLine = "IQ " + verifiedRoundScoreIq + "   ·   "
+                + (verifiedLastWinWasFirstClear ? "+10 Coins   ·   " : "")
+                + UiText.SceneTitle(activeScene + 1) + " (" + unlockedPieces + "/" + totalPieces + ")";
+            Text(statBox, rewardLine, 13, BarkInk, true, TextAnchor.MiddleCenter);
+
+            // Sweet Gift Box Event Bar (3 -> 6 -> 12 Gifts)
+            int evCount = PlayerPrefs.GetInt("SortStreak.EventGifts", 0);
+            int evMilestone = evCount < 3 ? 3 : (evCount < 6 ? 6 : 12);
+            Rect evBox = new Rect(card.x + 22f, card.y + 314f, card.width - 44f, 38f);
+            Surface(evBox, new Color32(236, 162, 62, 255), new Color32(255, 246, 218, 255), 14f);
+            if (fsGiftBoxClosed != null && fsGiftBoxClosed.Length > 0 && fsGiftBoxClosed[0] != null)
+                GUI.DrawTexture(new Rect(evBox.x + 8f, evBox.y + 3f, 32f, 32f), fsGiftBoxClosed[0], ScaleMode.ScaleToFit, true);
+            float fillRatio = Mathf.Clamp01(evCount / (float)evMilestone);
+            Rect barTrack = new Rect(evBox.x + 46f, evBox.y + 11f, evBox.width - 118f, 16f);
+            Fill(barTrack, new Color32(224, 198, 156, 255), 8f);
+            if (fillRatio > 0.01f)
+                Fill(new Rect(barTrack.x, barTrack.y, Mathf.Max(14f, barTrack.width * fillRatio), barTrack.height),
+                    new Color32(116, 208, 42, 255), 8f);
+            Text(new Rect(evBox.xMax - 68f, evBox.y, 62f, evBox.height),
+                evCount + "/" + evMilestone, 13, PillInk, true, TextAnchor.MiddleCenter);
+
+            bool hasNext = (isExpansion && mainExpansionIndex + 1 < mainExpansion.levels.Length) ||
+                           (!isExpansion && pilotIndex >= 0 && pilotIndex + 1 < pilotBank.levels.Length);
+            Rect nextBtn = new Rect(card.x + 30f, card.y + 362f, card.width - 60f, 54f);
+            if (hasNext)
+            {
+                if (DrawApkPlayButton(nextBtn, UiText.NextLevel, "", false))
+                {
+                    if (isExpansion) LoadMainExpansion(mainExpansionIndex + 1);
+                    else LoadPilot(pilotIndex + 1);
+                    return;
+                }
+            }
+
+            Rect homeBtn = new Rect(card.center.x - 86f, card.y + 420f, 172f, 38f);
+            if (DrawApkSecondaryButton(homeBtn, UiText.Home))
+            {
+                mainExpansionPicker = false;
+                verifiedPreview = null;
+                mainExpansionIndex = -1;
+                while (flow.CurrentPage != Page.Home) flow.Back();
+            }
+
+            // Keep confetti sparkling while victory modal is open!
+            vfx.Draw(fsConfettiParticles, null, null);
         }
 
         private void UndoVerifiedMove()
@@ -790,7 +1519,6 @@ namespace SortStreak
             pilotRopeJustUnlocked = false;
             if (verifiedCombo != null) verifiedCombo.SyncProgress(verifiedPreview.Moves, verifiedPreview.Cups);
             verifiedComboMilestones = System.Array.Empty<int>();
-            verifiedPosition = verifiedPreview.GetPositionStatus();
             verifiedOrder.Clear();
             verifiedOrder.AddRange(verifiedOrderHistory.Pop());
             if (mechanicProbe == (int)VerifiedBoard.MechanicProbe.DeadlockRopeGrant &&
@@ -798,51 +1526,192 @@ namespace SortStreak
                 verifiedOrder.Add(verifiedPreview.Count - 1);
             ClearVerifiedSelection();
             verifiedMessage = "";
+            RefreshVerifiedStateCache();
+            PlaySfx(pickTone != null ? pickTone : moveTone, 0.65f);
+            HapticFeedback.LightTick();
         }
 
         private void ShowVerifiedExtraRope()
         {
             verifiedArrival = verifiedPreview.Count - 1;
             verifiedOrder.Add(verifiedArrival);
-            verifiedPosition = verifiedPreview.GetPositionStatus();
             ClearVerifiedSelection();
-            verifiedFlightFlowers = new int[0];
+            verifiedFlightFlowers = System.Array.Empty<int>();
             verifiedFlightTarget = -1;
-            verifiedFlightEnd = Time.unscaledTime + 0.24f;
+            verifiedFlightStart = Time.unscaledTime;
+            verifiedFlightDuration = 0.22f;
+            verifiedFlightEnd = verifiedFlightStart + verifiedFlightDuration;
             verifiedMessage = "Empty rope added on the right";
+            RefreshVerifiedStateCache();
+            ropeSprings.TriggerDrop(verifiedOrder.Count - 1, -1f, 1f);
+            PlaySfx(unlockTone != null ? unlockTone : moveTone, 0.8f);
+            HapticFeedback.MediumTick();
         }
 
-        private void DrawApkRope(Rect rect, int target)
+        private Material ribbonStripMat;
+
+        private Material GetRibbonStripMaterial()
         {
+            if (ribbonStripMat == null)
+            {
+                Shader sh = Shader.Find("Sprites/Default");
+                if (sh == null) sh = Shader.Find("UI/Default");
+                if (sh == null) sh = Shader.Find("Unlit/Transparent");
+                if (sh != null)
+                {
+                    ribbonStripMat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
+                }
+            }
+            return ribbonStripMat;
+        }
+
+        private float SampleRibbonSwayX(int colPos, float y, float hookTopY, float totalSpan, float vineW)
+        {
+            float pinY = hookTopY + vineW * 0.48f;
+            if (y <= pinY) return 0f;
+            float d01 = Mathf.Clamp01((y - pinY) / Mathf.Max(28f, totalSpan - (pinY - hookTopY)));
+            float ease = Mathf.Clamp01(d01 / 0.12f);
+            ease = ease * ease * (3f - 2f * ease);
+            return ropeSprings.GetHorizontalOffset(colPos, d01) * ease;
+        }
+
+        private void DrawShearedRibbonSection(Material mat, Texture2D tex, float baseCenterX, float halfW,
+            float yStart, float yEnd, int slices, int colPos, float hookTopY, float totalSpan, float vineW)
+        {
+            if (tex == null || mat == null || yEnd <= yStart + 0.5f) return;
+            tex.wrapMode = TextureWrapMode.Clamp;
+
+            float scrW = OverrideViewport.width > 0f ? OverrideViewport.width : Screen.width;
+            float scrH = OverrideViewport.height > 0f ? OverrideViewport.height : Screen.height;
+            Matrix4x4 guiMat = GUI.matrix;
+
+            GL.PushMatrix();
+            GL.LoadPixelMatrix(0f, scrW, scrH, 0f);
+
+            mat.mainTexture = tex;
+            mat.color = GUI.color;
+            mat.SetPass(0);
+
+            GL.Begin(GL.QUADS);
+            GL.Color(GUI.color);
+            float inv = 1f / slices;
+            float prevY = yStart;
+            float prevCx = baseCenterX + SampleRibbonSwayX(colPos, yStart, hookTopY, totalSpan, vineW);
+            Vector3 pTL = guiMat.MultiplyPoint3x4(new Vector3(prevCx - halfW, prevY, 0f));
+            Vector3 pTR = guiMat.MultiplyPoint3x4(new Vector3(prevCx + halfW, prevY, 0f));
+
+            for (int s = 1; s <= slices; s++)
+            {
+                float frac = s * inv;
+                float curY = Mathf.Lerp(yStart, yEnd, frac);
+                float curCx = baseCenterX + SampleRibbonSwayX(colPos, curY, hookTopY, totalSpan, vineW);
+                Vector3 pBL = guiMat.MultiplyPoint3x4(new Vector3(curCx - halfW, curY, 0f));
+                Vector3 pBR = guiMat.MultiplyPoint3x4(new Vector3(curCx + halfW, curY, 0f));
+                float uvTop = 1f - (s - 1) * inv;
+                float uvBot = 1f - frac;
+
+                GL.TexCoord2(0f, uvTop);
+                GL.Vertex3(pTL.x, pTL.y, 0f);
+
+                GL.TexCoord2(1f, uvTop);
+                GL.Vertex3(pTR.x, pTR.y, 0f);
+
+                GL.TexCoord2(1f, uvBot);
+                GL.Vertex3(pBR.x, pBR.y, 0f);
+
+                GL.TexCoord2(0f, uvBot);
+                GL.Vertex3(pBL.x, pBL.y, 0f);
+
+                pTL = pBL;
+                pTR = pBR;
+            }
+            GL.End();
+            GL.PopMatrix();
+        }
+
+        private void DrawCurvedApkRope(Rect rect, int target, int colPos, bool isEventCol = false)
+        {
+            if (Event.current != null && Event.current.type != EventType.Repaint)
+                return;
+
             EnsureApkArt();
-            Texture2D top = target < 0 ? apkRopeParkTop : (apkRopeTop != null ? apkRopeTop[target % apkRopeTop.Length] : null);
-            Texture2D mid = target < 0 ? apkRopeParkMid : (apkRopeMid != null ? apkRopeMid[target % apkRopeMid.Length] : null);
-            Texture2D bot = target < 0 ? apkRopeParkBot : (apkRopeBot != null ? apkRopeBot[target % apkRopeBot.Length] : null);
+            int skinMode = ActiveRopeSkinMode;
+            Texture2D top, mid, bot;
+            if (isEventCol && skinMode != 2 && fsEventRibbonTop != null && fsEventRibbonMid != null && fsEventRibbonBot != null)
+            {
+                top = fsEventRibbonTop;
+                mid = fsEventRibbonMid;
+                bot = fsEventRibbonBot;
+            }
+            else if (skinMode == 1 && fsCordTop != null && fsCordMid != null && fsCordBot != null)
+            {
+                // Skin 1: Twisted Candy Cord + Bottom Tassel
+                top = target < 0 ? fsCordParkTop : fsCordTop[target % fsCordTop.Length];
+                mid = target < 0 ? fsCordParkMid : fsCordMid[target % fsCordMid.Length];
+                bot = target < 0 ? fsCordParkBot : fsCordBot[target % fsCordBot.Length];
+            }
+            else if (skinMode == 2)
+            {
+                // Skin 2: Minimal Cream Satin Ribbon across all columns (matching APK white_rope A/B option)
+                top = apkRopeParkTop;
+                mid = apkRopeParkMid;
+                bot = apkRopeParkBot;
+            }
+            else
+            {
+                // Skin 0 (Default): 11-Color Swallowtail Satin Ribbon + Peg Hook on front of shelf!
+                top = target < 0 ? apkRopeParkTop : (apkRopeTop != null ? apkRopeTop[target % apkRopeTop.Length] : null);
+                mid = target < 0 ? apkRopeParkMid : (apkRopeMid != null ? apkRopeMid[target % apkRopeMid.Length] : null);
+                bot = target < 0 ? apkRopeParkBot : (apkRopeBot != null ? apkRopeBot[target % apkRopeBot.Length] : null);
+            }
+
             if (top != null && mid != null && bot != null)
             {
-                top.wrapMode = TextureWrapMode.Clamp;
-                mid.wrapMode = TextureWrapMode.Clamp;
-                bot.wrapMode = TextureWrapMode.Clamp;
-                float topH = 22f;
-                float botH = 22f;
-                // Crop transparent bottom padding out of top & mid so rope segments join seamlessly
-                GUI.DrawTextureWithTexCoords(new Rect(rect.x, rect.y, rect.width, topH),
-                    top, new Rect(0f, 0.12f, 1f, 0.88f), true);
-                float midY = rect.y + topH - 4f;
-                float midH = Mathf.Max(8f, rect.height - topH - botH + 10f);
-                GUI.DrawTextureWithTexCoords(new Rect(rect.x, midY, rect.width, midH),
-                    mid, new Rect(0f, 0.16f, 1f, 0.82f), true);
-                GUI.DrawTexture(new Rect(rect.x, rect.yMax - botH, rect.width, botH),
-                    bot, ScaleMode.StretchToFill, true);
-                return;
+                // Unified pixel-to-logical scale across top, mid, and bottom so neck seams match 1:1 to <0.2px!
+                float refBasePx = (skinMode == 1 && !isEventCol) ? 76f : Mathf.Max(1f, (float)mid.width);
+                float pxScale = rect.width / refBasePx;
+                float topW = top.width * pxScale;
+                float topH = top.height * pxScale;
+                float midW = mid.width * pxScale;
+                float botW = bot.width * pxScale;
+                float botH = bot.height * pxScale;
+
+                float stretchEnd = ropeSprings.GetVerticalOffset(colPos, 1f);
+                float totalH = Mathf.Max(topH + botH + 10f, rect.height + stretchEnd);
+                float yTop0 = rect.y;
+                float yMid0 = yTop0 + topH;
+                float yBot0 = yTop0 + totalH - botH;
+                float yBot1 = yTop0 + totalH;
+                float baseCx = rect.center.x;
+
+                Material mat = GetRibbonStripMaterial();
+                if (mat != null)
+                {
+                    // Continuous shared-vertex GL.QUADS mesh from peg loop -> satin strip -> swallowtail V-tip (0% stair-stepping!)
+                    DrawShearedRibbonSection(mat, top, baseCx, topW * 0.5f, yTop0, yMid0 + 0.4f, 4, colPos, yTop0, totalH, rect.width);
+                    DrawShearedRibbonSection(mat, mid, baseCx, midW * 0.5f, yMid0, yBot0 + 0.4f, 16, colPos, yTop0, totalH, rect.width);
+                    DrawShearedRibbonSection(mat, bot, baseCx, botW * 0.5f, yBot0, yBot1, 4, colPos, yTop0, totalH, rect.width);
+                    return;
+                }
             }
-            Fill(new Rect(rect.center.x - 2, rect.y, 4, rect.height), Honey, 2);
+            Fill(new Rect(rect.center.x - 2 + ropeSprings.GetHorizontalOffset(colPos, 0.5f), rect.y, 4, rect.height), Honey, 2);
         }
 
         private void DrawVerifiedFlower(Rect rect, int color)
         {
             if (color >= 0)
             {
+                EnsureApkArt();
+                if (verifiedEventColor >= 0 && color == verifiedEventColor &&
+                    fsEventSweets != null && fsEventSweets.Length > 0)
+                {
+                    Texture2D sw = fsEventSweets[verifiedEventKind % fsEventSweets.Length];
+                    if (sw != null)
+                    {
+                        GUI.DrawTexture(rect, sw, ScaleMode.ScaleToFit, true);
+                        return;
+                    }
+                }
                 Flower(rect, color);
                 return;
             }
@@ -856,71 +1725,157 @@ namespace SortStreak
             Text(rect, "?", 18, Cream, true, TextAnchor.MiddleCenter);
         }
 
-        private void HandleVerifiedInput(Event input)
+        private void HandleVerifiedInput(Event input, ScreenLayout.PlayfieldMetrics pf)
         {
             if (input.button != 0 || (input.type != EventType.MouseDown && input.type != EventType.MouseUp))
                 return;
-            int hit = -1, cut = -1;
-            for (int position = 0; position < verifiedOrder.Count; position++)
-            {
-                Rect area = VerifiedColumn(position);
-                if (!area.Contains(input.mousePosition))
-                    continue;
-                hit = verifiedOrder[position];
-                for (int i = 0; i < verifiedPreview.Get(hit).Count; i++)
-                    if (VerifiedFlower(area, i).Contains(input.mousePosition) && !verifiedPreview.Get(hit).CutContainsIce(i))
-                        cut = i;
-                break;
-            }
+
+            Vector2 pointer = input.mousePosition;
+
             if (input.type == EventType.MouseDown)
             {
+                if (Time.unscaledTime < verifiedFlightEnd)
+                {
+                    verifiedFlightEnd = 0f;
+                    CompletePendingFlightImpulse();
+                }
+
+                int hit = -1, cut = -1;
+                for (int position = 0; position < verifiedOrder.Count; position++)
+                {
+                    Rect area = VerifiedColumn(position, pf);
+                    Rect hitArea = new Rect(area.x, area.y - 10f, area.width, area.height + 16f);
+                    if (!hitArea.Contains(pointer))
+                        continue;
+                    hit = verifiedOrder[position];
+                    var rope = verifiedPreview.Get(hit);
+                    if (rope != null && rope.Count > 0)
+                    {
+                        float ropeSpan = Mathf.Min(area.height - 44f, 24f + Mathf.Max(3, rope.Capacity) * pf.SlotStep);
+                        float bestDistY = pf.SlotStep * 0.68f;
+                        for (int i = 0; i < rope.Count; i++)
+                        {
+                            if (rope.CutContainsIce(i)) continue;
+                            Rect f = VerifiedFlower(area, i, pf);
+                            float d01 = Mathf.Clamp01((f.center.y - pf.RopeTopY) / Mathf.Max(36f, ropeSpan));
+                            f.x += ropeSprings.GetHorizontalOffset(position, d01);
+                            float dy = Mathf.Abs(pointer.y - f.center.y);
+                            if (f.Contains(pointer) || dy < bestDistY)
+                            {
+                                bestDistY = dy;
+                                cut = i;
+                            }
+                        }
+                        if (cut < 0 && pointer.y > VerifiedFlower(area, rope.Count - 1, pf).y &&
+                            !rope.CutContainsIce(rope.Count - 1))
+                        {
+                            cut = rope.Count - 1;
+                        }
+                    }
+                    break;
+                }
+
                 verifiedPressed = hit;
                 verifiedPressedCut = cut;
-                verifiedPress = input.mousePosition;
+                verifiedPress = pointer;
+                verifiedDragStarted = false;
                 if (hit >= 0)
                     input.Use();
                 return;
             }
+
             if (verifiedPressed < 0)
                 return;
+
             int from = verifiedPressed, start = verifiedPressedCut;
+            int fromPos = verifiedOrder.IndexOf(from);
             verifiedPressed = verifiedPressedCut = -1;
-            Vector2 pointer = input.mousePosition;
+            bool wasDragged = verifiedDragStarted || Vector2.Distance(pointer, verifiedPress) > 7f;
+            verifiedDragStarted = false;
+            if (fromPos >= 0)
+                ropeSprings.ReleasePull(fromPos);
+
             input.Use();
-            if (hit < 0)
-                return;
-            if (Vector2.Distance(pointer, verifiedPress) > 8)
+
+            if (wasDragged)
             {
-                if (start >= 0)
-                    AttemptVerified(from, start, hit);
+                if (start < 0) return;
+                int dropPos;
+                bool dropLegal;
+                int dropId = FindBestDropColumn(pointer, from, start, pf, out dropPos, out dropLegal);
+                if (dropId >= 0 && dropId != from)
+                    AttemptVerified(from, start, dropId);
+                return;
             }
-            else if (verifiedSource >= 0 && verifiedSource != hit)
-                AttemptVerified(verifiedSource, verifiedCut, hit);
+
+            int tapPos;
+            bool tapLegal;
+            int tapHit = FindBestDropColumn(pointer, verifiedSource, verifiedCut, pf, out tapPos, out tapLegal);
+            if (tapHit < 0)
+                return;
+
+            if (verifiedSource >= 0 && verifiedSource != tapHit)
+            {
+                AttemptVerified(verifiedSource, verifiedCut, tapHit);
+            }
             else
             {
-                verifiedSource = cut < 0 ? -1 : hit;
-                verifiedCut = cut;
+                verifiedSource = start < 0 ? -1 : from;
+                verifiedCut = start;
                 verifiedHint = -1;
+                if (verifiedSource >= 0)
+                {
+                    PlaySfx(pickTone != null ? pickTone : moveTone, 0.6f);
+                    HapticFeedback.LightTick();
+                }
             }
+        }
+
+        private int CountBoardIce()
+        {
+            if (verifiedPreview == null) return 0;
+            int total = 0;
+            for (int i = 0; i < verifiedPreview.Count; i++)
+            {
+                var r = verifiedPreview.Get(i);
+                if (r == null) continue;
+                for (int j = 0; j < r.Count; j++)
+                    if (r.IsIceCube(j)) total++;
+            }
+            return total;
         }
 
         private void AttemptVerified(int from, int cut, int to)
         {
+            ScreenLayout.PlayfieldMetrics pf = CurrentPlayfield();
+            int fromPos = verifiedOrder.IndexOf(from);
+            int toPosBefore = verifiedOrder.IndexOf(to);
             var source = verifiedPreview.Get(from);
             var target = verifiedPreview.Get(to);
-            Rect sourceFlower = VerifiedFlower(VerifiedColumn(verifiedOrder.IndexOf(from)), cut);
-            Rect targetFlower = VerifiedFlower(VerifiedColumn(verifiedOrder.IndexOf(to)), target.Count);
+            Rect sourceCol = VerifiedColumn(Mathf.Max(0, fromPos), pf);
+            Rect targetCol = VerifiedColumn(Mathf.Max(0, toPosBefore), pf);
+            Rect sourceFlower = VerifiedFlower(sourceCol, cut, pf);
+            Rect targetFlower = VerifiedFlower(targetCol, target.Count, pf);
+            int targetColorBefore = target.Target;
+            int iceBefore = CountBoardIce();
             int[] flowers = new int[source.Count - cut];
             for (int i = 0; i < flowers.Length; i++)
                 flowers[i] = source.At(cut + i);
+
             VerifiedBoard.MoveEffects effects;
             var result = verifiedPreview.ExecuteTracked(new Board.SegmentMove(from, cut, to), out effects);
             if (result != VerifiedMoveStatus.Applied)
             {
-                verifiedMessage = result == VerifiedMoveStatus.InvalidConfig ? "Invalid level configuration." :
-                    result == VerifiedMoveStatus.Unsupported ? "Unsupported in this profile." : "That segment cannot move there.";
+                verifiedMessage = result == VerifiedMoveStatus.InvalidConfig
+                    ? "Invalid level configuration."
+                    : UiText.Pick("Must match flower color & free vine slots", "Cần nối đúng hoa cùng màu & dây còn chỗ");
+                if (toPosBefore >= 0) ropeSprings.TriggerReject(toPosBefore);
+                if (fromPos >= 0) ropeSprings.TriggerReject(fromPos);
+                PlaySfx(rejectTone, 0.85f);
+                HapticFeedback.RejectTick();
                 return;
             }
+
             if (pilotIndex >= 0 && verifiedPreview.Won && pilotBank.levels[pilotIndex].id == pilotBank.addRope.UnlockLevel)
             {
                 pilotRopeJustUnlocked = PlayerPrefs.GetInt(PilotUnlockKey, 0) != pilotBank.addRope.UnlockLevel;
@@ -929,9 +1884,16 @@ namespace SortStreak
             }
             if (mainExpansionIndex >= 0 && verifiedPreview.Won)
             {
-                PlayerPrefs.SetInt(MainExpansionClearKey(mainExpansion.levels[mainExpansionIndex].id), 1);
+                string clearKey = MainExpansionClearKey(mainExpansion.levels[mainExpansionIndex].id);
+                bool firstClear = PlayerPrefs.GetInt(clearKey, 0) == 0;
+                verifiedLastWinWasFirstClear = firstClear;
+                PlayerPrefs.SetInt(clearKey, 1);
+                if (firstClear)
+                    PlayerPrefs.SetInt(RewardKey, PlayerPrefs.GetInt(RewardKey, 0) + 2);
                 PlayerPrefs.Save();
+                InvalidateProgressCache();
             }
+
             verifiedOrderHistory.Push(verifiedOrder.ToArray());
             if (verifiedCombo != null)
                 verifiedComboMilestones = verifiedCombo.OnMove(verifiedPreview.Moves, verifiedPreview.Cups,
@@ -939,23 +1901,140 @@ namespace SortStreak
             verifiedOrder.RemoveAll(id => verifiedPreview.Get(id) == null ||
                 System.Array.IndexOf(effects.ArrivalSlots, id) >= 0);
             verifiedOrder.AddRange(effects.ArrivalSlots);
-            verifiedPosition = verifiedPreview.GetPositionStatus();
+
             verifiedArrival = effects.ArrivalSlot;
             verifiedFlightFlowers = flowers;
-            verifiedFlightTarget = System.Array.Exists(effects.Collections, step => step.Slot == to) ? -1 : to;
+            bool targetCollected = System.Array.Exists(effects.Collections, step => step.Slot == to);
+            verifiedFlightTarget = targetCollected ? -1 : to;
             verifiedFlightTargetStart = target.Count;
             verifiedFlightFrom = sourceFlower.position;
             verifiedFlightTo = targetFlower.position;
-            verifiedFlightDiameter = sourceFlower.width;
-            verifiedFlightStep = 46;
-            verifiedFlightEnd = Time.unscaledTime + 0.24f;
-            ClearVerifiedSelection();
-            verifiedMessage = effects.CupsCollected > 1 ? "Pots collected: " + effects.CupsCollected :
-                effects.ArrivalSlot >= 0 ? "New pot from the right" : "";
+            verifiedFlightDiameter = pf.FlowerDiameter;
+            verifiedFlightStep = pf.SlotStep;
+            float colDist = Mathf.Abs(toPosBefore - fromPos);
+            verifiedFlightDuration = Mathf.Clamp(0.165f + colDist * 0.014f, 0.17f, 0.23f);
+            verifiedFlightStart = Time.unscaledTime;
+            verifiedFlightEnd = verifiedFlightStart + verifiedFlightDuration;
+            verifiedFlightDirSign = Mathf.Sign(targetCol.center.x - sourceCol.center.x);
+            verifiedFlightLandingPending = !targetCollected;
+
+            if (fromPos >= 0 && fromPos < verifiedOrder.Count)
+                ropeSprings.TriggerDrop(fromPos, -verifiedFlightDirSign * 0.5f, 0.55f);
+
+            if (effects.CupsCollected > 0)
+            {
+                int harvestedColor = targetColorBefore >= 0 ? targetColorBefore : (flowers.Length > 0 ? flowers[0] : 0);
+                for (int hc = 0; hc < effects.CupsCollected; hc++)
+                {
+                    int colRec = hc == 0 ? harvestedColor : ((harvestedColor + hc) % ApkColorNames.Length);
+                    if (verifiedCollectedCount < verifiedCollectedColors.Length)
+                        verifiedCollectedColors[verifiedCollectedCount++] = colRec;
+                }
+
+                int newPos = verifiedOrder.IndexOf(to);
+                if (newPos >= 0) ropeSprings.TriggerPotPop(newPos);
+                verifiedHarvestFrom = new Vector2(targetCol.center.x, pf.CanopyBar.y - 16f);
+                int shownSlots = Mathf.Min(Mathf.Max(1, verifiedPreview.Goal), 12);
+                int slotIdx = Mathf.Clamp(verifiedPreview.Cups - 1, 0, shownSlots - 1);
+                float innerW = pf.QuotaShelf.width - 42f;
+                float qStep = innerW / Mathf.Max(1, shownSlots);
+                verifiedHarvestTo = new Vector2(pf.QuotaShelf.x + 21f + slotIdx * qStep + qStep * 0.5f, pf.QuotaShelf.yMax - 26f);
+                verifiedHarvestColor = harvestedColor;
+                verifiedHarvestIsGift = verifiedEventColor >= 0 && harvestedColor == verifiedEventColor;
+                verifiedHarvestAnimStart = verifiedFlightStart + 0.04f;
+                verifiedHarvestAnimEnd = verifiedHarvestAnimStart + 0.44f;
+
+                // Increment Sweet Gift Box Event Counter & award Milestone Bonus Coins (3 -> 6 -> 12)!
+                if (verifiedHarvestIsGift)
+                {
+                    int prevGifts = PlayerPrefs.GetInt("SortStreak.EventGifts", 0);
+                    int nextGifts = prevGifts + 1;
+                    if (nextGifts == 3 || nextGifts == 6 || nextGifts >= 12)
+                    {
+                        int bonusCoins = nextGifts == 3 ? 30 : (nextGifts == 6 ? 60 : 120);
+                        PlayerPrefs.SetInt(RewardKey, PlayerPrefs.GetInt(RewardKey, 0) + bonusCoins);
+                        if (nextGifts >= 12) nextGifts = 0;
+                        InvalidateProgressCache();
+                    }
+                    PlayerPrefs.SetInt("SortStreak.EventGifts", nextGifts);
+                    PlayerPrefs.Save();
+                }
+
+                // Update Combo Streak, IQ Genius Gauge & Trigger 3D Praise Banner + Confetti!
+                float nowCollect = Time.unscaledTime;
+                if (nowCollect - verifiedLastCollectAt <= 8.5f || effects.CupsCollected > 1)
+                    verifiedComboStreak += effects.CupsCollected;
+                else
+                    verifiedComboStreak = effects.CupsCollected;
+                verifiedLastCollectAt = nowCollect;
+                verifiedRoundScoreIq = Mathf.Clamp(verifiedRoundScoreIq + 10 + verifiedComboStreak * 4, 40, 180);
+
+                vfx.SpawnLocalBurst(verifiedHarvestFrom, 18, Color.white, true);
+                if (verifiedComboStreak >= 2 || effects.CupsCollected >= 2)
+                {
+                    int praiseIdx = Mathf.Clamp(verifiedComboStreak - 2, 0, 6); // 0=Nice .. 6=Unstoppable!
+                    vfx.TriggerPraiseBanner(praiseIdx, new Vector2(canvasWidth * 0.5f, pf.PotTopY + 135f), canvasWidth, true);
+                }
+                else
+                {
+                    // First basket collected -> celebratory mini burst (Perfect Match!)
+                    vfx.TriggerPraiseBanner(8, new Vector2(canvasWidth * 0.5f, pf.PotTopY + 135f), canvasWidth, false);
+                }
+            }
+            else
+            {
+                // Long chain move (>= 3 items) triggers "SMART MOVE!" praise banner!
+                if (flowers.Length >= 3)
+                {
+                    verifiedRoundScoreIq = Mathf.Clamp(verifiedRoundScoreIq + 3, 40, 180);
+                    vfx.TriggerPraiseBanner(7, new Vector2(targetCol.center.x, pf.PotTopY + 130f), canvasWidth, false);
+                }
+            }
+
+            if (verifiedPreview.Won)
+            {
+                if (verifiedLastWinWasFirstClear)
+                {
+                    PlayerPrefs.SetInt(RewardKey, PlayerPrefs.GetInt(RewardKey, 0) + 8);
+                    PlayerPrefs.Save();
+                    InvalidateProgressCache();
+                }
+                vfx.SpawnConfettiShower(canvasWidth, canvasHeight * 0.36f, 64);
+                PlaySfx(winTone != null ? winTone : collectTone, 0.9f);
+                HapticFeedback.HeavyTick();
+            }
+            else if (effects.CupsCollected > 0)
+            {
+                PlaySfx(collectTone, 0.9f);
+                HapticFeedback.HeavyTick();
+            }
+            else
+            {
+                PlaySfx(moveTone, 0.78f);
+                HapticFeedback.MediumTick();
+            }
             if (effects.LocksOpened > 0)
-                verifiedMessage += (verifiedMessage.Length > 0 ? " · " : "") + "Unlocked: " + effects.LocksOpened;
+            {
+                vfx.SpawnLocalBurst(new Vector2(canvasWidth * 0.5f, pf.RopeTopY + 80f), 16, new Color(1f, 0.85f, 0.35f, 1f), true);
+                PlaySfx(unlockTone, 0.85f);
+            }
+            if (CountBoardIce() < iceBefore)
+            {
+                vfx.SpawnLocalBurst(new Vector2(targetCol.center.x, targetFlower.center.y), 16, new Color(0.65f, 0.94f, 1f, 1f), false);
+                PlaySfx(iceTone, 0.85f);
+            }
             if (effects.FlowerRevealed)
-                verifiedMessage += (verifiedMessage.Length > 0 ? " · " : "") + "Flower revealed";
+            {
+                vfx.SpawnLocalBurst(new Vector2(sourceCol.center.x, sourceFlower.center.y), 14, new Color(0.88f, 0.65f, 1f, 1f), true);
+            }
+
+            ClearVerifiedSelection();
+            RefreshVerifiedStateCache();
+            verifiedMessage = "";
+            if (effects.LocksOpened > 0)
+                verifiedMessage = UiText.Pick("Wooden crate unlocked!", "Đã mở khóa thùng gỗ!");
+            else if (effects.FlowerRevealed)
+                verifiedMessage = UiText.Pick("Mystery gift unwrapped!", "Hộp quà bí ẩn đã mở!");
         }
     }
 }

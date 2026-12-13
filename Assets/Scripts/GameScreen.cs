@@ -41,10 +41,16 @@ namespace SortStreak
         private string message = "";
         private Texture2D rounded;
         private GUIStyle label;
+        private float canvasWidth = Width;
         private float canvasHeight = Height;
+        private Rect fullScreenLogical;
         private int nativeBannerHeight;
         [SerializeField] private bool reserveGameplayBanner = true;
         [SerializeField] private bool previewBannerInEditor = true;
+        public static Rect OverrideViewport;
+        public static Rect OverrideSafeArea;
+        public static RenderTexture CaptureRenderTarget;
+        public static Action<Texture2D> OnCaptureFrameReady;
 
         // Screen pixels with a bottom-left origin, inside the platform safe area.
         public Rect BannerPixelRect { get; private set; }
@@ -58,15 +64,12 @@ namespace SortStreak
 
         private void OnEnable()
         {
+            AdaptiveFrameRate.EnsureInitialized();
             EnsureFlow();
         }
 
-        private void EnsureFlow()
+        private static LevelBank GetOrLoadLegacyBank()
         {
-            if (flow != null)
-                return;
-
-            // A script reload can recreate managed state while Play Mode is still running.
             if (levelBank == null)
             {
                 TextAsset data = Resources.Load<TextAsset>("Levels/LevelBank");
@@ -74,10 +77,20 @@ namespace SortStreak
                     throw new InvalidOperationException("Missing Resources/Levels/LevelBank.txt");
                 levelBank = LevelBank.Parse(data.text);
             }
-            flow = new PlayFlow(() => DateTime.Today, levelBank);
+            return levelBank;
+        }
+
+        private void EnsureFlow()
+        {
+            if (flow != null)
+                return;
+
+            // Lazy-load legacy 1,262-level LevelBank.txt only if legacy modes are opened.
+            flow = new PlayFlow(() => DateTime.Today, GetOrLoadLegacyBank);
             overlay = Overlay.None;
             startupDone = false;
             startupAt = Time.realtimeSinceStartup;
+            InvalidateProgressCache();
             ClearBoardInput();
         }
 
@@ -150,85 +163,265 @@ namespace SortStreak
             refilledColumns.Clear();
         }
 
+        private int cachedCoins = -1;
+        private string cachedCoinsText = "0";
+
+        private void InvalidateProgressCache()
+        {
+            cachedCoins = -1;
+            cachedNextUnifiedIdx = -1;
+            mainClears = -1;
+        }
+
+        private string GetCachedCoinsText()
+        {
+            int c = PlayerPrefs.GetInt(RewardKey, 0);
+            if (c != cachedCoins)
+            {
+                cachedCoins = c;
+                cachedCoinsText = c.ToString();
+            }
+            return cachedCoinsText;
+        }
+
         private void OnGUI()
         {
             EnsureFlow();
             if (rounded == null || label == null)
                 CreateStyles();
 
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture,
-                ScaleMode.StretchToFill, true, 0, Background, 0, 0);
-            bool reserveBanner = reserveGameplayBanner && startupDone &&
-                flow.CurrentPage == Page.Board;
-            bool showBanner = reserveBanner && overlay == Overlay.None;
-            Rect safe = Screen.safeArea;
-            if (safe.width <= 0 || safe.height <= 0)
-                safe = new Rect(0, 0, Screen.width, Screen.height);
+            Event ev = Event.current;
+            if (ev != null)
+            {
+                if (ev.type == EventType.MouseDrag) { AdaptiveFrameRate.Wake(); }
+                else if (ev.type == EventType.MouseUp) { InputStateIsPressed = false; AdaptiveFrameRate.Wake(); }
+                else if (CaptureRenderTarget == null && InputStateIsPressed && !Input.GetMouseButton(0) &&
+                         ev.type != EventType.MouseDown)
+                {
+                    InputStateIsPressed = false;
+                }
+            }
 
-            ScreenLayout layout = ScreenLayout.Calculate(safe, reserveBanner, nativeBannerHeight);
+            float scrW = OverrideViewport.width > 0f ? OverrideViewport.width : Screen.width;
+            float scrH = OverrideViewport.height > 0f ? OverrideViewport.height : Screen.height;
+            RenderTexture prevRt = null;
+            if (CaptureRenderTarget != null)
+            {
+                prevRt = RenderTexture.active;
+                RenderTexture.active = CaptureRenderTarget;
+                GL.Viewport(new Rect(0, 0, scrW, scrH));
+                GL.Clear(true, true, Background);
+            }
+            try
+            {
+            GUI.DrawTexture(new Rect(0, 0, scrW, scrH), Texture2D.whiteTexture,
+                ScaleMode.StretchToFill, true, 0, Background, 0, 0);
+            bool onPlayableBoard = startupDone && (flow.CurrentPage == Page.Board || verifiedPreview != null);
+            bool reserveBanner = reserveGameplayBanner && onPlayableBoard;
+            bool showBanner = reserveBanner && overlay == Overlay.None;
+            Rect safe = OverrideSafeArea.width > 0f ? OverrideSafeArea : Screen.safeArea;
+            if (safe.width <= 0 || safe.height <= 0)
+                safe = new Rect(0, 0, scrW, scrH);
+
+            ScreenLayout layout = ScreenLayout.Calculate(safe, scrW, scrH, reserveBanner, nativeBannerHeight);
             BannerPixelRect = showBanner ? layout.BannerPixels : new Rect();
+            canvasWidth = layout.CanvasWidth;
             canvasHeight = layout.CanvasHeight;
+            fullScreenLogical = layout.FullScreenLogical;
             if (layout.Scale <= 0)
                 return;
 
             Matrix4x4 previous = GUI.matrix;
-            GUI.matrix = Matrix4x4.TRS(new Vector3(layout.Canvas.x, Screen.height - layout.Canvas.yMax, 0),
+            GUI.matrix = Matrix4x4.TRS(new Vector3(layout.Canvas.x, scrH - layout.Canvas.yMax, 0),
                 Quaternion.identity, new Vector3(layout.Scale, layout.Scale, 1));
+            if (ev != null && ev.type == EventType.MouseDown)
+            {
+                InputStateIsPressed = true;
+                InputPressOrigin = ev.mousePosition;
+                AdaptiveFrameRate.Wake();
+            }
             DrawPaper();
             DrawCurrentScreen(Event.current);
             GUI.matrix = previous;
 
 #if UNITY_EDITOR
-            if (BannerPixelRect.height > 0 && previewBannerInEditor)
+            if (BannerPixelRect.height > 0 && previewBannerInEditor && OverrideViewport.width <= 0f)
             {
-                Rect slot = new Rect(BannerPixelRect.x, Screen.height - BannerPixelRect.yMax,
+                Rect slot = new Rect(BannerPixelRect.x, scrH - BannerPixelRect.yMax,
                     BannerPixelRect.width, BannerPixelRect.height);
                 Fill(slot, Background, 0);
                 Text(slot, "Banner area", Mathf.Max(10, Mathf.RoundToInt(14 * layout.Scale)), Muted,
                     false, TextAnchor.MiddleCenter);
             }
 #endif
+            if (CaptureRenderTarget != null && Event.current != null && Event.current.type == EventType.Repaint &&
+                OnCaptureFrameReady != null)
+            {
+                int cw = CaptureRenderTarget.width;
+                int ch = CaptureRenderTarget.height;
+                Texture2D snap = new Texture2D(cw, ch, TextureFormat.RGB24, false);
+                snap.ReadPixels(new Rect(0, 0, cw, ch), 0, 0);
+                snap.Apply();
+                var cb = OnCaptureFrameReady;
+                OnCaptureFrameReady = null;
+                cb(snap);
+                Destroy(snap);
+            }
+            }
+            finally
+            {
+                if (CaptureRenderTarget != null)
+                    RenderTexture.active = prevRt;
+            }
         }
 
         private void DrawHome()
         {
-            if (DrawApkAvatarButton(new Rect(20, 20, 58, 58)))
+            EnsureApkArt();
+            // 1. Top Bar: 90% W centered (5%..95% W), 2–8% H
+            float sideMargin = Mathf.Round(canvasWidth * 0.05f);
+            float topY = Mathf.Round(canvasHeight * 0.02f);
+            float barH = Mathf.Clamp(Mathf.Round(canvasHeight * 0.06f), 44f, 54f);
+            if (DrawApkAvatarButton(new Rect(sideMargin, topY, barH, barH)))
             {
                 overlay = Overlay.Profile;
                 return;
             }
-            if (DrawApkSettingsButton(new Rect(244, 22, 52, 52)))
+            float setSz = Mathf.Round(barH * 0.90f);
+            float setX = canvasWidth - sideMargin - setSz;
+            if (DrawApkSettingsButton(new Rect(setX, topY + (barH - setSz) * 0.5f, setSz, setSz)))
             {
                 ShowSettings();
                 return;
             }
-            DrawCoins(new Rect(304, 22, 96, 52));
+            float coinW = 104f;
+            float coinH = Mathf.Round(barH * 0.84f);
+            DrawCoins(new Rect(setX - coinW - 8f, topY + (barH - coinH) * 0.5f, coinW, coinH));
 
-            DrawWordmark(88);
-            DrawStoryCard(235 + FooterOffset * 0.55f);
+            // Gift 4/6 Pill directly below Avatar (3-layer authentic render matching reference: wood trough -> glossy yellow fill -> front gift box!)
+            {
+                int evGifts = PlayerPrefs.GetInt("SortStreak.EventGifts", 0);
+                int evTarget = evGifts < 3 ? 3 : (evGifts < 6 ? 6 : 12);
+                float gW = 108f;
+                float gH = fsHomeGiftPill != null
+                    ? Mathf.Round(gW * ((float)fsHomeGiftPill.height / Mathf.Max(1, fsHomeGiftPill.width)))
+                    : 37f;
+                Rect evPill = new Rect(sideMargin, topY + barH + 8f, gW, gH);
+                if (fsHomeGiftPill != null)
+                {
+                    // Layer 1: Clean wood-trough base
+                    GUI.DrawTexture(evPill, fsHomeGiftPill, ScaleMode.StretchToFill, true);
 
+                    // Layer 2: Glossy 3D golden progress capsule sliding out from behind the gift box!
+                    float fillT = Mathf.Clamp01(evGifts / (float)Mathf.Max(1, evTarget));
+                    float trX = evPill.x + evPill.width * 0.23f;
+                    float trY = evPill.y + evPill.height * 0.215f;
+                    float trW = evPill.width * 0.70f;
+                    float trH = evPill.height * 0.535f;
+                    if (fillT > 0.01f)
+                    {
+                        float fw = Mathf.Max(trH * 1.1f, trW * fillT);
+                        Rect fillRect = new Rect(trX, trY, fw, trH);
+                        if (fsHomeGiftFill != null)
+                            DrawNineSlicePill(fillRect, fsHomeGiftFill);
+                        else
+                            Fill(fillRect, new Color32(255, 200, 44, 255), trH * 0.48f);
+                    }
+
+                    // Layer 3: Front red-gold Gift Box overlay (tucks the left edge of yellow bar seamlessly behind the gift box!)
+                    if (fsHomeGiftBoxFront != null)
+                    {
+                        float boxW = evPill.width * ((float)fsHomeGiftBoxFront.width / Mathf.Max(1, fsHomeGiftPill.width));
+                        GUI.DrawTexture(new Rect(evPill.x, evPill.y, boxW, evPill.height), fsHomeGiftBoxFront, ScaleMode.StretchToFill, true);
+                    }
+
+                    // Layer 4: Bold white text with warm dark-brown outline centered inside the bar
+                    CrispStrokeText(new Rect(evPill.x + evPill.width * 0.34f, trY - 1f, evPill.width * 0.56f, trH + 1f),
+                        evGifts + "/" + evTarget, 15, Color.white, new Color32(110, 50, 12, 245));
+                }
+                else if (fsGiftBoxClosed != null && fsGiftBoxClosed.Length > 0 && fsGiftBoxClosed[0] != null)
+                {
+                    if (apkCoinPill != null) DrawNineSlicePill(evPill, apkCoinPill);
+                    else Surface(evPill, Biscuit, Cream, 17f);
+                    GUI.DrawTexture(new Rect(evPill.x + 5f, evPill.y + 3f, 26f, 26f), fsGiftBoxClosed[0], ScaleMode.ScaleToFit, true);
+                    OutlinedText(new Rect(evPill.x + 31f, evPill.y, evPill.width - 35f, evPill.height),
+                        evGifts + "/" + evTarget, 14, PillInk, new Color(1f, 0.99f, 0.92f, 0.82f));
+                }
+            }
+
+            // Chapters round icon button cleanly below Settings (symmetrical with Gift 4/6, zero overlap on World Header rivets!)
             EnsureUnifiedCampaignLoaded();
             int nextIdx = NextUnifiedLevelIndex();
+            {
+                float chapSz = Mathf.Round(setSz * 0.88f);
+                Rect chapTopRect = new Rect(Mathf.Round(setX + (setSz - chapSz) * 0.5f), topY + barH + 10f, chapSz, chapSz);
+                Rect chapV = PressVisualRect(chapTopRect);
+                if (apkNavRoundBg != null)
+                    GUI.DrawTexture(chapV, apkNavRoundBg, ScaleMode.ScaleToFit, true);
+                else
+                    Surface(chapV, Color.white, PlayBlue, chapSz * 0.5f);
+                if (fsIconMenu != null)
+                    GUI.DrawTexture(new Rect(chapV.x + 8f, chapV.y + 8f, chapV.width - 16f, chapV.height - 16f), fsIconMenu, ScaleMode.ScaleToFit, true);
+                else
+                    OutlinedText(chapV, "≡", 18, Color.white, new Color32(14, 62, 138, 235));
+                if (ClickButton(chapTopRect))
+                {
+                    flow.OpenMode(Mode.Main);
+                    OpenExpansionSource(0);
+                    mainExpansionPage = nextIdx / MainExpansionPageSize;
+                    return;
+                }
+            }
+
+            // 2. Subtle background Hot-Air Balloon (shrunk & soft in upper-right sky so it never competes with the hero Puzzle!)
+            if (fsHotAirBalloon != null)
+            {
+                Rect full = fullScreenLogical.width > 0f ? fullScreenLogical : new Rect(0f, 0f, canvasWidth, canvasHeight);
+                float t = Time.unscaledTime;
+                float bobY = Mathf.Sin(t * 1.15f) * 6.0f;
+                float bobX = Mathf.Cos(t * 0.65f) * 3.5f;
+                float balW = 54f;
+                float balH = balW * ((float)fsHotAirBalloon.height / Mathf.Max(1, fsHotAirBalloon.width));
+                float balX = Mathf.Min(full.xMax - balW - 14f, canvasWidth - sideMargin - balW + 4f);
+                float balY = canvasHeight * 0.115f;
+                Color prevCol = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, 0.86f);
+                GUI.DrawTexture(new Rect(balX + bobX, balY + bobY, balW, balH),
+                    fsHotAirBalloon, ScaleMode.StretchToFill, true);
+                GUI.color = prevCol;
+            }
+
+            // 3. Logo: 48% W centered at 10% H
+            float logoW = Mathf.Clamp(Mathf.Round(canvasWidth * 0.48f), 186f, 236f);
+            float logoY = Mathf.Round(canvasHeight * 0.095f);
+            DrawWordmark(logoY, logoW);
+
+            // 4. Play CTA: 78% W at 87–94% H (Coral-Orange/Red)
             var nextLv = (mainExpansion != null && mainExpansion.levels != null && nextIdx < mainExpansion.levels.Length)
                 ? mainExpansion.levels[nextIdx] : null;
             int nextLevelNum = nextLv != null ? nextLv.id : 1;
+            string levelLabel = UiText.Pick("Play!  ·  ", "Chơi!  ·  ") + UiText.LevelTitle(nextLevelNum);
             string tag = nextLv != null ? nextLv.target : "";
             bool isHard = tag == "Hard" || tag == "Boss" || tag == "Challenge";
             string sub = isHard ? tag : (tag == "Frozen" ? "Frozen" : "");
 
-            if (DrawApkPlayButton(new Rect(42, 558 + FooterOffset, 336, 72), "Level " + nextLevelNum, sub, isHard))
+            float playW = Mathf.Round(canvasWidth * 0.78f);
+            float playH = Mathf.Clamp(Mathf.Round(canvasHeight * 0.075f), 54f, 66f);
+            float playBtnY = Mathf.Round(canvasHeight * 0.875f);
+
+            // 5. Hero Puzzle Card: 86% W square, top at 31% H, responsive clamp above Play CTA
+            float puzzleTopY = Mathf.Round(canvasHeight * 0.31f);
+            float maxPuzzleH = Mathf.Max(220f, playBtnY - puzzleTopY - 22f);
+            bool unusedOpenChap;
+            DrawStoryCardAt(puzzleTopY, maxPuzzleH, out unusedOpenChap);
+
+            if (DrawApkPlayButton(new Rect(Mathf.Round((canvasWidth - playW) * 0.5f), playBtnY, playW, playH),
+                levelLabel, sub, isHard, true))
             {
                 flow.OpenMode(Mode.Main);
                 OpenExpansionSource(0);
                 if (nextLv != null)
                     LoadMainExpansion(nextIdx);
-                return;
-            }
-            if (DrawApkSecondaryButton(new Rect(110, 642 + FooterOffset, 200, 44), "Chapters"))
-            {
-                flow.OpenMode(Mode.Main);
-                OpenExpansionSource(0);
-                mainExpansionPage = nextIdx / MainExpansionPageSize;
                 return;
             }
         }
@@ -381,16 +574,25 @@ namespace SortStreak
         private void DrawCoins(Rect rect)
         {
             EnsureApkArt();
+            if (fsHomeCoinPill != null)
+            {
+                GUI.DrawTexture(rect, fsHomeCoinPill, ScaleMode.StretchToFill, true);
+                OutlinedText(new Rect(rect.x + rect.width * 0.34f, rect.y, rect.width * 0.58f, rect.height),
+                    GetCachedCoinsText(), 17, new Color32(255, 248, 224, 255), new Color32(96, 48, 14, 235));
+                return;
+            }
             if (apkCoinPill != null)
                 DrawNineSlicePill(rect, apkCoinPill);
             else
-                Surface(rect, Biscuit, Cream, 16);
+                Surface(rect, Biscuit, Cream, rect.height * 0.5f);
+            float iconSz = Mathf.Min(rect.height - 8f, 32f);
             if (apkCoinIcon != null)
-                GUI.DrawTexture(new Rect(rect.x + 8, rect.center.y - 13, 26, 26), apkCoinIcon, ScaleMode.ScaleToFit, true);
+                GUI.DrawTexture(new Rect(rect.x + 6f, rect.center.y - iconSz * 0.5f, iconSz, iconSz),
+                    apkCoinIcon, ScaleMode.ScaleToFit, true);
             else
-                Fill(new Rect(rect.x + 9, rect.center.y - 9, 18, 18), Honey, 9);
-            Text(new Rect(rect.x + 34, rect.y, rect.width - 40, rect.height),
-                PlayerPrefs.GetInt(RewardKey, 0).ToString(), 19, Ink, true, TextAnchor.MiddleCenter);
+                Fill(new Rect(rect.x + 8f, rect.center.y - 9f, 18f, 18f), Honey, 9f);
+            OutlinedText(new Rect(rect.x + iconSz + 6f, rect.y, rect.width - iconSz - 12f, rect.height),
+                GetCachedCoinsText(), 17, PillInk, new Color(1f, 0.99f, 0.92f, 0.82f));
         }
 
         private void DrawHeader()
@@ -703,33 +905,62 @@ namespace SortStreak
             TextAnchor align = TextAnchor.MiddleLeft)
         {
             label.fontSize = size;
-            label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            // FruitSwipeBold is already Montserrat-ExtraBold; avoid Unity faux-bold double smear!
+            label.fontStyle = (botanicalFont != null) ? FontStyle.Normal : (bold ? FontStyle.Bold : FontStyle.Normal);
             label.normal.textColor = color;
+            label.hover.textColor = color;
+            label.active.textColor = color;
+            label.focused.textColor = color;
             label.alignment = align;
-            GUI.Label(rect, text, label);
+            Rect snapped = new Rect(
+                Mathf.Round(rect.x * 2f) * 0.5f,
+                Mathf.Round(rect.y * 2f) * 0.5f,
+                Mathf.Round(rect.width * 2f) * 0.5f,
+                Mathf.Round(rect.height * 2f) * 0.5f);
+            GUI.Label(snapped, text, label);
         }
 
         private bool Button(Rect rect, string text, bool enabled, bool primary = false)
         {
             EnsureApkArt();
+            Rect v = PressVisualRect(rect, enabled);
             Texture2D tex = primary ? apkBtnPrimary : (enabled ? apkBtnSecondary : null);
             if (tex != null)
             {
-                DrawNineSlicePill(rect, tex);
-                ShadowText(rect, text, 17, Color.white);
-                return enabled && GUI.Button(rect, GUIContent.none, GUIStyle.none);
+                DrawNineSlicePill(v, tex);
+                Color stroke = primary ? new Color32(18, 92, 14, 230) : new Color32(14, 58, 138, 230);
+                OutlinedText(new Rect(v.x, v.y - 1, v.width, v.height), text, 17, Color.white, stroke);
+                return ClickButton(rect, enabled);
             }
-            Surface(rect, Color.white, primary ? PlayBlue : Cream, 16);
-            Text(rect, text, 17, primary ? Cream : enabled ? Ink : Muted,
+            Surface(v, Color.white, primary ? PlayBlue : Cream, 16);
+            Text(v, text, 17, primary ? Cream : enabled ? Ink : Muted,
                 true, TextAnchor.MiddleCenter);
-            return enabled && GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            return ClickButton(rect, enabled);
         }
 
         private void CreateStyles()
         {
             rounded = Texture2D.whiteTexture;
             flowers = Resources.Load<Texture2D>("Art/ClayFlowers");
-            label = new GUIStyle(GUI.skin.label) { wordWrap = true };
+            botanicalFont = Resources.Load<Font>("FruitSwipeArt/Fonts/FruitSwipeBold");
+#if UNITY_EDITOR
+            if (botanicalFont == null)
+                botanicalFont = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(
+                    "Assets/Resources/FruitSwipeArt/Fonts/FruitSwipeBold.ttf");
+#endif
+            if (botanicalFont == null)
+                botanicalFont = Resources.Load<Font>("BotanicalArt/Fonts/BotanicalRounded");
+            label = new GUIStyle(GUI.skin.label)
+            {
+                wordWrap = true,
+                padding = new RectOffset(0, 0, 0, 0),
+                margin = new RectOffset(0, 0, 0, 0),
+                border = new RectOffset(0, 0, 0, 0),
+                contentOffset = Vector2.zero,
+                clipping = TextClipping.Overflow
+            };
+            if (botanicalFont != null)
+                label.font = botanicalFont;
         }
     }
 }

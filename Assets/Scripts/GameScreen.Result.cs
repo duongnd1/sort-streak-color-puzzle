@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
@@ -63,7 +63,10 @@ namespace SortStreak
             Text(heading, timed ? "Run complete!" : "Brilliant bloom!", 39, Color.white, true, TextAnchor.MiddleCenter);
 
             if (finishCart == null)
-                finishCart = Resources.Load<Texture2D>("Art/FinishFlowerCart");
+            {
+                EnsureApkArt();
+                finishCart = fsVictoryCart != null ? fsVictoryCart : Resources.Load<Texture2D>("Art/FinishFlowerCart");
+            }
             if (finishCart != null)
                 GUI.DrawTexture(new Rect(20, 108, 380, 236), finishCart, ScaleMode.ScaleToFit, true);
 
