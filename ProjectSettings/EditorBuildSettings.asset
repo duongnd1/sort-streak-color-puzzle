@@ -8,4 +8,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Main.unity
     guid: 952635b60f694aafb53619a5d93f2f66
+  - enabled: 1
+    path: Assets/Scenes/FxShowcase.unity
+    guid: 1b31153a75ae0a744877c71f070275d1
   m_configObjects: {}

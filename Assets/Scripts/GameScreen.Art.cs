@@ -25,17 +25,15 @@ namespace SortStreak
         private Texture2D gardenSky;
         private Texture2D apkHomeBg;
         private Texture2D fsHomeMeadowHills;
-        private Texture2D fsHomeAvatarBtn;
+        private Texture2D picnicAvatars;
         private Texture2D fsHomeSettingsBtn;
         private Texture2D fsHomeCoinPill;
         private Texture2D fsHomeGiftPill;
         private Texture2D fsHomeGiftFill;
-        private Texture2D fsHomeGiftBoxFront;
         private Texture2D fsHomePuzzleFrame;
         private Texture2D fsHomePuzzleGridBg;
         private Texture2D fsHomePuzzleGridOverlay;
-        private Texture2D fsHomePuzzleCardFull;
-        private Texture2D fsHomePuzzleCardOverlay;
+        private Texture2D homeSheet;
         private Texture2D fsHomeWorldHeader;
         private Texture2D apkBoardBg;
         private Texture2D[] apkFlowers;
@@ -100,13 +98,10 @@ namespace SortStreak
         private Texture2D apkVibOn, apkVibOff;
         private Texture2D fsIconMusic, fsIconPlay, fsIconMenu, fsIconStar, fsIconHeart;
         private Texture2D apkLevelPlaque;
-        private Texture2D[] apkAvatars;
         private Texture2D apkFireIcon;
         private Texture2D apkLogo;
         private Texture2D apkNavRoundBg;
         private Texture2D apkSettingsIcon;
-        private Texture2D apkAvatar;
-        private Texture2D apkAvatarFrame;
         private Texture2D apkCoinPill;
         private Texture2D apkCoinIcon;
         private Texture2D fsCoinStack, fsStarGold, fsStarSilver;
@@ -168,17 +163,14 @@ namespace SortStreak
             apkHomeBg = LoadFruitSwipeTex("UI/bg_home_sky_meadow", "bg_garden_home", "common_homepage_bg");
             apkBoardBg = LoadFruitSwipeTex("UI/bg_board_picnic", "bg_garden_board", "juice_sort/board");
             fsHomeMeadowHills = LoadFruitSwipeTex("UI/bg_home_meadow_hills");
-            fsHomeAvatarBtn = LoadFruitSwipeTex("UI/home_avatar_btn");
             fsHomeSettingsBtn = LoadFruitSwipeTex("UI/home_settings_btn");
             fsHomeCoinPill = LoadFruitSwipeTex("UI/home_coin_pill");
             fsHomeGiftPill = LoadFruitSwipeTex("UI/home_gift_pill");
             fsHomeGiftFill = LoadFruitSwipeTex("UI/home_gift_fill");
-            fsHomeGiftBoxFront = LoadFruitSwipeTex("UI/home_gift_box_front");
             fsHomePuzzleFrame = LoadFruitSwipeTex("UI/home_puzzle_frame");
             fsHomePuzzleGridBg = LoadFruitSwipeTex("UI/home_puzzle_grid_bg");
             fsHomePuzzleGridOverlay = LoadFruitSwipeTex("UI/home_puzzle_grid_overlay");
-            fsHomePuzzleCardFull = LoadFruitSwipeTex("UI/home_puzzle_card_full");
-            fsHomePuzzleCardOverlay = LoadFruitSwipeTex("UI/home_puzzle_card_overlay");
+            homeSheet = LoadFruitSwipeTex("UI/home_picnic_sheet");
             fsHomeWorldHeader = LoadFruitSwipeTex("UI/home_world_header");
             apkBackIcon = LoadFruitSwipeTex("UI/ic_back_arrow", "ic_back", "juice_sort/ic_back");
             apkShelfBoard = LoadFruitSwipeTex("Ropes/shelf_board", "vine_canopy_bar", "juice_sort/progress_pot_board");
@@ -271,13 +263,7 @@ namespace SortStreak
             apkLogo = LoadFruitSwipeTex("UI/game_logo", "logo_sort_and_bloom", "splash_logo");
             apkNavRoundBg = LoadFruitSwipeTex("UI/btn_round_blue", "btn_round_blue", "common_nav_round_bg");
             apkSettingsIcon = LoadFruitSwipeTex("UI/ic_gear", "ic_settings", "common_setting");
-            apkAvatarFrame = LoadFruitSwipeTex("UI/avatar_frame_ring", "avatar_frame_floral", "common_rank_avatar_frame_current");
-
-            apkAvatars = new Texture2D[12];
-            for (int a = 0; a < 12; a++)
-                apkAvatars[a] = LoadFruitSwipeTex(string.Format("UI/avatar_{0:02}", a + 1), string.Format("avatar_{0:02}", a + 1));
-            int savedAvatar = Mathf.Clamp(PlayerPrefs.GetInt("SortStreak.AvatarIdx", 0), 0, 11);
-            apkAvatar = apkAvatars[savedAvatar] != null ? apkAvatars[savedAvatar] : apkAvatars[0];
+            picnicAvatars = LoadFruitSwipeTex("UI/picnic_avatars");
 
             apkCoinPill = LoadFruitSwipeTex("UI/coin_pill_cream", "coin_pill_glass", "game_coin_pill_bg");
             apkCoinIcon = LoadFruitSwipeTex("UI/coin", "coin_flower_gold", "game_coin_icon");
@@ -292,7 +278,7 @@ namespace SortStreak
 
             string[] hexNames = { "0_beach", "1_meadow", "2_candyland", "3_snow", "4_lagoon", "5_crystal" };
             fsHexBadges = new Texture2D[6];
-            fsSagaWorlds = new Texture2D[6];
+            fsSagaWorlds = new Texture2D[8];
             fsSagaWorldsBlur = new Texture2D[6];
             for (int w = 0; w < 6; w++)
             {
@@ -300,6 +286,9 @@ namespace SortStreak
                 fsSagaWorlds[w] = LoadFruitSwipeTex("UI/saga_world_" + w);
                 fsSagaWorldsBlur[w] = LoadFruitSwipeTex("UI/saga_world_blur_" + w);
             }
+
+            for (int w = 6; w < fsSagaWorlds.Length; w++)
+                fsSagaWorlds[w] = LoadFruitSwipeTex("UI/saga_world_" + w);
 
             fsPedestalBlue = LoadFruitSwipeTex("UI/pedestal_cleared_blue");
             fsPedestalPink = LoadFruitSwipeTex("UI/pedestal_current_pink");
@@ -377,9 +366,18 @@ namespace SortStreak
             }
         }
 
+#if UNITY_EDITOR
+        public int PreviewSkin = -1;
+#endif
         private int ActiveRopeSkinMode
         {
-            get { return PlayerPrefs.GetInt("SortStreak.RopeSkinMode", 0) % 3; }
+            get
+            {
+#if UNITY_EDITOR
+                if (PreviewSkin >= 0) return PreviewSkin;
+#endif
+                return PlayerPrefs.GetInt("SortStreak.RopeSkinMode", 0) % 3;
+            }
             set
             {
                 PlayerPrefs.SetInt("SortStreak.RopeSkinMode", Mathf.Clamp(value, 0, 2));
@@ -556,7 +554,13 @@ namespace SortStreak
             Texture2D iconTex = null;
             int resolvedBadge = badgeCount;
 
-            if (glyph == "↶")
+            if(glyph=="fill")
+                {
+                var bg=enabled?fillBack:fillBackDisabled;
+                if(bg) GUI.DrawTexture(vRect,bg,ScaleMode.ScaleToFit,true);
+                iconTex=badgeCount==-1 ? fillLocked : enabled ? fillActive : fillDisabled;
+            }
+            else if (glyph == "↶")
             {
                 iconTex = enabled ? apkBtnUndo : apkBtnUndoDis;
                 if (resolvedBadge == -99) resolvedBadge = -2;
@@ -589,12 +593,15 @@ namespace SortStreak
                 if (resolvedBadge != -1)
                 {
                     Rect badge = new Rect(vRect.xMax - 25f, vRect.yMax - 21f, 25f, 20f);
+                    if (resolvedBadge == -3 || resolvedBadge == -5) badge = new Rect(vRect.xMax - 50f, vRect.yMax - 21f, 50f, 20f);
                     Color badgeCol = enabled && resolvedBadge != 0
                         ? (Color)new Color32(244, 106, 78, 255)
                         : (Color)new Color32(128, 138, 146, 235);
                     Surface(badge, Color.white, badgeCol, 10f);
-                    string bText = resolvedBadge == -2 ? "∞" : resolvedBadge.ToString();
-                    Text(badge, bText, 12, Color.white, true, TextAnchor.MiddleCenter);
+                    string bText = resolvedBadge == -3 ? RibbonPrice : resolvedBadge == -4 ? "★" :
+                        resolvedBadge == -2 ? "∞" : resolvedBadge.ToString();
+                    if (resolvedBadge == -5) bText = Coins(glyph=="fill"?RewardEconomy.FillPrice:RewardEconomy.HintPrice);
+                    Text(badge, bText, resolvedBadge == -5 ? 9 : 12, Color.white, true, TextAnchor.MiddleCenter);
                 }
                 return ClickButton(rect, enabled);
             }
@@ -628,21 +635,21 @@ namespace SortStreak
         {
             EnsureApkArt();
             Rect v = PressVisualRect(rect);
-            int savedAvatar = Mathf.Clamp(PlayerPrefs.GetInt("SortStreak.AvatarIdx", 0), 0, 11);
-            if (savedAvatar == 0 && fsHomeAvatarBtn != null)
-            {
-                GUI.DrawTexture(v, fsHomeAvatarBtn, ScaleMode.ScaleToFit, true);
-                return ClickButton(rect);
-            }
-            if (apkAvatar != null)
-            {
-                GUI.DrawTexture(v, apkAvatar, ScaleMode.ScaleToFit, true);
-                if (apkAvatarFrame != null)
-                    GUI.DrawTexture(new Rect(v.x - 2, v.y - 2, v.width + 4, v.height + 4),
-                        apkAvatarFrame, ScaleMode.ScaleToFit, true);
-                return ClickButton(rect);
-            }
-            return Button(rect, "Profile", true);
+            DrawPicnicAvatar(v,SelectedAvatar);
+            return ClickButton(rect);
+        }
+
+        const int PicnicAvatarCount=20;
+        const string PicnicAvatarKey="SortStreak.AvatarIdx";
+        int SelectedAvatar => Mathf.Clamp(PlayerPrefs.GetInt(PicnicAvatarKey,PlayerPrefs.GetInt(AvatarKey)),0,PicnicAvatarCount-1);
+
+        void DrawPicnicAvatar(Rect rect,int index)
+        {
+            EnsureApkArt();
+            if (!picnicAvatars) return;
+            // Original 2720×1530 atlas, five columns, four rows, transparent gutters.
+            float x=340+510*(index%5), y=210+370*(index/5);
+            GUI.DrawTextureWithTexCoords(rect,picnicAvatars,new Rect((x-178)/2720f,1-(y+178)/1530f,356/2720f,356/1530f),true);
         }
 
         private bool DrawApkBackButton(Rect rect)

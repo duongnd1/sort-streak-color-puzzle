@@ -48,6 +48,7 @@ namespace SortStreak
         private float bannerBornAt = -99f;
         private float bannerDuration = 1.15f;
         private Vector2 bannerCenter;
+        private float bannerWidth;
         private float lastStepAt;
         private uint rngState = 0x9E3779B9u;
 
@@ -94,13 +95,14 @@ namespace SortStreak
         {
             activeBannerIdx = Mathf.Clamp(bannerIdx, 0, 8);
             bannerBornAt = Time.unscaledTime;
-            bannerDuration = bannerIdx >= 4 ? 1.45f : 1.18f;
+            bannerDuration = bannerIdx >= 4 ? 0.84f : 0.72f;
             bannerCenter = center;
+            bannerWidth = Mathf.Min(186f, canvasW * 0.44f);
             AdaptiveFrameRate.Wake(bannerDuration + 0.4f);
 
             if (fullConfetti)
             {
-                int count = Mathf.Clamp(28 + bannerIdx * 8, 28, 68);
+                int count = Mathf.Clamp(18 + bannerIdx * 4, 18, 42);
                 SpawnConfettiShower(canvasW, center.y, count);
             }
             else
@@ -282,9 +284,9 @@ namespace SortStreak
                         }
 
                         float alpha = t < 0.76f ? 1f : Mathf.Clamp01(1f - (t - 0.76f) / 0.24f);
-                        float liftY = t > 0.72f ? -26f * ((t - 0.72f) / 0.28f) : 0f;
+                        float liftY = t > 0.72f ? -12f * ((t - 0.72f) / 0.28f) : 0f;
 
-                        float baseW = 292f;
+                        float baseW = bannerWidth;
                         float baseH = baseW * ((float)bTex.height / Mathf.Max(1, bTex.width));
                         float dw = baseW * scale;
                         float dh = baseH * scale;

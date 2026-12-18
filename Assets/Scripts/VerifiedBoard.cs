@@ -57,7 +57,7 @@ namespace SortStreak
     }
 
     // Separate profile. Existing boards and their two-coordinate witnesses retain legacy behavior.
-    public sealed class VerifiedBoard
+    public sealed partial class VerifiedBoard
     {
         public enum LockCondition { None, CollectType, CollectCount, Unknown }
 
@@ -65,6 +65,7 @@ namespace SortStreak
         {
             public static readonly Rope Retire = new Rope();
             public readonly int Capacity;
+            public readonly bool FrozenPot,SunPot;
             public readonly int Target;
             public readonly LockCondition Condition;
             public readonly int LockValue;
@@ -84,12 +85,13 @@ namespace SortStreak
 
             public Rope(int capacity, int target, int[] flowers, int[] coveredIndices = null,
                 LockCondition condition = LockCondition.None, int lockValue = 0, int threshold = 0,
-                int[] iceIndices = null)
+                int[] iceIndices = null, bool frozenPot=false, bool sunPot=false)
             {
                 if (flowers == null || capacity < 1 || flowers.Length > capacity || target < -1 ||
                     condition < LockCondition.None || condition > LockCondition.Unknown)
                     throw new ArgumentException("Invalid rope configuration.");
                 Capacity = capacity;
+                FrozenPot=frozenPot; SunPot=sunPot;
                 Target = target;
                 Condition = condition;
                 LockValue = lockValue;
@@ -118,20 +120,21 @@ namespace SortStreak
             {
                 return ice.Length == 0 ? ice : Array.FindAll(ice, cell => cell < index);
             }
-            internal bool HasMechanics { get { return covered.Count > 0 || ice.Length > 0 || Condition != LockCondition.None; } }
+            internal bool HasMechanics { get { return FrozenPot || SunPot || covered.Count > 0 || ice.Length > 0 || Condition != LockCondition.None; } }
             internal bool HasCovered { get { return covered.Count > 0; } }
             internal int CoveredCount { get { return covered.Count; } }
             internal int ConfiguredColor(int index) { return flowers[index]; }
-            internal Rope Unlocked() { return new Rope(Capacity, Target, flowers, new List<int>(covered).ToArray(), iceIndices: ice); }
+            internal Rope Unlocked() { return new Rope(Capacity, Target, flowers, new List<int>(covered).ToArray(), iceIndices: ice,frozenPot:FrozenPot,sunPot:SunPot); }
+            internal Rope ThawedPot() => new Rope(Capacity,Target,flowers,new List<int>(covered).ToArray(),Condition,LockValue,Threshold,ice);
             internal Rope RevealTail()
             {
                 var remaining = new List<int>(covered);
                 remaining.Remove(Count - 1);
-                return new Rope(Capacity, Target, flowers, remaining.ToArray(), Condition, LockValue, Threshold, ice);
+                return new Rope(Capacity, Target, flowers, remaining.ToArray(), Condition, LockValue, Threshold, ice,FrozenPot,SunPot);
             }
             internal Rope RevealAll()
             {
-                return new Rope(Capacity, Target, flowers, null, Condition, LockValue, Threshold, ice);
+                return new Rope(Capacity, Target, flowers, null, Condition, LockValue, Threshold, ice,FrozenPot,SunPot);
             }
             internal RopeSnapshot Snapshot()
             {
@@ -141,7 +144,7 @@ namespace SortStreak
                     Capacity = Capacity, Target = Target, Flowers = (int[])flowers.Clone(),
                     Covered = indices.ToArray(), Condition = Condition, LockValue = LockValue, Threshold = Threshold,
                     Ice = ice.Length == 0 ? null : (int[])ice.Clone(),
-                    Retire = this == Retire
+                    Retire = this == Retire,FrozenPot=FrozenPot,SunPot=SunPot
                 };
             }
 
@@ -366,6 +369,7 @@ namespace SortStreak
             public int[] Flowers, Covered, Ice;
             public LockCondition Condition;
             public bool Retire;
+            public bool FrozenPot,SunPot;
         }
 
         [Serializable]
@@ -427,7 +431,7 @@ namespace SortStreak
             if (snapshot == null) return null;
             if (!snapshot.Retire)
                 return new Rope(snapshot.Capacity, snapshot.Target, snapshot.Flowers, snapshot.Covered,
-                    snapshot.Condition, snapshot.LockValue, snapshot.Threshold, snapshot.Ice);
+                    snapshot.Condition, snapshot.LockValue, snapshot.Threshold, snapshot.Ice,snapshot.FrozenPot,snapshot.SunPot);
             if (snapshot.Capacity != 0 || snapshot.Target != -1 || snapshot.Condition != LockCondition.None ||
                 snapshot.LockValue != 0 || snapshot.Threshold != 0 ||
                 (snapshot.Flowers != null && snapshot.Flowers.Length != 0) ||
@@ -541,7 +545,7 @@ namespace SortStreak
         // DESIGN_APPROVED: a full column can collect only if it has a matching target.
         private static bool IsCollectible(Rope rope)
         {
-            return rope.Target >= 0 && rope.Count == rope.Capacity && UniformColor(rope) == rope.Target;
+            return !rope.FrozenPot && rope.Target >= 0 && rope.Count == rope.Capacity && UniformColor(rope) == rope.Target;
         }
 
         private VerifiedMoveStatus Plan(Board.SegmentMove move, List<CollectionStep> collections,
@@ -597,10 +601,10 @@ namespace SortStreak
             next = new State { Ropes = (Rope[])state.Ropes.Clone(), Cups = Cups, Next = state.Next,
                 AddedRopes = AddedRopes, ColorCollections = state.ColorCollections };
             next.Ropes[move.Source] = new Rope(source.Capacity, source.Target, kept,
-                sourceMask == null ? null : sourceMask.ToArray(), iceIndices: source.IceBefore(move.StartIndex));
+                sourceMask == null ? null : sourceMask.ToArray(), iceIndices: source.IceBefore(move.StartIndex),frozenPot:source.FrozenPot,sunPot:source.SunPot);
             // Any legal join onto an ice cube at the old tail matches its color and thaws it.
             next.Ropes[move.Destination] = new Rope(destination.Capacity, destination.Target, joined,
-                targetMask == null ? null : targetMask.ToArray(), iceIndices: destination.IceBefore(destination.Count - 1));
+                targetMask == null ? null : targetMask.ToArray(), iceIndices: destination.IceBefore(destination.Count - 1),frozenPot:destination.FrozenPot,sunPot:destination.SunPot);
             dependency = Settle(next, collections, out unlocked, out revealed);
             if (dependency == VerifiedDependency.None && revealFinalMysteries && next.Cups == Goal - 1)
             {
@@ -667,6 +671,9 @@ namespace SortStreak
                                 ? new SortedDictionary<int, int>()
                                 : new SortedDictionary<int, int>(next.ColorCollections);
                     }
+                    if(pot.SunPot)
+                        for(int i=0;i<next.Ropes.Length;i++)
+                            if(next.Ropes[i]?.FrozenPot==true) next.Ropes[i]=next.Ropes[i].ThawedPot();
                     credited.Add(pot.Target);
                     if (next.ColorCollections != null)
                     {
@@ -890,8 +897,9 @@ namespace SortStreak
 
         // Matches APK JuiceDeathProbe LOOP check: detects when all reachable moves only cycle
         // back and forth without collecting any cup or revealing any hidden flower.
-        public bool IsClosedDeadLoop(int maxStates = 64)
+        public bool IsClosedDeadLoop(int maxStates = 64,int deadlineMs=0)
         {
+            var clock=deadlineMs>0 ? System.Diagnostics.Stopwatch.StartNew() : null;
             if (Won || !HasValidConfiguration()) return false;
             int startCups = Cups;
             int startCovered = TotalCoveredCount();
@@ -903,6 +911,7 @@ namespace SortStreak
             int explored = 0;
             while (queue.Count > 0 && explored < maxStates)
             {
+                if(clock!=null && clock.ElapsedMilliseconds>=deadlineMs) return false;
                 var snap = queue.Dequeue();
                 explored++;
                 var board = FromSnapshot(snap);
@@ -938,6 +947,8 @@ namespace SortStreak
                 key.Append('|');
                 if (rope == null)
                     continue;
+                if(rope.FrozenPot) key.Append('F');
+                if(rope.SunPot) key.Append('S');
                 key.Append(rope.Capacity).Append(':').Append(rope.Target).Append(':');
                 key.Append((int)rope.Condition).Append(':').Append(rope.LockValue)
                     .Append(':').Append(rope.Threshold).Append(':');
@@ -992,6 +1003,8 @@ namespace SortStreak
                     score += 8;
                     continue;
                 }
+                for(int j=0;j<rope.Count;j++)
+                    if(rope.IsIceCube(j)) score-=24+4*(rope.Count-j-1);
                 if (rope.Target < 0) continue;
                 int prefix = 0;
                 while (prefix < rope.Count && rope.At(prefix) == rope.Target)

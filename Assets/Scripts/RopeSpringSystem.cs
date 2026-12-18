@@ -302,8 +302,8 @@ namespace SortStreak
         {
             if ((uint)col >= MaxColumns) return;
             ref ColumnSpring s = ref springs[col];
-            s.shakeDuration = 0.26f;
-            s.shakeTimer = 0.26f;
+            s.shakeDuration = 0.15f;
+            s.shakeTimer = s.shakeDuration;
             anyActive = true;
             AdaptiveFrameRate.Wake(0.8f);
         }

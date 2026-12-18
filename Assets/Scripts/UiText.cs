@@ -9,9 +9,18 @@ namespace SortStreak
     {
         private const string LangKey = "SortStreak.LangVi";
 
+#if UNITY_EDITOR
+        public static bool? PreviewVietnamese;
+#endif
         public static bool IsVi
         {
-            get { return PlayerPrefs.GetInt(LangKey, 0) != 0; }
+            get
+            {
+#if UNITY_EDITOR
+                if (PreviewVietnamese.HasValue) return PreviewVietnamese.Value;
+#endif
+                return PlayerPrefs.GetInt(LangKey, 0) != 0;
+            }
             set
             {
                 PlayerPrefs.SetInt(LangKey, value ? 1 : 0);

@@ -34,17 +34,23 @@ namespace SortStreak
                         if (i < stage || PlayerPrefs.GetInt("SortStreak.Completed.Main." + i, 0) != 0)
                             legacy++;
 
-                    int unified = 0;
-                    EnsureUnifiedCampaignLoaded();
-                    if (mainExpansion != null && mainExpansion.levels != null)
-                    {
-                        for (int i = 0; i < mainExpansion.levels.Length; i++)
-                            if (PlayerPrefs.GetInt(MainExpansionClearKey(mainExpansion.levels[i].id), 0) != 0)
-                                unified++;
-                    }
-                    mainClears = Mathf.Max(legacy, unified);
+                    mainClears = legacy;
                 }
                 return mainClears;
+            }
+        }
+
+        private CampaignProgress campaignProgress;
+        private CampaignProgress Progress
+        {
+            get
+            {
+                if (campaignProgress == null)
+                {
+                    var bank = LoadCachedExpansionBank(0);
+                    campaignProgress = new CampaignProgress(bank == null ? 0 : bank.levels.Length, PlayerPrefs.GetInt);
+                }
+                return campaignProgress;
             }
         }
 
@@ -68,7 +74,8 @@ namespace SortStreak
             RenderTexture.active = prev;
             RenderTexture.ReleaseTemporary(rt);
             Color32[] px = tmp.GetPixels32();
-            Object.Destroy(tmp);
+            if (Application.isPlaying) Object.Destroy(tmp);
+            else Object.DestroyImmediate(tmp);
             return px;
         }
 
@@ -152,10 +159,11 @@ namespace SortStreak
         private void DrawStoryCardAt(float topY, float availHeight, out bool openChapters)
         {
             openChapters = false;
+            if (Progress.Count == 0) return;
             EnsureApkArt();
-            int active = StoryProgress.CurrentScene(flow.MainCount, MainClears);
-            int unlocked = StoryProgress.Unlocked(flow.MainCount, MainClears, active);
-            int count = StoryProgress.PiecesInScene(flow.MainCount, active);
+            int active = StoryProgress.CurrentScene(Progress.Count, Progress.Cleared);
+            int unlocked = StoryProgress.Unlocked(Progress.Count, Progress.Cleared, active);
+            int count = StoryProgress.PiecesInScene(Progress.Count, active);
 
             string sceneTitle = UiText.SceneTitle(active + 1);
             if (cachedSceneLabel == null || cachedLabelScene != active || cachedLabelUnlocked != unlocked ||
@@ -167,61 +175,12 @@ namespace SortStreak
                 cachedSceneCountLabel = unlocked + "/" + count;
             }
 
-            // Unified Single-Piece Reference Card (World 1 Header + 5x5 Rounded 3D Tiles + 6/25 Green Pill!)
-            if (fsHomePuzzleCardFull != null)
+            if (homeSheet && count == 25 && active < HomeNames.Length)
             {
-                float aspectHW = (float)fsHomePuzzleCardFull.height / Mathf.Max(1, fsHomePuzzleCardFull.width);
-                float maxCardH = availHeight + 28f;
-                float cardW = Mathf.Round(Mathf.Min(canvasWidth * 0.88f, maxCardH / aspectHW));
-                float cardH = Mathf.Round(cardW * aspectHW);
-                float cardY = Mathf.Round(topY - 22f + Mathf.Max(0f, (maxCardH - cardH) * 0.35f));
-                Rect fullCard = new Rect(Mathf.Round((canvasWidth - cardW) * 0.5f), cardY, cardW, cardH);
-
-                // Layer 1: Spotless 25-tile empty 3D Puzzle Card with integrated orange World header & bottom green pill
-                GUI.DrawTexture(fullCard, fsHomePuzzleCardFull, ScaleMode.StretchToFill, true);
-
-                // Layer 2: Unlocked scenic pieces placed at pixel-measured exact coordinates of the 5x5 cells!
-                Texture2D worldTex = GetSagaWorldTexture(active);
-                int gridRows = Mathf.CeilToInt(Mathf.Sqrt(count));
-                int piece = 0;
-                for (int row = 0; row < gridRows; row++)
+                Rect card = DrawHomePainting(active,unlocked,topY,availHeight);
+                if (ClickButton(card))
                 {
-                    int inRow = count / gridRows + (row < count % gridRows ? 1 : 0);
-                    for (int col = 0; col < inRow; col++, piece++)
-                    {
-                        bool visible = false;
-                        for (int i = 0; i < unlocked && !visible; i++)
-                            visible = StoryProgress.PieceAt(active, count, i) == piece;
-                        if (!visible || worldTex == null) continue;
-
-                        Rect tile = new Rect(
-                            fullCard.x + fullCard.width * (0.15036f + col * 0.14439f),
-                            fullCard.y + fullCard.height * (0.19916f + row * 0.12810f),
-                            fullCard.width * 0.12092f,
-                            fullCard.height * 0.10799f);
-                        var uv = new Rect((float)col / inRow,
-                            (float)(gridRows - 1 - row) / gridRows,
-                            1f / inRow, 1f / gridRows);
-                        GUI.DrawTextureWithTexCoords(tile, worldTex, uv, false);
-                    }
-                }
-
-                // Layer 3: Pixel-exact 25-hole rounded 3D overlay (gives every unlocked tile crisp rounded 3D corners & inner bevel shadow!)
-                if (fsHomePuzzleCardOverlay != null)
-                    GUI.DrawTexture(fullCard, fsHomePuzzleCardOverlay, ScaleMode.StretchToFill, true);
-
-                // Layer 4: Bold crisp labels centered in the integrated orange World header & bottom green progress pill!
-                CrispStrokeText(new Rect(fullCard.x + fullCard.width * 0.18f, fullCard.y + fullCard.height * 0.020f,
-                    fullCard.width * 0.64f, fullCard.height * 0.095f),
-                    cachedSceneLabel, 20, Color.white, new Color32(126, 40, 8, 245));
-
-                CrispStrokeText(new Rect(fullCard.x + fullCard.width * 0.30f, fullCard.y + fullCard.height * 0.922f,
-                    fullCard.width * 0.40f, fullCard.height * 0.068f),
-                    cachedSceneCountLabel, 15, Color.white, new Color32(18, 90, 10, 245));
-
-                if (ClickButton(fullCard))
-                {
-                    galleryScene = active;
+                    galleryScene = -1;
                     overlay = Overlay.StoryAlbum;
                 }
                 return;
@@ -286,7 +245,7 @@ namespace SortStreak
 
             if (ClickButton(cardRect))
             {
-                galleryScene = active;
+                galleryScene = -1;
                 overlay = Overlay.StoryAlbum;
             }
         }
@@ -296,45 +255,11 @@ namespace SortStreak
             return scene + 1 + "  ·  " + StoryTitles[scene % StoryTitles.Length];
         }
 
-        private void DrawStoryAlbum()
-        {
-            EnsureApkArt();
-            int count = StoryProgress.SceneCount(flow.MainCount);
-            Rect card = new Rect(24, 114, 372, 548);
-            Rect closeRect;
-            DrawFruitSwipePopup(card, UiText.Pick("World Album", "Bộ Sưu Tập Cảnh"), out closeRect, true);
-            if (ClickButton(closeRect))
-            {
-                overlay = Overlay.None;
-                return;
-            }
-
-            // High-contrast chocolate subtitle + Hex World mini emblem!
-            Text(new Rect(42, 170, 336, 30), StoryTitle(galleryScene), 18, BarkInk, true, TextAnchor.MiddleCenter);
-            DrawStoryMosaic(new Rect(91, 208, 238, 238), galleryScene);
-
-            int unlocked = StoryProgress.Unlocked(flow.MainCount, MainClears, galleryScene);
-            int pieces = StoryProgress.PiecesInScene(flow.MainCount, galleryScene);
-            Text(new Rect(42, 456, 336, 30),
-                unlocked + "/" + pieces + UiText.Pick(" pieces unlocked", " mảnh đã mở"),
-                17, BarkInk, true, TextAnchor.MiddleCenter);
-
-            if (Button(new Rect(46, 496, 98, 46), "‹ Prev", galleryScene > 0))
-                galleryScene--;
-            Text(new Rect(148, 496, 124, 46), (galleryScene + 1) + " / " + count,
-                17, BarkInk, true, TextAnchor.MiddleCenter);
-            if (Button(new Rect(276, 496, 98, 46), "Next ›", galleryScene + 1 < count))
-                galleryScene++;
-
-            if (DrawCandyPillButton(new Rect(58, 558, 304, 52), UiText.Done, apkBtnPrimary, new Color32(24, 98, 12, 235), 20))
-                overlay = Overlay.None;
-        }
-
         private void DrawStoryMosaic(Rect area, int scene)
         {
             Texture2D worldTex = GetSagaWorldTexture(scene);
-            int count = StoryProgress.PiecesInScene(flow.MainCount, scene);
-            int unlocked = StoryProgress.Unlocked(flow.MainCount, MainClears, scene);
+            int count = StoryProgress.PiecesInScene(Progress.Count, scene);
+            int unlocked = StoryProgress.Unlocked(Progress.Count, Progress.Cleared, scene);
             int gridRows = Mathf.CeilToInt(Mathf.Sqrt(count));
             int piece = 0;
             Rect innerGrid = area;

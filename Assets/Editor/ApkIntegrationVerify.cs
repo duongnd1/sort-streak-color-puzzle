@@ -58,14 +58,16 @@ namespace SortStreak
         [MenuItem("Tools/Sort Streak/Build Test APK")]
         public static void BuildTestApk()
         {
+            CampaignRegressionTests.Validate();
             Directory.CreateDirectory("Builds");
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            string outPath = Path.GetFullPath("Builds/SortStreak_Test.apk");
+            string outPath = Path.GetFullPath("Builds/SortStreak_RankCollect_Test.apk");
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { "Assets/Scenes/Main.unity" },
                 locationPathName = outPath,
+                extraScriptingDefines = new[] { "SORTSTREAK_QA" },
                 target = BuildTarget.Android,
                 options = BuildOptions.None
             };
@@ -566,6 +568,7 @@ namespace SortStreak
 
         public static void Run()
         {
+            CampaignRegressionTests.Validate();
             int missing = 0;
             foreach (string path in RequiredFruitSwipeSprites)
             {

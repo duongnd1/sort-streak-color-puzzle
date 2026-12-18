@@ -1,0 +1,11 @@
+{
+  "groups": [
+    { "key": "frozen_gameplay", "value": "no" },
+    { "key": "sunlight_gameplay", "value": "no" },
+    { "key": "prop_replace", "value": "no" },
+    { "key": "prop_unlock", "value": "no" },
+    { "key": "daily_first_round_downgrade", "value": "no" },
+    { "key": "hard_up", "value": "no" },
+    { "key": "coin_bonus_level_rule", "value": "" }
+  ]
+}

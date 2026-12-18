@@ -8,7 +8,7 @@ namespace SortStreak
         private enum Overlay
         {
             None, Settings, ConfirmRestart, Help, Privacy,
-            DailyCheckIn, Reward, Result, Profile, RankInfo, RankResult, Rules, StoryAlbum, RopeUnlock, TestRewardedVideo, EntryStreak, EntryHard
+            DailyCalendar, RibbonOffer, WorldPrize, DailyCheckIn, Reward, Result, Profile, RankInfo, RankResult, Rules, StoryAlbum, RopeUnlock, TestRewardedVideo, EntryStreak, EntryHard
         }
 
         private Overlay overlay;
@@ -37,7 +37,7 @@ namespace SortStreak
         private const int TimedDuration = 60;
 
         private const string CupsKey = "SortStreak.TotalCups";
-        private const string RewardKey = "SortStreak.RewardCoins";
+        private const string RewardKey = RewardEconomy.Wallet;
         private const string AvatarKey = "SortStreak.Avatar";
 
         private int RemainingSeconds { get { return Mathf.CeilToInt(timeLeft); } }
@@ -57,10 +57,13 @@ namespace SortStreak
         private void Update()
         {
             EnsureFlow();
+            if(saveFault) return;
+            if (verifiedPreview != null) StepMotion(Time.unscaledTime);
             if (verifiedPreview != null && ropeSprings != null)
                 ropeSprings.Step();
             if (vfx != null)
                 vfx.Step();
+            ModernBridgeUpdate();
             AdaptiveFrameRate.Tick(HasActiveGameplayMotion());
 
             if (overlay == Overlay.EntryStreak || overlay == Overlay.EntryHard)
@@ -116,6 +119,7 @@ namespace SortStreak
             music.loop = true;
             music.volume = apkBgm != null ? 0.34f : 0.13f;
             ApplyMusic();
+            InitModernShell();
         }
 
         private void PlaySfx(AudioClip clip, float volume = 0.85f)
@@ -293,6 +297,18 @@ namespace SortStreak
 
             if (input.type == EventType.KeyDown && input.keyCode == KeyCode.Escape)
             {
+                if(overlay==Overlay.None && (TestingLevel || testPicker && mainExpansionPicker && flow.CurrentPage==Page.Mode))
+                {
+                    if(TestingLevel) OpenTestPicker();
+                    else
+                    {
+                        testPicker=mainExpansionPicker=false;
+                        while(flow.CurrentPage!=Page.Home) flow.Back();
+                    }
+                    input.Use();
+                    return;
+                }
+                if (overlay==Overlay.None && HandleRankBack()) { input.Use(); return; }
                 if (overlay != Overlay.None)
                     LeaveOverlay();
                 else if (flow.CurrentPage == Page.Board || verifiedPreview != null)
@@ -341,6 +357,7 @@ namespace SortStreak
         {
             switch (overlay)
             {
+                case Overlay.StoryAlbum: CloseAlbumPage(); break;
                 case Overlay.ConfirmRestart: overlay = restartReturn; break;
                 case Overlay.EntryStreak:
                 case Overlay.EntryHard: AdvanceEntryNotice(); break;
@@ -364,6 +381,9 @@ namespace SortStreak
                 case Overlay.Settings: DrawSettings(); break;
                 case Overlay.EntryStreak: DrawEntryStreak(); break;
                 case Overlay.EntryHard: DrawEntryHard(); break;
+                case Overlay.DailyCalendar: DrawCalendar(); break;
+                case Overlay.RibbonOffer: DrawRibbonOffer(); break;
+                case Overlay.WorldPrize: DrawWorldPrize(); break;
                 case Overlay.StoryAlbum: DrawStoryAlbum(); break;
                 case Overlay.TestRewardedVideo: DrawTestRewardedVideo(); break;
                 case Overlay.ConfirmRestart: DrawRestartConfirm(); break;
@@ -458,6 +478,7 @@ namespace SortStreak
                     overlay = Overlay.None;
                     if (inVerifiedGame)
                     {
+                        BreakRankStreak();
                         mainExpansionPicker = false;
                         verifiedPreview = null;
                         mainExpansionIndex = -1;
@@ -507,6 +528,7 @@ namespace SortStreak
 
         private int StreakAtRisk()
         {
+            if (InCampaign && AllowRewards && !verifiedPreview.Won) return Mathf.Max(0,PlayerPrefs.GetInt(WinStreakKey));
             if (verifiedPreview != null) return 0;
             if (flow.CurrentMode != Mode.Main || IsMainComplete(flow.Index))
                 return 0;
@@ -657,6 +679,7 @@ namespace SortStreak
 
         private void DrawRank()
         {
+            if (RankUnlocked) { DrawSeasonPage(); return; }
             if (DrawBack("Home")) return;
             Text(new Rect(25, 90, 370, 64), "Rank", 43, Ink, true);
             Text(new Rect(27, 153, 366, 30), "Local profile", 19, Muted);
@@ -673,52 +696,44 @@ namespace SortStreak
         private void DrawProfile()
         {
             EnsureApkArt();
-            Rect card = new Rect(24, 118, 372, 546);
-            Rect closeRect;
-            DrawFruitSwipePopup(card, UiText.Profile, out closeRect, true);
-            if (ClickButton(closeRect))
+            float w=Mathf.Min(378,canvasWidth-24,(canvasHeight-60)/1.44f);
+            float s=w/378f;
+            Rect card=new Rect((canvasWidth-w)/2,(canvasHeight-544*s)/2,w,544*s);
+            Rect At(float x,float y,float width,float height) =>
+                new Rect(card.x+x*s,card.y+y*s,width*s,height*s);
+            DrawFruitSwipePopup(card,UiText.Profile,out var closeRect,true);
+            if (ClickButton(closeRect)) { overlay=Overlay.None; return; }
+            int selected=SelectedAvatar;
+            DrawPicnicAvatar(At(35,78,73,73),selected);
+            Rect namePill=At(119,94,221,42);
+            Surface(namePill,new Color32(239,180,92,255),new Color32(255,249,224,255),20*s);
+            Text(namePill,"Picnic_"+(NextUnifiedLevelIndex()+1),
+                Mathf.RoundToInt(18*s),BarkInk,true,TextAnchor.MiddleCenter);
+            Fill(At(20,164,338,279),new Color32(255,226,178,255),18*s);
+            for (int i=0;i<PicnicAvatarCount;i++)
             {
-                overlay = Overlay.None;
-                return;
-            }
-
-            int savedIdx = Mathf.Clamp(PlayerPrefs.GetInt("SortStreak.AvatarIdx", 0), 0, 11);
-            Rect preview = new Rect(54, 186, 74, 74);
-            if (apkAvatars != null && apkAvatars[savedIdx] != null)
-                GUI.DrawTexture(preview, apkAvatars[savedIdx], ScaleMode.ScaleToFit, true);
-            if (apkAvatarFrame != null)
-                GUI.DrawTexture(preview, apkAvatarFrame, ScaleMode.ScaleToFit, true);
-
-            Rect namePill = new Rect(142, 200, 224, 46);
-            if (apkCardCream != null)
-                DrawNineSlicePill(namePill, apkCardCream);
-            else
-                Surface(namePill, Biscuit, Cream, 14);
-            Text(namePill, "Picnic_" + (MainClears + 1), 18, BarkInk, true, TextAnchor.MiddleCenter);
-
-            for (int i = 0; i < 12; i++)
-            {
-                int col = i % 4;
-                int row = i / 4;
-                Rect cell = new Rect(52 + col * 82, 280 + row * 82, 72, 72);
-                if (apkAvatars != null && apkAvatars[i] != null)
-                    GUI.DrawTexture(cell, apkAvatars[i], ScaleMode.ScaleToFit, true);
-                else
-                    Surface(cell, Biscuit, Colors[i % Colors.Length], 12);
-                if (i == savedIdx && apkAvatarFrame != null)
-                    GUI.DrawTexture(new Rect(cell.x - 3, cell.y - 3, cell.width + 6, cell.height + 6),
-                        apkAvatarFrame, ScaleMode.ScaleToFit, true);
-                if (ClickButton(cell))
+                float x=31+64*(i%5),y=173+67*(i/5);
+                Rect cell=At(x,y,60,60);
+                if (i==selected)
                 {
-                    PlayerPrefs.SetInt("SortStreak.AvatarIdx", i);
+                    Fill(At(x-3,y-3,66,66),new Color32(63,161,32,255),33*s);
+                    Fill(At(x-1,y-1,62,62),Color.white,31*s);
+                }
+                DrawPicnicAvatar(PressVisualRect(cell),i);
+                if (i==selected)
+                {
+                    Fill(At(x+41,y+41,20,20),Color.white,10*s);
+                    Fill(At(x+43,y+43,16,16),new Color32(63,161,32,255),8*s);
+                    Fill(At(x+48,y+48,6,6),Color.white,3*s);
+                }
+                if (ClickButton(cell) && i!=selected)
+                {
+                    PlayerPrefs.SetInt(PicnicAvatarKey,i);
                     PlayerPrefs.Save();
-                    if (apkAvatars != null && apkAvatars[i] != null)
-                        apkAvatar = apkAvatars[i];
                 }
             }
-
-            if (DrawCandyPillButton(new Rect(56, 548, 308, 52), UiText.Confirm, apkBtnPrimary, new Color32(22, 98, 12, 230), 19))
-                overlay = Overlay.None;
+            if (DrawCandyPillButton(At(45,461,288,54),UiText.Confirm,apkBtnPrimary,new Color32(22,98,12,230),19))
+                overlay=Overlay.None;
         }
 
         private void DrawInfo(string title, string line1, string line2)

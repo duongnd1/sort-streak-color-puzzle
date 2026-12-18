@@ -124,6 +124,7 @@ namespace SortStreak
 
         private void CloseTestRewardedVideo(bool earned)
         {
+            if(specialAd!=null) { overlay=Overlay.None; FinishSpecialAd(specialAd,earned); return; }
             FinishVictoryAd(rewardedSpin, rewardedKey, editorRewardTicket, earned);
             overlay = Overlay.Result;
         }

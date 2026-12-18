@@ -87,6 +87,7 @@ namespace SortStreak
 
             // Lazy-load legacy 1,262-level LevelBank.txt only if legacy modes are opened.
             flow = new PlayFlow(() => DateTime.Today, GetOrLoadLegacyBank);
+            ResumeCampaignStorage();
             overlay = Overlay.None;
             startupDone = false;
             startupAt = Time.realtimeSinceStartup;
@@ -169,13 +170,13 @@ namespace SortStreak
         private void InvalidateProgressCache()
         {
             cachedCoins = -1;
-            cachedNextUnifiedIdx = -1;
+            campaignProgress = null;
             mainClears = -1;
         }
 
         private string GetCachedCoinsText()
         {
-            int c = PlayerPrefs.GetInt(RewardKey, 0);
+            int c = Economy.Balance;
             if (c != cachedCoins)
             {
                 cachedCoins = c;
@@ -187,6 +188,15 @@ namespace SortStreak
         private void OnGUI()
         {
             EnsureFlow();
+            if (IsModernBackendActive)
+                return;
+            if(saveFault)
+            {
+                var retry=new Rect(12,Screen.height*.45f,Screen.width-24,76);
+                if(GUI.Button(retry,UiText.Pick("Could not save progress. Tap to retry.",
+                    "Không thể lưu tiến trình. Chạm để thử lại."))) ResumeCampaignStorage();
+                return;
+            }
             if (rounded == null || label == null)
                 CreateStyles();
 
@@ -259,7 +269,8 @@ namespace SortStreak
             {
                 int cw = CaptureRenderTarget.width;
                 int ch = CaptureRenderTarget.height;
-                Texture2D snap = new Texture2D(cw, ch, TextureFormat.RGB24, false);
+                RenderTexture.active = CaptureRenderTarget;
+                Texture2D snap = new Texture2D(cw, ch, TextureFormat.RGBA32, false);
                 snap.ReadPixels(new Rect(0, 0, cw, ch), 0, 0);
                 snap.Apply();
                 var cb = OnCaptureFrameReady;
@@ -278,6 +289,11 @@ namespace SortStreak
         private void DrawHome()
         {
             EnsureApkArt();
+            if (overlay==Overlay.None && EnsureSeason() && RankSessionPending)
+            {
+                DrawSeasonPage();
+                return;
+            }
             // 1. Top Bar: 90% W centered (5%..95% W), 2–8% H
             float sideMargin = Mathf.Round(canvasWidth * 0.05f);
             float topY = Mathf.Round(canvasHeight * 0.02f);
@@ -296,58 +312,30 @@ namespace SortStreak
             }
             float coinW = 104f;
             float coinH = Mathf.Round(barH * 0.84f);
-            DrawCoins(new Rect(setX - coinW - 8f, topY + (barH - coinH) * 0.5f, coinW, coinH));
+            var homeWallet = new Rect(setX - coinW - 8f, topY + (barH - coinH) * 0.5f, coinW, coinH);
+            DrawCoins(homeWallet);
+            DrawRewardFlight(homeWallet.center);
 
-            // Gift 4/6 Pill directly below Avatar (3-layer authentic render matching reference: wood trough -> glossy yellow fill -> front gift box!)
+            int gifts = PlayerPrefs.GetInt("SortStreak.EventGifts", 0);
+            int target = gifts < 3 ? 3 : gifts < 6 ? 6 : 12;
+            Rect gift = new Rect(sideMargin, topY+barH+7, 116, 40);
+            if (fsHomeGiftPill && fsGiftBoxClosed[0])
             {
-                int evGifts = PlayerPrefs.GetInt("SortStreak.EventGifts", 0);
-                int evTarget = evGifts < 3 ? 3 : (evGifts < 6 ? 6 : 12);
-                float gW = 108f;
-                float gH = fsHomeGiftPill != null
-                    ? Mathf.Round(gW * ((float)fsHomeGiftPill.height / Mathf.Max(1, fsHomeGiftPill.width)))
-                    : 37f;
-                Rect evPill = new Rect(sideMargin, topY + barH + 8f, gW, gH);
-                if (fsHomeGiftPill != null)
+                // Build the trough from the clean wood on the right, excluding the clipped bow.
+                GUI.DrawTextureWithTexCoords(new Rect(gift.x+25,gift.y,90,40),fsHomeGiftPill,
+                    new Rect(168f/440,0,272f/440,1),true);
+                Rect track=new Rect(gift.x+39,gift.y+8,65,22);
+                float fill=Mathf.Clamp01((float)gifts/target);
+                if (fill>0 && fsHomeGiftFill)
                 {
-                    // Layer 1: Clean wood-trough base
-                    GUI.DrawTexture(evPill, fsHomeGiftPill, ScaleMode.StretchToFill, true);
-
-                    // Layer 2: Glossy 3D golden progress capsule sliding out from behind the gift box!
-                    float fillT = Mathf.Clamp01(evGifts / (float)Mathf.Max(1, evTarget));
-                    float trX = evPill.x + evPill.width * 0.23f;
-                    float trY = evPill.y + evPill.height * 0.215f;
-                    float trW = evPill.width * 0.70f;
-                    float trH = evPill.height * 0.535f;
-                    if (fillT > 0.01f)
-                    {
-                        float fw = Mathf.Max(trH * 1.1f, trW * fillT);
-                        Rect fillRect = new Rect(trX, trY, fw, trH);
-                        if (fsHomeGiftFill != null)
-                            DrawNineSlicePill(fillRect, fsHomeGiftFill);
-                        else
-                            Fill(fillRect, new Color32(255, 200, 44, 255), trH * 0.48f);
-                    }
-
-                    // Layer 3: Front red-gold Gift Box overlay (tucks the left edge of yellow bar seamlessly behind the gift box!)
-                    if (fsHomeGiftBoxFront != null)
-                    {
-                        float boxW = evPill.width * ((float)fsHomeGiftBoxFront.width / Mathf.Max(1, fsHomeGiftPill.width));
-                        GUI.DrawTexture(new Rect(evPill.x, evPill.y, boxW, evPill.height), fsHomeGiftBoxFront, ScaleMode.StretchToFill, true);
-                    }
-
-                    // Layer 4: Bold white text with warm dark-brown outline centered inside the bar
-                    CrispStrokeText(new Rect(evPill.x + evPill.width * 0.34f, trY - 1f, evPill.width * 0.56f, trH + 1f),
-                        evGifts + "/" + evTarget, 15, Color.white, new Color32(110, 50, 12, 245));
+                    float width=Mathf.Round(track.width*fill);
+                    GUI.DrawTexture(new Rect(track.x,track.y,width,track.height),fsHomeGiftFill,ScaleMode.StretchToFill,true);
                 }
-                else if (fsGiftBoxClosed != null && fsGiftBoxClosed.Length > 0 && fsGiftBoxClosed[0] != null)
-                {
-                    if (apkCoinPill != null) DrawNineSlicePill(evPill, apkCoinPill);
-                    else Surface(evPill, Biscuit, Cream, 17f);
-                    GUI.DrawTexture(new Rect(evPill.x + 5f, evPill.y + 3f, 26f, 26f), fsGiftBoxClosed[0], ScaleMode.ScaleToFit, true);
-                    OutlinedText(new Rect(evPill.x + 31f, evPill.y, evPill.width - 35f, evPill.height),
-                        evGifts + "/" + evTarget, 14, PillInk, new Color(1f, 0.99f, 0.92f, 0.82f));
-                }
+                GUI.DrawTexture(new Rect(gift.x-4,gift.y-6,48,48),fsGiftBoxClosed[0],ScaleMode.ScaleToFit,true);
+                CrispStrokeText(track,gifts+"/"+target,15,Color.white,new Color32(106,43,11,255));
             }
+            else
+                OutlinedText(gift,gifts+"/"+target,15,Color.white,PillInk);
 
             // Chapters round icon button cleanly below Settings (symmetrical with Gift 4/6, zero overlap on World Header rivets!)
             EnsureUnifiedCampaignLoaded();
@@ -368,13 +356,17 @@ namespace SortStreak
                 {
                     flow.OpenMode(Mode.Main);
                     OpenExpansionSource(0);
-                    mainExpansionPage = nextIdx / MainExpansionPageSize;
+                    mainExpansionPage = Mathf.Max(0, Mathf.Min(nextIdx, ExpansionCount - 1)) / MainExpansionPageSize;
                     return;
                 }
             }
 
             // 2. Subtle background Hot-Air Balloon (shrunk & soft in upper-right sky so it never competes with the hero Puzzle!)
-            if (fsHotAirBalloon != null)
+            if (RankUnlocked)
+            {
+                if (DrawRankEntry(new Rect(sideMargin,topY+barH+56f,70f,64f))) return;
+            }
+            else if (fsHotAirBalloon != null && canvasWidth > 520f)
             {
                 Rect full = fullScreenLogical.width > 0f ? fullScreenLogical : new Rect(0f, 0f, canvasWidth, canvasHeight);
                 float t = Time.unscaledTime;
@@ -382,8 +374,8 @@ namespace SortStreak
                 float bobX = Mathf.Cos(t * 0.65f) * 3.5f;
                 float balW = 54f;
                 float balH = balW * ((float)fsHotAirBalloon.height / Mathf.Max(1, fsHotAirBalloon.width));
-                float balX = Mathf.Min(full.xMax - balW - 14f, canvasWidth - sideMargin - balW + 4f);
-                float balY = canvasHeight * 0.115f;
+                float balX = sideMargin;
+                float balY = topY + barH + 58f;
                 Color prevCol = GUI.color;
                 GUI.color = new Color(1f, 1f, 1f, 0.86f);
                 GUI.DrawTexture(new Rect(balX + bobX, balY + bobY, balW, balH),
@@ -391,17 +383,33 @@ namespace SortStreak
                 GUI.color = prevCol;
             }
 
+            DrawDailyButton(new Rect(canvasWidth - sideMargin - 78f, topY + barH + 60f, 78f, 59f));
             // 3. Logo: 48% W centered at 10% H
             float logoW = Mathf.Clamp(Mathf.Round(canvasWidth * 0.48f), 186f, 236f);
             float logoY = Mathf.Round(canvasHeight * 0.095f);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || SORTSTREAK_QA
+            if(apkLogo) logoW=Mathf.Min(logoW,(canvasHeight*.169f-22)*apkLogo.width/apkLogo.height);
+#endif
             DrawWordmark(logoY, logoW);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || SORTSTREAK_QA
+            if(mainExpansion!=null && DrawApkSecondaryButton(new Rect(canvasWidth*.5f-75,canvasHeight*.264f-20,150,40),
+                UiText.Pick("Test level","Thử màn")))
+            {
+                flow.OpenMode(Mode.Main);
+                OpenTestPicker();
+                return;
+            }
+#endif
 
             // 4. Play CTA: 78% W at 87–94% H (Coral-Orange/Red)
-            var nextLv = (mainExpansion != null && mainExpansion.levels != null && nextIdx < mainExpansion.levels.Length)
-                ? mainExpansion.levels[nextIdx] : null;
+            var nextLv = (Progress.Count > 0 && mainExpansionSource == 0 && mainExpansion != null && mainExpansion.levels != null && nextIdx < ExpansionCount)
+                ? CampaignEntry(nextIdx) : null;
             int nextLevelNum = nextLv != null ? nextLv.id : 1;
             string levelLabel = UiText.Pick("Play!  ·  ", "Chơi!  ·  ") + UiText.LevelTitle(nextLevelNum);
-            string tag = nextLv != null ? nextLv.target : "";
+            if (Progress.Count == 0) levelLabel = UiText.Pick("Campaign unavailable · Retry", "Lỗi tải màn · Thử lại");
+            bool specialOffer=nextLv!=null && HasSpecial(nextLevelNum);
+            if(specialOffer) levelLabel=SpecialTitle;
+            string tag = specialOffer ? "" : HomeDifficulty(nextLv);
             bool isHard = tag == "Hard" || tag == "Boss" || tag == "Challenge";
             string sub = isHard ? tag : (tag == "Frozen" ? "Frozen" : "");
 
@@ -415,13 +423,16 @@ namespace SortStreak
             bool unusedOpenChap;
             DrawStoryCardAt(puzzleTopY, maxPuzzleH, out unusedOpenChap);
 
-            if (DrawApkPlayButton(new Rect(Mathf.Round((canvasWidth - playW) * 0.5f), playBtnY, playW, playH),
-                levelLabel, sub, isHard, true))
+            Rect playRect=new Rect(Mathf.Round((canvasWidth-playW)*.5f),playBtnY,playW,playH);
+            bool playPressed=DrawApkPlayButton(playRect,levelLabel,sub,isHard,true);
+            if(!specialOffer && nextLv!=null && AllowRewards && PreviewCoins(nextLevelNum,tag).doubleCoins)
+                DrawDoubleTag(playRect);
+            if (playPressed)
             {
                 flow.OpenMode(Mode.Main);
                 OpenExpansionSource(0);
-                if (nextLv != null)
-                    LoadMainExpansion(nextIdx);
+                if (nextLv != null) PlayNext(nextIdx);
+                else { campaignProgress = null; flow.Back(); }
                 return;
             }
         }

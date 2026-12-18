@@ -1,5 +1,76 @@
 # Changelog
 
+## [Unreleased] Generated Campaign after level 200
+- Home, Next, chapter browsing and save recovery now continue at 201 after all authored levels are cleared. Generated wins share the Campaign transaction and chapter rewards. The Gallery stays at eight Worlds.
+- Added a deterministic two-wave generator backed by 360 solved wave templates. Mixed incoming baskets, parked fruit, locks, Mystery, Frozen and Sunlight are supported. Hard levels occupy slots 5 and 8, Boss slot 10.
+- The QA picker accepts 1–999999. Enter 204, 206, 209 or 210 to try Mystery, Frozen, Sunlight or Boss. Authored variant selection applies only to the first 200 levels.
+- See [generation and validation notes](Docs/GodotData/GENERATOR.md) for proof lengths, rollout checks and limitations.
+
+## [Unreleased] Level picker for testing
+- Added a Test 1–200 button below the Home logo in Editor, development and QA builds. Enter the level number, use the paginated grid or jump to Frozen 26 and Sunlight 41/42.
+- Auto prefers a ready Sunlight recipe, then scheduled Frozen, then the base Campaign board. Frozen prioritizes ice on overlapping levels. Base loads the existing UnifiedCampaign layout. Test play bypasses experiment eligibility, uses free tools, and leaves the saved Campaign, inventory and Rank untouched.
+- The test APK uses the same Android application ID as the Mechanics QA build. Normal Play and the chapter menu still use their existing flows.
+
+## [Unreleased] Frozen, Sunlight and Fill Pot
+- Added scheduled ice variants, Sunlight basket thawing, first-use instructions and persisted board selection. Verified all 240 distinct layouts from 121 Frozen records and 163 applicable Sunlight recipes.
+- Added the original prop replacement groups. Fill Pot replaces Undo or Hint, inherits that slot's unlock level, grants one initial use and costs 800 coins thereafter. A successful fill clears Undo history and records the selected placement for replay.
+- Kept all three experiment defaults off. See [mechanics verification](Docs/GodotData/MECHANICS.md) for rollout, coverage and outstanding differences.
+
+## [Unreleased] Campaign and Special Challenge
+- Added a sealed campaign journal, move recovery, player skill tracking and local experiment overrides. Adaptive chapter data covers levels 1–125.
+- Campaign first clears pay 10 coins per cup. The optional double reward applies only to cups. Chapter and World bonuses remain separate.
+- Added Special Challenge entry, separate saves, 200 V1 and 158 V2 boards, randomized rewards and protection against duplicate claims. Android defaults to a challenge after level 17 and every five clears thereafter.
+- Undo unlocks at level 2 with three uses and costs 400 coins after stock runs out. See [verification and open work](Docs/GodotData/PROGRESS.md).
+
+## [Unreleased] Home
+- Picnic Profile now offers 20 portraits in a 5×4 grid. Home and Rank use the same saved player selection. Rank bots retain their existing portraits. Old numeric selections now point to the new art.
+- Adjusted the World plaque rim, replaced the clipped gift with a separate red box, aligned its progress fill and centered the counter. Enlarged the Daily button for Vietnamese and English.
+- Updated the 5×5 Home card with eight paintings, Vietnamese and English world names, and separate empty, in-progress and complete counters. Home uses a centered square crop of each portrait painting. Gallery and reward screens retain their existing artwork.
+
+## [Unreleased] Rank Collect
+- Configure the Rank unlock threshold in `Assets/Resources/Rank/RankConfig.json`. Existing unlocks survive later threshold increases.
+- Added optional country flags and regional opponent names, round likes and opponent win streaks. Profiles and voting state persist across reloads. The leaderboard now scrolls through rank 50.
+- Added a seasonal leaderboard to the main Campaign. The default gate is clearing level 20. Home presents an introduction on first entry and a new season notice for later seasons.
+- Added 49 local simulated opponents, seven tiers, promotion and relegation, a win summary with a podium, and Top 3 coin and Hint rewards.
+- Campaign Hints unlock at level 3. The initial stock is three. A successful hint uses stock before charging 400 coins. If neither is available, the board and wallet stay unchanged. Rank rewards replenish the same inventory.
+- The test build now targets `Builds/SortStreak_RankCollect_Test.apk` to preserve the previous APK.
+- Local settings and outstanding parity checks are documented in `PLAN-RankCollect.md`. Remote experiment assignments and on-device equivalence remain unverified.
+
+## [1.4.0] - 2026-12-14
+### Worlds and rewards
+- Eight original world images including Picnic Orchard and Berry Cove. The two-column album shows progress, completed artwork and locked worlds. Tap the puzzle on Home to open it.
+- Each first clear earns 10 coins. The last missing level of a chapter adds 30 coins. Every 25 unique clears adds 100 coins and opens the world completion celebration. Completed milestones from older saves are not paid retroactively.
+- Home now includes a seven-day offline check-in. Days 1–7 grant 20, 30, 40, 50 coins, one ribbon voucher, 80 and 150 coins. Missed days do not reset progress. Hints remain free.
+- The first and subsequent extra ribbons in the main campaign cost 1,200 coins each. There is no automatic free ribbon on deadlock. Players may explicitly redeem a daily voucher instead. The board supports up to ten total columns.
+- A purchase is attached to its level until victory. After Undo, restart or reopening, use the plus button again to reapply owned ribbons without another charge. Purchases expire on winning that level, including a replay.
+- Uses the existing coin balance. Daily claim state, vouchers and level-specific purchases use local PlayerPrefs. A local calendar check prevents duplicate claims and backwards-date repeats but cannot validate a device clock against a server.
+
+### QA
+- Added tests for insufficient balance, exact payment, duplicate confirmation, rejected grants, a second purchase, vouchers, check-in across a year boundary, restart, Undo, chapter and world rewards. Android test version code 4.
+
+## [1.3.0] - 2026-12-14
+### Gameplay and feedback
+- Added a single buffered move during the last 65 ms of flight. Drag releases start from the lifted fruit position. Rejected drops return in 135 ms. Focus loss, conflicting touches and overlays cancel pending input.
+- Added an 85 ms selection lift, gold outlines and a destination check mark. Cached drop validation per selection and board state. Kept the 7-unit drag threshold.
+- Scheduled each basket from its actual collection slot and color, including cascades. The quota shelf now advances on arrival, keeps the latest 12 baskets and restores its history on Undo.
+- Moved combo banners below the main play area, reduced particle counts and prioritized landing and victory feedback. Victory waits for the last delivery, draws confetti once and reads the same campaign progress as Home.
+- Adjusted the shelf mascot to avoid covering the last basket. Updated English and Vietnamese hint and difficulty text.
+
+### QA
+- Added motion replay checks and an Editor capture harness. Android QA build uses version code 3. Physical-device input, haptics, upgrade and sustained performance measurements remain pending.
+
+## [1.2.1] - 2026-12-14
+### Fixed
+- Repaired 70 unusable guides and added 55 missing guides in UnifiedCampaign. Preserved the 75 valid guides and all board data.
+- Home, chapter selection, Next and Gallery now use the same campaign clear flags. Completing 200 levels leaves World 8 at 25/25 and opens Chapters for replay. Worlds 7 and 8 reuse existing artwork.
+- Cached validated guide steps per level. Mystery hints use visible features. Off-path search has a 4,000-state and 40 ms budget.
+- Consolidated the first-clear award into one 10-coin update. Preview banks now have separate clear keys. Legacy stage counts remain separate from campaign completion.
+- Kept move history when adding a vine and aligned the displayed rope order with Undo after a deadlock grant.
+
+### QA
+- Added guide preview, repair, validation and regression commands under Tools > Sort Streak > Campaign. CSV reports are written under Builds/Campaign.
+- The test APK includes the QA level jump. Normal release builds omit the jump. Android version code is 2.
+
 ## [1.2.0] - 2026-12-14
 ### Added
 - **Fruit Streak · Sweet Picnic Theme (`Assets/Resources/FruitSwipeArt/`)**:
