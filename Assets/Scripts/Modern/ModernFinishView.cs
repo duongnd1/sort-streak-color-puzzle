@@ -449,9 +449,13 @@ namespace SortStreak.Modern
 
             var fruitCoinSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/FruitHome/game_coin_icon")
                 ?? (reg != null ? reg.GetSprite("clear_progress_reward_coin") : null);
+            var fruitHintSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/PlayHud/play_btn_hint")
+                ?? (reg != null ? reg.GetSprite("clear_progress_reward_hint") : null);
+            var fruitUndoSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/PlayHud/play_btn_undo")
+                ?? (reg != null ? reg.GetSprite("finish_ad_reward_undo") : null);
             CreateTooltipItem(ttRt, -102f, fruitCoinSp, "x150");
-            CreateTooltipItem(ttRt,    0f, reg != null ? reg.GetSprite("clear_progress_reward_hint") : null, "x1");
-            CreateTooltipItem(ttRt,  102f, reg != null ? reg.GetSprite("finish_ad_reward_undo") : null, "x1");
+            CreateTooltipItem(ttRt,    0f, fruitHintSp, "x1");
+            CreateTooltipItem(ttRt,  102f, fruitUndoSp, "x1");
             _cpTooltipGo.SetActive(false);
 
             _cpLabelTmp = CreateTmp("ProgressText", _clearProgressRt, new Vector2(0f, -40f), new Vector2(760f, 44f),

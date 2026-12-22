@@ -483,9 +483,13 @@ namespace SortStreak.Polish
                 }
                 else
                 {
-                    string iconKey = entry.Kind == "hint" ? "finish_ad_reward_hint"
+                    string playHudPath = entry.Kind == "hint" ? "FruitSwipeArt/Sprites/UI/PlayHud/play_btn_hint"
+                        : (entry.Kind == "undo" ? "FruitSwipeArt/Sprites/UI/PlayHud/play_btn_undo"
+                        : "FruitSwipeArt/Sprites/UI/PlayHud/play_btn_rope");
+                    string fallbackKey = entry.Kind == "hint" ? "finish_ad_reward_hint"
                         : (entry.Kind == "undo" ? "finish_ad_reward_undo" : "finish_ad_reward_rope");
-                    if (reg != null) row.Icon.sprite = reg.GetSprite(iconKey);
+                    row.Icon.sprite = GodotThemeCatalog.LoadResourceSprite(playHudPath)
+                        ?? (reg != null ? reg.GetSprite(fallbackKey) : null);
                 }
             }
             if (row.CountTxt != null)

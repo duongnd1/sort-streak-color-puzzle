@@ -86,12 +86,9 @@ namespace SortStreak
 
         private bool apkAudioLoaded;
 
-        private static AudioClip LoadBotanicalAudio(string botanicalName, string backupRel = null)
+        private static AudioClip LoadBotanicalAudio(string botanicalName)
         {
-            var clip = Resources.Load<AudioClip>("BotanicalArt/Audio/" + botanicalName);
-            if (clip == null && !string.IsNullOrEmpty(backupRel))
-                clip = Resources.Load<AudioClip>("ApkAssets/Audio/" + backupRel);
-            return clip;
+            return Resources.Load<AudioClip>("BotanicalArt/Audio/" + botanicalName);
         }
 
         private void Start()
@@ -99,15 +96,15 @@ namespace SortStreak
             AdaptiveFrameRate.EnsureInitialized();
             sound = gameObject.AddComponent<AudioSource>();
             music = gameObject.AddComponent<AudioSource>();
-            buttonTone = LoadBotanicalAudio("sfx_button", "button");
-            var apkMove = LoadBotanicalAudio("sfx_drop", "sfx/juice_move");
-            var apkCollect = LoadBotanicalAudio("sfx_harvest", "sfx/juice_burst");
-            var apkBgm = LoadBotanicalAudio("bgm_garden", "music/bgm1");
-            pickTone = LoadBotanicalAudio("sfx_pick", "sfx/juice_pick");
-            rejectTone = LoadBotanicalAudio("sfx_reject", "sfx/merge_reject");
-            unlockTone = LoadBotanicalAudio("sfx_unlock", "sfx/wood_unlock");
-            iceTone = LoadBotanicalAudio("sfx_ice", "sfx/ice_shatter");
-            winTone = LoadBotanicalAudio("sfx_win", "sfx/level_complete_rich");
+            buttonTone = LoadBotanicalAudio("sfx_button");
+            var apkMove = LoadBotanicalAudio("sfx_drop");
+            var apkCollect = LoadBotanicalAudio("sfx_harvest");
+            var apkBgm = LoadBotanicalAudio("bgm_garden");
+            pickTone = LoadBotanicalAudio("sfx_pick");
+            rejectTone = LoadBotanicalAudio("sfx_reject");
+            unlockTone = LoadBotanicalAudio("sfx_unlock");
+            iceTone = LoadBotanicalAudio("sfx_ice");
+            winTone = LoadBotanicalAudio("sfx_win");
 
             apkAudioLoaded = apkMove != null || apkCollect != null || apkBgm != null;
             moveTone = apkMove != null ? apkMove : MakeTone("Move", new[] { 440f }, 0.08f);

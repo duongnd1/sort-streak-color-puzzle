@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.4.1] - 2026-12-22
+### Added & Changed
+- **100% Clean-Room Original Audio Suite (Zero Copyright Risk)** (`Assets/GameArt/Audio/`, `Assets/Resources/Rank/`, [PolishRegistryBuilder.cs](Assets/Editor/PolishRegistryBuilder.cs)):
+  - Replaced all 112 game audio files (3 original seamless-loop stereo Fruit Picnic BGMs: *Sunny Orchard Morning*, *Sweet Picnic Breeze*, *Golden Berry Sunset* + 109 original SFX covering gameplay, 8-step pentatonic combo scale, wood/ice obstacles, Finish slot-reel/cart/fanfare, 10-step Rank ladder, Bloom Tower, Check-in, and Album) and synced 7 clean Rank SFX to `Assets/Resources/Rank/`.
+  - Removed legacy `Assets/Resources/ApkAssets/Audio/` (~3.5 MB) and its fallback path in [GameScreen.Pages.cs](Assets/Scripts/GameScreen.Pages.cs); automated mobile Vorbis `AudioImporter` optimization (`Streaming` Q=0.60 for BGMs, `DecompressOnLoad` Q=0.70 for SFX).
+  - Verified 0 MD5 collisions against `Assets/assets/audio/`, 0 legacy XMP/ID3 metadata, and 106/106 `AudioService` stem coverage.
+- **Official App Branding** ([ProjectSettings.asset](ProjectSettings/ProjectSettings.asset), [AndroidApkBuilder.cs](Assets/Editor/AndroidApkBuilder.cs)):
+  - Updated `productName` to **`Fruit Streak`**, `companyName` to **`CHP Games`**, and APK output name to `Builds/FruitStreak_v1.4.0_Latest.apk`.
+- **Unified PlayHud Booster Icons** ([GodotFinishAdButton.cs](Assets/Scripts/Polish/GodotFinishAdButton.cs), [ModernFinishView.cs](Assets/Scripts/Modern/ModernFinishView.cs), [ModernPopupsView.cs](Assets/Scripts/Modern/ModernPopupsView.cs)):
+  - Replaced legacy Hint, Undo, and +Rope icons in the Finish Ad slot-reel, Finish 9/9 gift tooltip, and Daily Check-In popup with the official gameplay sprites (`play_btn_hint`, `play_btn_undo`, `play_btn_rope`) alongside `game_coin_icon`.
+
 ## [1.4.0] - 2026-12-22
 ### Added
 - **Bloom Tower (Leo Tháp Quả)** ([BloomTowerCore.cs](Assets/Scripts/Tower/BloomTowerCore.cs), [ModernTowerView.cs](Assets/Scripts/Modern/ModernTowerView.cs)):

@@ -10,7 +10,7 @@ namespace SortStreak.EditorTools
 {
     public static class AndroidApkBuilder
     {
-        private const string DefaultApkRelativePath = "Builds/SortStreak_v1.4.0_Latest.apk";
+        private const string DefaultApkRelativePath = "Builds/FruitStreak_v1.4.0_Latest.apk";
         private const string MainIconPath = "Assets/GameArt/AppIcon/fruit_streak_app_icon.png";
         private const string AdaptiveIconPath = "Assets/GameArt/AppIcon/fruit_streak_app_icon_adaptive.png";
         private const string LoadingSplashPath = "Assets/Resources/FruitSwipeArt/Sprites/UI/Loading/loading_bg.png";
@@ -144,7 +144,8 @@ namespace SortStreak.EditorTools
             AdsConfigSetup.EnsureConfigAssetExists();
             PolishRegistryBuilder.RebuildRegistry();
 
-            // 2. Ensure Android APK target (not AAB) & Min SDK 24 required by Firebase Analytics 24.0.0
+            // 2. Ensure official product name, Android APK target (not AAB) & Min SDK 24 required by Firebase Analytics 24.0.0
+            PlayerSettings.productName = "Fruit Streak";
             if (PlayerSettings.Android.minSdkVersion < AndroidSdkVersions.AndroidApiLevel24)
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             EditorUserBuildSettings.buildAppBundle = false;

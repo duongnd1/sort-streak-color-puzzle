@@ -78,7 +78,11 @@ namespace SortStreak.EditorTools
                 }
             }
 
-            // 4. All 112 AudioClips
+            // 4. Optimize AudioImporters (Vorbis mobile compression) & index all 112 AudioClips
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            OptimizeAudioFolder("Assets/GameArt/Audio");
+            OptimizeAudioFolder("Assets/Resources/Rank");
+
             reg.audioClips.Clear();
             string[] audioGuids = AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/GameArt/Audio" });
             foreach (string guid in audioGuids.OrderBy(g => AssetDatabase.GUIDToAssetPath(g)))
@@ -133,6 +137,46 @@ namespace SortStreak.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log($"[PolishRegistry] Rebuilt cleanly: Shaders={reg.shaders.Count / 2}, SpineEntries={spineGuids.Length}, AudioClips={reg.audioClips.Count}, Sprites={reg.sprites.Count}, Textures={reg.textures.Count}, PrimaryFont={(reg.primaryFont != null ? reg.primaryFont.name : "NULL")}");
+        }
+
+        private static void OptimizeAudioFolder(string rootFolder)
+        {
+            if (!AssetDatabase.IsValidFolder(rootFolder)) return;
+            string[] guids = AssetDatabase.FindAssets("t:AudioClip", new[] { rootFolder });
+            int updated = 0;
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var importer = AssetImporter.GetAtPath(path) as AudioImporter;
+                if (importer == null) continue;
+                bool isBgm = path.Replace('\\', '/').Contains("/music/")
+                    || Path.GetFileNameWithoutExtension(path).StartsWith("bgm");
+
+                bool dirty = false;
+                var settings = importer.defaultSampleSettings;
+                var desiredLoad = isBgm ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
+                var desiredFmt = AudioCompressionFormat.Vorbis;
+                float desiredQuality = isBgm ? 0.60f : 0.70f;
+
+                if (settings.loadType != desiredLoad) { settings.loadType = desiredLoad; dirty = true; }
+                if (settings.compressionFormat != desiredFmt) { settings.compressionFormat = desiredFmt; dirty = true; }
+                if (Mathf.Abs(settings.quality - desiredQuality) > 0.02f) { settings.quality = desiredQuality; dirty = true; }
+                if (settings.sampleRateSetting != AudioSampleRateSetting.PreserveSampleRate)
+                {
+                    settings.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+                    dirty = true;
+                }
+                if (importer.loadInBackground != isBgm) { importer.loadInBackground = isBgm; dirty = true; }
+
+                if (dirty)
+                {
+                    importer.defaultSampleSettings = settings;
+                    importer.SaveAndReimport();
+                    updated++;
+                }
+            }
+            if (updated > 0)
+                Debug.Log($"[PolishRegistry] Optimized {updated} AudioImporters in {rootFolder} (Vorbis mobile preset).");
         }
     }
 }

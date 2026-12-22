@@ -406,91 +406,91 @@ MonoBehaviour:
     skeletonData: {fileID: 11400000, guid: 360f86fb10c7f364a9ee83900a0dbe02, type: 2}
   audioClips:
   - key: button
-    clip: {fileID: 8300000, guid: 663ac3060e60d9f499771ec631491eae, type: 3}
+    clip: {fileID: 8300000, guid: 6ebe25eb71d644f43b982c64191bf336, type: 3}
   - key: check_confirm
-    clip: {fileID: 8300000, guid: 399ca6263a224a14db6ad478d9e6ffab, type: 3}
+    clip: {fileID: 8300000, guid: 8909d211715699046b0fe19b69fd2650, type: 3}
   - key: hero_reveal
-    clip: {fileID: 8300000, guid: 4949c73589ff35146ae898e9bdec89a7, type: 3}
+    clip: {fileID: 8300000, guid: 5623d7835833e124d9916d04a2fd66c3, type: 3}
   - key: bgm1
-    clip: {fileID: 8300000, guid: 5e61ac69f188561429e4f15945a0fb75, type: 3}
+    clip: {fileID: 8300000, guid: e8e4e4ce916f2d141a81415c9061735e, type: 3}
   - key: bgm2
-    clip: {fileID: 8300000, guid: 9fafe028649feb145b755c627ca1d12d, type: 3}
+    clip: {fileID: 8300000, guid: a0baa44f8debca74d8a628ef95f55034, type: 3}
   - key: bgm3
-    clip: {fileID: 8300000, guid: 2979f62271593f941ba849deaf1867fa, type: 3}
+    clip: {fileID: 8300000, guid: 269e80b975b74be4a8dab3cb50477ee1, type: 3}
   - key: reward_reveal
-    clip: {fileID: 8300000, guid: 4e6b12c866a725f42a0adf05fa754c14, type: 3}
+    clip: {fileID: 8300000, guid: fdad6e4c52f5bba41ad2ad4972f37a0f, type: 3}
   - key: bonus_hammer_swing
-    clip: {fileID: 8300000, guid: db8a439c38736524ab7662db86d66e1b, type: 3}
+    clip: {fileID: 8300000, guid: 7518908d272b3df4fafd3fbe9bee6841, type: 3}
   - key: bonus_pig_shatter
-    clip: {fileID: 8300000, guid: e942068b11f6d504eb4d75464f15b4d1, type: 3}
+    clip: {fileID: 8300000, guid: 289ffdce3c1c3e44fbf67365cc17c718, type: 3}
   - key: btn_click_2
-    clip: {fileID: 8300000, guid: 24b7bea810c69bd4aa08524a60d951c8, type: 3}
+    clip: {fileID: 8300000, guid: 3d6024c78e49ec540a7cb0b330cc2b49, type: 3}
   - key: checkin_celebration_phrase
-    clip: {fileID: 8300000, guid: 7dd3fc4d2b04c8f4aaddeb2e56300878, type: 3}
+    clip: {fileID: 8300000, guid: a3bebc09654c8ca4b92216ed8f9e957f, type: 3}
   - key: checkin_confetti
-    clip: {fileID: 8300000, guid: c4cf05f4a680a8b4f81ea5510c893181, type: 3}
+    clip: {fileID: 8300000, guid: 8e5248c6ae935b34f817d429c5e3325f, type: 3}
   - key: checkin_gift_open
-    clip: {fileID: 8300000, guid: b414b2bcf8ad3e4429555675d95a4a6d, type: 3}
+    clip: {fileID: 8300000, guid: c09de7850cb7b3841b290ded00296626, type: 3}
   - key: checkin_settle
-    clip: {fileID: 8300000, guid: 41d2d2d814075d44f946d97a49b3c72f, type: 3}
+    clip: {fileID: 8300000, guid: 3510978786f72f8489aca8b23f38c3a8, type: 3}
   - key: checkin_transform
-    clip: {fileID: 8300000, guid: 60937bad83e7be2489b277f01209587b, type: 3}
+    clip: {fileID: 8300000, guid: 2e5916cdb3b0a5f42a27db4e09525e27, type: 3}
   - key: coin_fly
-    clip: {fileID: 8300000, guid: 8c851d276d885b049a1bd3db8351885a, type: 3}
+    clip: {fileID: 8300000, guid: e4f6e36648ad00a458b31f0b01f2cdc8, type: 3}
   - key: combo_amazing
-    clip: {fileID: 8300000, guid: a1413a78a53a6d8479ad91e2dad1822a, type: 3}
+    clip: {fileID: 8300000, guid: 52d844542414ce14f865a760c52d6539, type: 3}
   - key: combo_excellent
-    clip: {fileID: 8300000, guid: 5b8ab1dae005c8f4ab29d0ae5dcf77a9, type: 3}
+    clip: {fileID: 8300000, guid: f7396c394971eb546b48cb6e3032a327, type: 3}
   - key: combo_great
-    clip: {fileID: 8300000, guid: 0b4e8c2f17968f1449b1ca148cfe0ccb, type: 3}
+    clip: {fileID: 8300000, guid: d2c51659492c97a4b8a53bf6a95100dd, type: 3}
   - key: combo_incredible
-    clip: {fileID: 8300000, guid: 38930b221fcecc541aa2fc3e7ce6ef31, type: 3}
+    clip: {fileID: 8300000, guid: 427886c156eaa2d409b772d49a9609f0, type: 3}
   - key: combo_legendary
-    clip: {fileID: 8300000, guid: 08e2f9c99fa58c9458c7b536651cf3c8, type: 3}
+    clip: {fileID: 8300000, guid: 085f4036f70ba5549b2164b817558320, type: 3}
   - key: combo_nice
-    clip: {fileID: 8300000, guid: f3b498705c2440b4baf763e13b44db9b, type: 3}
+    clip: {fileID: 8300000, guid: bed2d5359a02aff4aaf592c5b5f82e79, type: 3}
   - key: combo_set1_level1
-    clip: {fileID: 8300000, guid: 4038f6f9d47614547b23dae0255db68d, type: 3}
+    clip: {fileID: 8300000, guid: bc237b2bdad44734a8fb970202d05e33, type: 3}
   - key: combo_set1_level2
-    clip: {fileID: 8300000, guid: bb65f432a10e2b94caa929ba4b603484, type: 3}
+    clip: {fileID: 8300000, guid: d3498e92e020a8c4b84b5417d8a94875, type: 3}
   - key: combo_set1_level3
-    clip: {fileID: 8300000, guid: 1588abe3bf734e24a98d1e17444026a6, type: 3}
+    clip: {fileID: 8300000, guid: cd7fc8090b0ad2b4a8ca04331cb28df2, type: 3}
   - key: combo_set1_level4
-    clip: {fileID: 8300000, guid: 37ae579c53023684396b95bcf69c34a9, type: 3}
+    clip: {fileID: 8300000, guid: 3bc1a0952a07dc543842522489e03231, type: 3}
   - key: combo_set1_level5
-    clip: {fileID: 8300000, guid: e1e7f6602aed7714eb85d6a49e2f5f92, type: 3}
+    clip: {fileID: 8300000, guid: 4c1d1a0afd950a649a6740e37f3ff216, type: 3}
   - key: combo_set1_level6
-    clip: {fileID: 8300000, guid: 20956dadce96c3346b64c9c270fed8a8, type: 3}
+    clip: {fileID: 8300000, guid: 713651f67a2b4f3449f1597fe383e5ec, type: 3}
   - key: combo_set1_level7
-    clip: {fileID: 8300000, guid: 36a797e7aa3f19744978a502380049f6, type: 3}
+    clip: {fileID: 8300000, guid: 6c3ca27a84620b848876b643832b3206, type: 3}
   - key: combo_set1_level8
-    clip: {fileID: 8300000, guid: 4e48c9feb5f928c4c9b8a1728acb81a7, type: 3}
+    clip: {fileID: 8300000, guid: 172df522f7357be47922258d300c15c8, type: 3}
   - key: combo_unstoppable
-    clip: {fileID: 8300000, guid: 25b4a993205f2a64dad5f32ff046b443, type: 3}
+    clip: {fileID: 8300000, guid: 0ad65d3b374d1094e8d77d22c4c4c3b0, type: 3}
   - key: daily_first_win_stamp
-    clip: {fileID: 8300000, guid: d16cab6a0d2f6a34ea4640e075c13127, type: 3}
+    clip: {fileID: 8300000, guid: e1ee00c5de3ed0b43bb419da22270de4, type: 3}
   - key: empty_rope_applaud
-    clip: {fileID: 8300000, guid: e05d248667130434eb56810e554f35e1, type: 3}
+    clip: {fileID: 8300000, guid: 09acd881cb063594496dcc5eaadc8e4a, type: 3}
   - key: empty_rope_light
-    clip: {fileID: 8300000, guid: d7d1a90965469454ba167fc8afe2d6cc, type: 3}
+    clip: {fileID: 8300000, guid: 7201231319c45e34d889caea41800c35, type: 3}
   - key: finish_ad_reward_btn
-    clip: {fileID: 8300000, guid: 66143cab00652e44c9458405bacff98d, type: 3}
+    clip: {fileID: 8300000, guid: fcd3c4c23486f934c9c397b2c7c20608, type: 3}
   - key: finish_ad_reward_btn_edited
-    clip: {fileID: 8300000, guid: c9095c3bf4b3bba4bb77a34370419c05, type: 3}
+    clip: {fileID: 8300000, guid: 0d876ebdb6f3f1749ac1cb223592a39a, type: 3}
   - key: finish_cart_appear
-    clip: {fileID: 8300000, guid: 279bbfaee666ec640b10eebbc1502285, type: 3}
+    clip: {fileID: 8300000, guid: 762b2f7b32cc27d4083097b6987f9e6f, type: 3}
   - key: finish_cart_appear_iterated
-    clip: {fileID: 8300000, guid: 3c70d67f4c16ce94f81349ffd6ef5eff, type: 3}
+    clip: {fileID: 8300000, guid: 05d755dcaf345de4ca9ab819a952776e, type: 3}
   - key: finish_cart_exit
-    clip: {fileID: 8300000, guid: 9bb47c88bd4fb034cb746ccb9aca8261, type: 3}
+    clip: {fileID: 8300000, guid: f67a97923f25a1240ba18ac0df70421d, type: 3}
   - key: finish_data_steps
-    clip: {fileID: 8300000, guid: 6ee4c1e336e8f114d822dde60f898e74, type: 3}
+    clip: {fileID: 8300000, guid: 9c659a157b30dbd48901586c69e9f33b, type: 3}
   - key: finish_data_streak
-    clip: {fileID: 8300000, guid: b6f480ff9a463d24fb1be659d2b994a6, type: 3}
+    clip: {fileID: 8300000, guid: 9173d45feded28b49a8c742ec1575ca2, type: 3}
   - key: finish_data_time
-    clip: {fileID: 8300000, guid: 768aa9492c86e7a47a52034b039c4719, type: 3}
+    clip: {fileID: 8300000, guid: 9fdd5214c1fbf5147a89ec074ee8d1b5, type: 3}
   - key: finish_reward
-    clip: {fileID: 8300000, guid: 06be176d340e6e04ba1493074c47096f, type: 3}
+    clip: {fileID: 8300000, guid: 04819266a75976349ada8fc4873f32d9, type: 3}
   - key: first_link_full_bloom
     clip: {fileID: 8300000, guid: 8a7dbf8a50c698148ab3d56c1a43df26, type: 3}
   - key: first_link_nice_link
@@ -500,135 +500,135 @@ MonoBehaviour:
   - key: first_link_smart_move
     clip: {fileID: 8300000, guid: c0227ead6563dc943a12e2de2333b0d7, type: 3}
   - key: flower_rope_streak
-    clip: {fileID: 8300000, guid: ebd57346816cb204d9d14a62403559ab, type: 3}
+    clip: {fileID: 8300000, guid: 0595a39ba42d6884d9111dc7d6727033, type: 3}
   - key: frozen_drag_blocked
-    clip: {fileID: 8300000, guid: 3fa1d7763bba52c46916b22fdbb3e2e3, type: 3}
+    clip: {fileID: 8300000, guid: f4db08d639a8b9e4bb521ed620ad665c, type: 3}
   - key: game_completed
-    clip: {fileID: 8300000, guid: 9944fa4663b177644bccb1b0e9f266be, type: 3}
+    clip: {fileID: 8300000, guid: 0f11ac79426d41a4db4ebe911386f52a, type: 3}
   - key: hard_banner_open
-    clip: {fileID: 8300000, guid: 5650cd111fa87a048af43021c425e8ad, type: 3}
+    clip: {fileID: 8300000, guid: 98c7d7cae8f7c5a44928329fa6f5bceb, type: 3}
   - key: hard_theme_intro
-    clip: {fileID: 8300000, guid: ff788a77646521a4fbce649efe318acb, type: 3}
+    clip: {fileID: 8300000, guid: af50d6b3abcccca40a0318f40804bea5, type: 3}
   - key: ice_shatter
-    clip: {fileID: 8300000, guid: 42fcaa7faed4d6942814477ba4eec01b, type: 3}
+    clip: {fileID: 8300000, guid: c7404c4600ceccc4db4980f2fd7ea597, type: 3}
   - key: iq_genius_feedback
-    clip: {fileID: 8300000, guid: a3fead38f42d2694fbce3db573ae3d7e, type: 3}
+    clip: {fileID: 8300000, guid: 756db1afa26feb14eb2c8aca6d46ea2f, type: 3}
   - key: juice_burst
-    clip: {fileID: 8300000, guid: ad13a6855455c59429ade2ae70cacf09, type: 3}
+    clip: {fileID: 8300000, guid: 060ed11c9ce48c14b8b7dc3a3e0500b4, type: 3}
   - key: juice_burst_set1
-    clip: {fileID: 8300000, guid: 009d9c5ac8e523049b49573b26ba3230, type: 3}
+    clip: {fileID: 8300000, guid: 2be92936ee55d654399ca2aa422c84f7, type: 3}
   - key: juice_dead
-    clip: {fileID: 8300000, guid: 9c6f0337c84466d438d87016d0ef1f42, type: 3}
+    clip: {fileID: 8300000, guid: 3c4f04658a276074389a1a36b44d64ef, type: 3}
   - key: juice_merge_set1
-    clip: {fileID: 8300000, guid: 171b14115dd70b14ea3f7fdc98e0292e, type: 3}
+    clip: {fileID: 8300000, guid: dacd86fd4c46c6640a055ae51743dfdf, type: 3}
   - key: juice_merge_set2
-    clip: {fileID: 8300000, guid: b3a9413a9def31c4ea426e5e45001036, type: 3}
+    clip: {fileID: 8300000, guid: 2fb79183d17672d4481236c7c4d5c906, type: 3}
   - key: juice_move
-    clip: {fileID: 8300000, guid: f2a2f0ba1b8906c4d8db1d94dde09bb3, type: 3}
+    clip: {fileID: 8300000, guid: dfd9a911cce36844a94dd253bf1a008b, type: 3}
   - key: juice_pick
-    clip: {fileID: 8300000, guid: cc13239071d6ecf47810c042a0379afa, type: 3}
+    clip: {fileID: 8300000, guid: 58c1ab42f77737f4b82227b9b866be2d, type: 3}
   - key: juice_quota
-    clip: {fileID: 8300000, guid: 62f279bb0fa3a2b4bbe008de5fda71d7, type: 3}
+    clip: {fileID: 8300000, guid: 40cc36ec9aca8e140beab8acacd640f8, type: 3}
   - key: juice_slam_1
-    clip: {fileID: 8300000, guid: ea6d94aca572d7841a39f9259ef49680, type: 3}
+    clip: {fileID: 8300000, guid: abe2aa954981b914dbab182290bf538a, type: 3}
   - key: juice_slam_2
-    clip: {fileID: 8300000, guid: 659afe628b990dc48880971060326c26, type: 3}
+    clip: {fileID: 8300000, guid: 488b19228c61d0443b3fbe98deddb39c, type: 3}
   - key: juice_slam_3
-    clip: {fileID: 8300000, guid: 9ee479a093f1dde42a529859a4f0b301, type: 3}
+    clip: {fileID: 8300000, guid: df011d13d04a3e4459b654d1cbd0cee0, type: 3}
   - key: juice_slam_4
-    clip: {fileID: 8300000, guid: d56e8228cb1dee64fa30e79470a729f6, type: 3}
+    clip: {fileID: 8300000, guid: ef0fe4755f89d6b4ab33b8e10fcd3135, type: 3}
   - key: juice_slam_5
-    clip: {fileID: 8300000, guid: 440d75b5277640b48a168291098f6bcb, type: 3}
+    clip: {fileID: 8300000, guid: 5404190c9bf79e54891acb4c7a8d8afe, type: 3}
   - key: juice_whoosh
-    clip: {fileID: 8300000, guid: c3f9b4877de7ff3418f8b8bf6c5bcaa4, type: 3}
+    clip: {fileID: 8300000, guid: de431fc804d49e74897c418cbb34e3f0, type: 3}
   - key: level_complete_rich
-    clip: {fileID: 8300000, guid: 9fb581589738f6040a2ab7a325a86629, type: 3}
+    clip: {fileID: 8300000, guid: f75501424b81a2d4b9952f2764149ffa, type: 3}
   - key: level_complete_simple
-    clip: {fileID: 8300000, guid: 8df498d5350c73e438141b856ec4c49c, type: 3}
+    clip: {fileID: 8300000, guid: cb112c3a09788724bb8f1fe3f886d930, type: 3}
   - key: long_link_horn
-    clip: {fileID: 8300000, guid: 8641816ee6873b549ad7100ff349256e, type: 3}
+    clip: {fileID: 8300000, guid: e598d3344aac9d545a601c29b4086ac5, type: 3}
   - key: long_link_rainbow
-    clip: {fileID: 8300000, guid: 0c1aba300906dc64497ca361181b7eaf, type: 3}
+    clip: {fileID: 8300000, guid: 70d6ad5fa81ad5b46938ffdd6b8f7f6f, type: 3}
   - key: long_link_seed
-    clip: {fileID: 8300000, guid: f59e980dfb271cd47a03837c63fb7d8b, type: 3}
+    clip: {fileID: 8300000, guid: d79d45c8eea484940b2af2c9c1b8f00a, type: 3}
   - key: merge_reject
-    clip: {fileID: 8300000, guid: 80f81a0ca9791cb4bb37998d93164219, type: 3}
+    clip: {fileID: 8300000, guid: 794f945b3c8856043822a42a316b9112, type: 3}
   - key: outerloop_chapter_bg_claim
-    clip: {fileID: 8300000, guid: 9f0c486de73902d439573252a4c07cac, type: 3}
+    clip: {fileID: 8300000, guid: 37f8a454369591847a5b3e3b4b1be1ec, type: 3}
   - key: outerloop_chapter_bg_unlock
-    clip: {fileID: 8300000, guid: fc91db380d0c69f4094ae49a9fbdd3cf, type: 3}
+    clip: {fileID: 8300000, guid: 9e412a3063dfced43877ca93970326d5, type: 3}
   - key: outerloop_pieces_unlock
-    clip: {fileID: 8300000, guid: 7fbeebcae5e628947b3416a05de24a7c, type: 3}
+    clip: {fileID: 8300000, guid: b7080bbe7f248644799a26b148d9b137, type: 3}
   - key: prop_reward_arrive
-    clip: {fileID: 8300000, guid: 2667195b29102af48a46e26a3751debb, type: 3}
+    clip: {fileID: 8300000, guid: 0c9129e2ca3f5cd4d8bd5e74f37fc7f1, type: 3}
   - key: PuzzleLinkEmoji2
-    clip: {fileID: 8300000, guid: 99a5ca7e8adb5a14981d4931b3296ced, type: 3}
+    clip: {fileID: 8300000, guid: 231c5a7d1d281454589786e558dbaa0e, type: 3}
   - key: PuzzleLinkEmoji3
-    clip: {fileID: 8300000, guid: c1aa1202e04ccdf4893bdb809cd6a1ad, type: 3}
+    clip: {fileID: 8300000, guid: a170e884d0b468940a7f89dfbbb5df12, type: 3}
   - key: PuzzleLinkEmoji5
-    clip: {fileID: 8300000, guid: 7a8e1808a39b6dd4785cd2101c271c1a, type: 3}
+    clip: {fileID: 8300000, guid: c9033af025ac3454aa16315f18ff0e49, type: 3}
   - key: rank_collect
-    clip: {fileID: 8300000, guid: 55ddfca16cda8f540bdf521d2c0cca7a, type: 3}
+    clip: {fileID: 8300000, guid: e44441ada2ff4ff44827f696dbf8246f, type: 3}
   - key: rank_item_exp1_expand
-    clip: {fileID: 8300000, guid: 65f24f14b8933194b81b3ffdf5caff23, type: 3}
+    clip: {fileID: 8300000, guid: dcbbdc72e75898f43be796bfee00dd5b, type: 3}
   - key: rank_item_exp1_shrink
-    clip: {fileID: 8300000, guid: 98f23507ecba15849a1a154297f22dd3, type: 3}
+    clip: {fileID: 8300000, guid: b6ec50d711f98c94081e0df3d9f11ec4, type: 3}
   - key: rank_level_down
-    clip: {fileID: 8300000, guid: 82d25f6bf3b52dd40ac63cbf943b6f28, type: 3}
+    clip: {fileID: 8300000, guid: 00e1b9036a088a349b7096daff9cbf06, type: 3}
   - key: rank_level_unchange
-    clip: {fileID: 8300000, guid: 154b5c60855ef6540b72cafa23a777a4, type: 3}
+    clip: {fileID: 8300000, guid: fc90df11bd1467b46aeadd35eb6d8b7d, type: 3}
   - key: rank_level_up
-    clip: {fileID: 8300000, guid: 13c652f896cc7cc40b65ce15bad1ecb4, type: 3}
+    clip: {fileID: 8300000, guid: 2f8f33a2c44fcf042b4bcf6099b0af03, type: 3}
   - key: rank_like_vote
-    clip: {fileID: 8300000, guid: ebb1892019f68a14ead1c2a1a6c8862e, type: 3}
+    clip: {fileID: 8300000, guid: 2f868c2bf94f40342a93729ab8a221bd, type: 3}
   - key: rank_over_item_level_1
-    clip: {fileID: 8300000, guid: 609517916553531479238c34dfbbf13b, type: 3}
+    clip: {fileID: 8300000, guid: 38aa567695b92a54180149b72e2d9cdb, type: 3}
   - key: rank_over_item_level_10
-    clip: {fileID: 8300000, guid: 67804ddff2faa2c4ea47015f657fe8cc, type: 3}
+    clip: {fileID: 8300000, guid: 95bcc747e7eaf264f864acfe10a69b68, type: 3}
   - key: rank_over_item_level_2
-    clip: {fileID: 8300000, guid: 8f2de98eea9e79543a9c095481884a20, type: 3}
+    clip: {fileID: 8300000, guid: d8166c20daa5ede47bc69549d00eab27, type: 3}
   - key: rank_over_item_level_3
-    clip: {fileID: 8300000, guid: 4bf52c79e9e8b2c48b8ce3921fe9ed63, type: 3}
+    clip: {fileID: 8300000, guid: fb0e3c65f48afce47aa988dc99bb6697, type: 3}
   - key: rank_over_item_level_4
-    clip: {fileID: 8300000, guid: d85d5c2226ad2fb4382cbe13b8e658d6, type: 3}
+    clip: {fileID: 8300000, guid: 297f7a2ee2c46a84f81a389b4b078a29, type: 3}
   - key: rank_over_item_level_5
-    clip: {fileID: 8300000, guid: 552365d9072426b419c9bfec11978da8, type: 3}
+    clip: {fileID: 8300000, guid: 5f51314d0e82ca84d8dd7f470bb71032, type: 3}
   - key: rank_over_item_level_6
-    clip: {fileID: 8300000, guid: c4d6abcde86045944bec5dc1dc4f66d3, type: 3}
+    clip: {fileID: 8300000, guid: 5cdb3f4d68210a646a322ce443cdd211, type: 3}
   - key: rank_over_item_level_7
-    clip: {fileID: 8300000, guid: d566f47b164f3dd47969451d4753566d, type: 3}
+    clip: {fileID: 8300000, guid: 84403dd1705643144ae52fc25c344a2d, type: 3}
   - key: rank_over_item_level_8
-    clip: {fileID: 8300000, guid: 4313ce2fdf12b7348870c761a66ae02d, type: 3}
+    clip: {fileID: 8300000, guid: 9ef646bb8c0c6f241a5f1d3f63034e28, type: 3}
   - key: rank_over_item_level_9
-    clip: {fileID: 8300000, guid: f4b89d1282ddf5348b433b113d9ff6c8, type: 3}
+    clip: {fileID: 8300000, guid: af3d69b90d187974f8b780ab1372afde, type: 3}
   - key: rank_rise_touch_target_rank
-    clip: {fileID: 8300000, guid: 766d3776697949e4197f2c8094c5d15c, type: 3}
+    clip: {fileID: 8300000, guid: cb93987760a49f4418a25744856aeabc, type: 3}
   - key: rank_up_animation
-    clip: {fileID: 8300000, guid: ca6d9ab25afdd894e9b4056f302a2384, type: 3}
+    clip: {fileID: 8300000, guid: 74797469e2adedf46b6f89fcdcd3b3b8, type: 3}
   - key: rankfinish_rise_begin
-    clip: {fileID: 8300000, guid: 69e21fd91222d904aa68c5177fd48d8d, type: 3}
+    clip: {fileID: 8300000, guid: d7d1172349d8a7c49b462cf63ba5ad7c, type: 3}
   - key: rankfinish_rise_down
-    clip: {fileID: 8300000, guid: c1f755ebff5fb9d4ba18af7fca63abf4, type: 3}
+    clip: {fileID: 8300000, guid: 238022c82b637db44b64a2374aee6317, type: 3}
   - key: smart_move
-    clip: {fileID: 8300000, guid: 3fd00cdf8cb30ab42859b8d47bad46bb, type: 3}
+    clip: {fileID: 8300000, guid: 89b1c8d791f8f204887c923edd0e6646, type: 3}
   - key: special_challenge_chest_fly
-    clip: {fileID: 8300000, guid: 850a4384fecd2ce44a88f6957f83d1f2, type: 3}
+    clip: {fileID: 8300000, guid: 8a7a4522ce9826d41b6262e3b44c2466, type: 3}
   - key: special_challenge_chest_open
-    clip: {fileID: 8300000, guid: 60c6d0acc90a36646a45411f52fd00c9, type: 3}
+    clip: {fileID: 8300000, guid: 01ef15fe20b4901428f8cc851896d752, type: 3}
   - key: special_level_banner_appear
-    clip: {fileID: 8300000, guid: 33e6fad1f10ffbe48a9950a3307a13fa, type: 3}
+    clip: {fileID: 8300000, guid: d7d5589b45f131b43ab9162caec69c59, type: 3}
   - key: start_petals
-    clip: {fileID: 8300000, guid: dd5e1610f68016442bb532f38c1b3bc1, type: 3}
+    clip: {fileID: 8300000, guid: 03d47ccdf00c23c4aad6a0fa588a6323, type: 3}
   - key: tower_fail
-    clip: {fileID: 8300000, guid: b29940c7e419ccd4f8de6445482a1107, type: 3}
+    clip: {fileID: 8300000, guid: 544c41c0c5b1358468940abd7181668e, type: 3}
   - key: tower_top
-    clip: {fileID: 8300000, guid: 553e9633203bf274f95790f278795a28, type: 3}
+    clip: {fileID: 8300000, guid: b0f594add423f2f4396fa7ad195a2b8b, type: 3}
   - key: tower_touch_reward
-    clip: {fileID: 8300000, guid: 38902e928e0ef374fae5d64bfa90d7e9, type: 3}
+    clip: {fileID: 8300000, guid: bc34f9a08300d0441a7887f29dd9852b, type: 3}
   - key: wood_break
-    clip: {fileID: 8300000, guid: 34ef36897171b7a409ccbc6b1141f082, type: 3}
+    clip: {fileID: 8300000, guid: f3c142179d7f6ad4f948dc9b00f8fbb5, type: 3}
   - key: wood_unlock
-    clip: {fileID: 8300000, guid: afb22058d149afd49bc5daf23f51febe, type: 3}
+    clip: {fileID: 8300000, guid: d96250873bef34348a0a2dccc118bc91, type: 3}
   sprites:
   - key: Sprites/avatar_select_country_bg
     sprite: {fileID: 21300000, guid: 04b6b1fb8e8ad0949b7b145ee342b60d, type: 3}

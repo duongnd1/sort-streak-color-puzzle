@@ -891,8 +891,10 @@ namespace SortStreak.Modern
             _modalBody.text = GodotLocalization.Tr($"DAILY_CHECKIN_DAY_{day + 1}_HINT",
                 GodotLocalization.TrFmt("DAILY_CHECKIN_DAY_LABEL", day + 1));
 
-            var coinSp = GodotThemeCatalog.GetThemeUiSprite(_theme, "game_coin_icon", "FruitSwipeArt/Sprites/UI/coin");
-            var ropeSp = GodotThemeCatalog.GetThemeUiSprite(_theme, "prop_btn_rope", "FruitSwipeArt/Sprites/UI/booster_rope");
+            var coinSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/FruitHome/game_coin_icon")
+                ?? GodotThemeCatalog.GetThemeUiSprite(_theme, "game_coin_icon", "FruitSwipeArt/Sprites/UI/coin");
+            var ropeSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/PlayHud/play_btn_rope")
+                ?? GodotThemeCatalog.GetThemeUiSprite(_theme, "prop_btn_rope", "FruitSwipeArt/Sprites/UI/booster_rope");
             var checkSp = GodotThemeCatalog.GetThemeUiSprite(_theme, "daily_first_win_checkin_day_check", "FruitSwipeArt/Sprites/UI/mark_tick");
             var tileSp = GodotThemeCatalog.GetGodotSprite("daily_first_win_checkin_day_idle", "common_dialog_card_bg_blue_9");
 
