@@ -8,6 +8,7 @@ Shader "SortStreak/RopeDeformAA"
         _WeightBlend ("Weight Blend", Range(0, 1)) = 0.0
         _SampleUvBounds ("Sample UV Bounds (minU,minV,maxU,maxV)", Vector) = (0, 0, 1, 1)
         _UnrollProgress ("Unroll Progress", Range(0, 1)) = 1.0
+        _SmoothSpanV ("Smooth Single Span V", Range(0, 1)) = 0.0
     }
 
     SubShader
@@ -45,6 +46,7 @@ Shader "SortStreak/RopeDeformAA"
             float4 _FixedControls[4];
             float4 _SampleUvBounds;
             float _UnrollProgress;
+            float _SmoothSpanV;
 
             struct appdata
             {
@@ -135,14 +137,21 @@ Shader "SortStreak/RopeDeformAA"
                 for (int s = 0; s < TAPS; s++)
                 {
                     float2 rawUv = baseUv + du * (float)s;
+                    float vSample = _SmoothSpanV > 0.5 ? saturate(rawUv.y) : frac(rawUv.y);
                     float2 suv = float2(
                         lerp(_SampleUvBounds.x, _SampleUvBounds.z, saturate(rawUv.x)),
-                        lerp(_SampleUvBounds.y, _SampleUvBounds.w, frac(rawUv.y)));
+                        lerp(_SampleUvBounds.y, _SampleUvBounds.w, vSample));
                     float4 sc = tex2D(_MainTex, suv);
                     acc += float4(sc.rgb * sc.a, sc.a);
                 }
                 acc /= (float)TAPS;
                 float3 rgb = acc.a > 0.00001 ? (acc.rgb / acc.a) : float3(1.0, 1.0, 1.0);
+                // Subtle continuous satin sheen for smooth single-span ribbons (zero periodic bands)
+                if (_SmoothSpanV > 0.5)
+                {
+                    float sheen = 1.0 + 0.03 * sin(i.normY * 3.14159265);
+                    rgb = saturate(rgb * sheen);
+                }
                 return fixed4(rgb, acc.a) * i.color;
             }
             ENDCG

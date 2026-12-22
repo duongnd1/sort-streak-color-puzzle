@@ -111,8 +111,16 @@ namespace SortStreak.Polish
             if (theme != BoardVisualTheme.FruitSwipeArt || _fruitThemePrewarmed) return;
             _fruitThemePrewarmed = true;
             for (int i = 0; i < FruitSwipeFruitPaths.Length; i++) LoadResourceSprite(FruitSwipeFruitPaths[i]);
-            for (int i = 0; i < FruitSwipeBasketPaths.Length; i++) LoadResourceSprite(FruitSwipeBasketPaths[i]);
+            for (int i = 0; i < FruitSwipeBasketPaths.Length; i++)
+            {
+                LoadResourceSprite(FruitSwipeBasketPaths[i]);
+                GetHarvestSprite(i, theme);
+            }
             LoadResourceSprite("FruitSwipeArt/Sprites/Baskets/basket_park");
+            LoadResourceSprite("FruitSwipeArt/Sprites/UI/Finish/fruit_cart_body");
+            LoadResourceSprite("FruitSwipeArt/Sprites/UI/Finish/fruit_cart_wheel");
+            LoadResourceSprite("FruitSwipeArt/Sprites/UI/Finish/fruit_cart_grass");
+            LoadResourceSprite("FruitSwipeArt/Sprites/UI/Finish/iq_genius_fruit");
             for (int i = 0; i < FruitRibbonTokens.Length; i++)
             {
                 string t = FruitRibbonTokens[i];
@@ -125,8 +133,7 @@ namespace SortStreak.Polish
             LoadResourceSprite("FruitSwipeArt/Sprites/Ropes/ribbon_park_bottom");
             LoadResourceSprite("FruitSwipeArt/Sprites/Mechanics/mystery_gift_pink");
             LoadResourceSprite("FruitSwipeArt/Sprites/Mechanics/wood_crate_shutter");
-            LoadResourceSprite("FruitSwipeArt/Sprites/Mechanics/ice_block_overlay");
-            LoadResourceSprite("FruitSwipeArt/Sprites/UI/bg_board_picnic");
+            GetBoardBackgroundSprite(theme);
             LoadResourceSprite("FruitSwipeArt/Sprites/UI/bg_home_sky_meadow");
         }
 
@@ -216,6 +223,20 @@ namespace SortStreak.Polish
             return GetGodotSprite("Sprites/juice_sort/pot_" + token, "pot_" + token);
         }
 
+        public static Sprite GetHarvestSprite(int colorIdx, BoardVisualTheme theme)
+        {
+            if (colorIdx >= 0)
+            {
+                // The filenames use a different colour order from the game.
+                string path = FruitSwipeBasketPaths[colorIdx % FruitSwipeBasketPaths.Length];
+                var full = theme == BoardVisualTheme.FruitSwipeArt
+                    ? LoadResourceSprite(path.Replace("basket_", "basket_full_"))
+                    : GetGodotSprite("Sprites/juice_sort/bonsai_" + TokenForColor(colorIdx));
+                if (full != null) return full;
+            }
+            return GetPotSprite(colorIdx, false, theme) ?? GetFlowerSprite(colorIdx, theme);
+        }
+
         public static Texture2D GetRopeMidTexture(int targetColorIdx, BoardVisualTheme theme = BoardVisualTheme.GodotFlower)
         {
             if (theme == BoardVisualTheme.FruitSwipeArt)
@@ -238,9 +259,9 @@ namespace SortStreak.Polish
         public static Vector4 GetRopeSampleUvBounds(BoardVisualTheme theme = BoardVisualTheme.GodotFlower)
         {
             // Godot rope_*_mid.png is 60x88 with opaque body in top 76 rows (Unity V in [12/88 = 0.136 .. 1.0])
-            // FruitSwipeArt ribbon_*_mid.png is 87x118 fully opaque vertically
+            // FruitSwipeArt ribbon_*_mid.png is 87x118 smooth satin: V=[0.03..0.92] gives continuous silk body matching bottom cap RGB!
             return theme == BoardVisualTheme.FruitSwipeArt
-                ? new Vector4(0.02f, 0.04f, 0.98f, 0.96f)
+                ? new Vector4(0.018f, 0.03f, 0.982f, 0.92f)
                 : new Vector4(0.0f, 0.16f, 1.0f, 0.98f);
         }
 
@@ -272,10 +293,11 @@ namespace SortStreak.Polish
         {
             if (theme == BoardVisualTheme.FruitSwipeArt)
             {
-                var sp = LoadResourceSprite("FruitSwipeArt/Sprites/UI/bg_board_picnic");
-                if (sp != null) return sp;
+                var picnicBg = LoadResourceSprite("FruitSwipeArt/Sprites/UI/bg_board_picnic");
+                if (picnicBg != null) return picnicBg;
             }
-            return GetGodotSprite("Sprites/splash_optimization/background", "background", "common_homepage_bg");
+            return GetGodotSprite("Sprites/juice_sort/gamepage_bg_leaf_shadow", "gamepage_bg_leaf_shadow")
+                ?? LoadResourceSprite("FruitSwipeArt/Sprites/UI/bg_board_picnic");
         }
 
         public static Sprite GetHomeBackgroundSprite(BoardVisualTheme theme = BoardVisualTheme.GodotFlower)
@@ -340,12 +362,30 @@ namespace SortStreak.Polish
 
         public static Sprite GetIceOverlaySprite(BoardVisualTheme theme = BoardVisualTheme.GodotFlower)
         {
-            if (theme == BoardVisualTheme.FruitSwipeArt)
-            {
-                var sp = LoadResourceSprite("FruitSwipeArt/Sprites/Mechanics/ice_block_overlay");
-                if (sp != null) return sp;
-            }
-            return GetGodotSprite("Effects/texture/ice/ice_snowflake_figma_01", "ice_crystal_glint");
+            return GetGodotSprite("Sprites/juice_sort/frozen_ice_cube")
+                ?? LoadResourceSprite("FruitSwipeArt/Sprites/Mechanics/ice_block_overlay");
+        }
+
+        public static Sprite GetPotIceSprite()
+        {
+            return GetGodotSprite("Sprites/juice_sort/sunlight_pot_ice")
+                ?? LoadResourceSprite("FruitSwipeArt/Sprites/Mechanics/ice_block_overlay");
+        }
+
+        public static Sprite GetSunItemSprite()
+        {
+            return GetGodotSprite("Sprites/juice_sort/sunlight_sunlight");
+        }
+
+        public static Sprite GetSunPotSprite()
+        {
+            return GetGodotSprite("Sprites/juice_sort/sunlight_collector_body");
+        }
+
+        public static Sprite GetSpecialHaloSprite(bool sunlight, string rankIcon)
+        {
+            string key = sunlight ? "sunlight_sun_body_top_figma_halo" : rankIcon + "_rank_collectible_halo";
+            return GetGodotSprite("Sprites/juice_sort/group_halo/" + key, "et_glow_601");
         }
 
         public static Sprite GetGroupHaloSprite(int colorIdx, BoardVisualTheme theme = BoardVisualTheme.GodotFlower)
@@ -375,17 +415,17 @@ namespace SortStreak.Polish
 
         public static Texture2D GetRankRibbonMidTexture()
         {
-            return LoadResourceTexture("Rank/ribbon_mid");
+            return LoadResourceTexture("FruitSwipeArt/Sprites/Ropes/ribbon_event_mid");
         }
 
         public static Sprite GetRankRibbonTopSprite()
         {
-            return LoadResourceSprite("Rank/ribbon_top");
+            return LoadResourceSprite("FruitSwipeArt/Sprites/Ropes/ribbon_event_top");
         }
 
         public static Sprite GetRankRibbonBottomSprite()
         {
-            return LoadResourceSprite("Rank/ribbon_bottom");
+            return LoadResourceSprite("FruitSwipeArt/Sprites/Ropes/ribbon_event_bottom");
         }
     }
 }

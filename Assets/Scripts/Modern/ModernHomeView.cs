@@ -1,625 +1,596 @@
 using System;
+using System.Collections.Generic;
 using SortStreak.Polish;
-using Spine.Unity;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace SortStreak.Modern
 {
-    /// <summary>
-    /// 1:1 port of Godot Home Page with real Godot & FruitSwipeArt backgrounds, pills, icons, and 25-piece Hex painting:
-    /// - Full-screen Garden / Meadow Sky Background + gently bobbing Hot-Air Balloon
-    /// - Game Logo Spine (effect_game_logo) + Top status bar (Coins, Streak, Theme Switch, Settings)
-    /// - 25-Piece Outer-Loop Hex Painting (real chapter paintings + SortStreak/HexMaskReveal + home_hex_hex_mask + 25 cover cells)
-    /// - Primary Play CTA with real green pill + SortStreak/HomeButtonSweep + Perimeter Rim Glow + WaveJumpEffectTMP + swinging x2 badge
-    /// - Quick entry dock with real icons for Rank, Special Challenge, Daily Check-In, and Story Album.
-    /// </summary>
     public sealed class ModernHomeView : MonoBehaviour
     {
         public event Action OnPlayClicked;
         public event Action OnRankClicked;
         public event Action OnSpecialClicked;
-        public event Action OnDailyCheckInClicked;
         public event Action OnStoryAlbumClicked;
         public event Action OnSettingsClicked;
+#pragma warning disable CS0067
         public event Action OnThemeToggleClicked;
+#pragma warning restore CS0067
 
-        private RectTransform _root;
-        private Transform _worldFxParent;
-        private BoardVisualTheme _theme = BoardVisualTheme.GodotFlower;
+        const string Path = "FruitSwipeArt/Sprites/UI/FruitHome/";
+        const string Ui = "FruitSwipeArt/Sprites/UI/";
+        static readonly Color Ink = new Color32(33,46,60,255);
+        static readonly Color Blue = new Color32(22,69,124,255);
+        RectTransform root, page, sky, logo, streak, rankRoot, tower, board;
+        TMP_Text coins, level, chapter, progress, wins, position, rankClock, towerClock, profileTitle, profileOk;
+        Image trophy, rankBadge, collectible, avatar, reward, sparkle;
+        RectTransform picker;
+        Image selection;
+        const string AvatarPref = "SortStreak.Home.ApkAvatar";
+        internal static int SelectedIndex => Mathf.Clamp(PlayerPrefs.GetInt(AvatarPref,0),0,11);
+        internal static string Portrait(int i) => $"avatar_animal_{Mathf.Clamp(i,0,11)+1:00}";
+        HomeSnapshot model;
+        Vector2 lastSize;
+        Rect safe;
+        Image[] covers = new Image[25];
+        float[] reveal = new float[25];
+        int lastChapter = -1, lastCount;
+        long lastTick;
+        RawImage painting;
+        Transform effects;
+        BoardVisualTheme theme;
+        float elapsed;
+        readonly Dictionary<Color,Material> outlines = new Dictionary<Color,Material>();
 
-        private Image _bgImg;
-        private RectTransform _balloonRt;
-        private Image _coinPillImg;
-        private Image _coinIconImg;
-        private Image _streakPillImg;
-        private Image _streakIconImg;
-        private Image _themeBtnImg;
-        private Image _themeIconImg;
-        private Image _settingsBtnImg;
-        private Image _playBtnImg;
-        private Image _x2BadgeImg;
-        private Image _rankBtnImg;
-        private Image _specialBtnImg;
-        private Image _checkInBtnImg;
-        private Image _albumBtnImg;
-        private Image _rankIconImg;
-        private Image _specialIconImg;
-        private Image _checkInIconImg;
-        private Image _albumIconImg;
-        private GameObject _checkInDot;
+        void OnDestroy()
+        {
+            foreach (var material in outlines.Values) Destroy(material);
+        }
 
-        private TMP_Text _coinsText;
-        private TMP_Text _streakText;
-        private TMP_Text _themeBtnText;
-        private TMP_Text _chapterLabel;
-        private TMP_Text _hexProgressLabel;
-        private TMP_Text _playBtnLabel;
-        private RectTransform _streakBadge;
-        private TMP_Text _rankBtnLabel;
-        private TMP_Text _specialBtnLabel;
+        // Design coordinates use the top-left of the 585-wide reference as origin.
+        static RectTransform Box(Transform parent, string name, float x, float y, float w, float h)
+        {
+            var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = rt.anchorMax = rt.pivot = Vector2.up;
+            rt.anchoredPosition = new Vector2(x, -y);
+            rt.sizeDelta = new Vector2(w, h);
+            return rt;
+        }
 
-        private Image _hexPicture;
-        private Material _hexMaskMat;
-        private readonly Image[] _hexCovers = new Image[25];
-        private readonly float[] _hexRevealTimers = new float[25];
-        private int _lastRevealedCount = -1;
-        private int _lastChapterIndex = -1;
-        private RectTransform _fruitLogoRt;
-        private Image _fruitLogoImg;
-        private static Material _cachedOutlineMat;
+        static Sprite Art(string key) => key.Contains("/") || key=="game_logo"
+            ? GodotThemeCatalog.LoadResourceSprite(Ui+key)
+            : Resources.Load<Sprite>(Path+key);
 
-        private Material _playSweepMat;
-        private Material _playRimMat;
-        private float _elapsed;
+        static Image Pic(Transform parent, string key, float x, float y, float w, float h, bool fit = false)
+        {
+            var im = Box(parent, key, x, y, w, h).gameObject.AddComponent<Image>();
+            im.sprite = Art(key);
+            im.raycastTarget = false;
+            im.preserveAspect = fit;
+            if (fit)
+            {
+                im.rectTransform.pivot = new Vector2(.5f,.5f);
+                im.rectTransform.anchoredPosition = new Vector2(x+w*.5f,-y-h*.5f);
+            }
+            if (!im.sprite) im.enabled = false;
+            if (im.sprite && im.sprite.border != Vector4.zero)
+            {
+                im.type = Image.Type.Sliced;
+                im.pixelsPerUnitMultiplier = 2.15f;
+            }
+            return im;
+        }
+
+        static void Click(Image im, Action action)
+        {
+            im.raycastTarget = true;
+            var b = im.gameObject.AddComponent<Button>();
+            b.targetGraphic = im;
+            im.gameObject.AddComponent<CommonButtonMotion>();
+            b.onClick.AddListener(() => action());
+        }
+
+        TMP_Text Label(Transform parent, string text, float x, float y, float w, float h, float size, Color color, Color? edge = null)
+        {
+            var t = Box(parent, "Label", x,y,w,h).gameObject.AddComponent<TextMeshProUGUI>();
+            var reg = PolishMaterialRegistry.Instance;
+            if (reg && reg.primaryFont) t.font = reg.primaryFont;
+            t.raycastTarget = false;
+            t.alignment = TextAlignmentOptions.Center;
+            t.enableWordWrapping = false;
+            t.overflowMode = TextOverflowModes.Ellipsis;
+            t.richText = false;
+            t.fontSize = size;
+            t.color = color;
+            t.text = text;
+            if (edge.HasValue)
+            {
+                if (!outlines.TryGetValue(edge.Value, out var material))
+                {
+                    material = new Material(t.font.material);
+                    material.EnableKeyword("OUTLINE_ON");
+                    material.SetColor(ShaderUtilities.ID_OutlineColor, edge.Value);
+                    material.SetFloat(ShaderUtilities.ID_OutlineWidth, edge.Value == Blue ? .29f : .2f);
+                    material.SetFloat(ShaderUtilities.ID_FaceDilate, .10f);
+                    outlines.Add(edge.Value,material);
+                }
+                t.fontSharedMaterial = material;
+            }
+            return t;
+        }
 
         public void Build(Transform canvasParent, Transform worldFxParent)
         {
-            if (_root != null) return;
-            _worldFxParent = worldFxParent;
-            var reg = PolishMaterialRegistry.Instance;
+            if (root) return;
+            effects = worldFxParent;
+            root = Box(canvasParent,"ModernHomeView",0,0,0,0);
+            root.anchorMin = Vector2.zero;
+            root.anchorMax = Vector2.one;
+            sky = Pic(root,"common_homepage_bg",0,0,585,1280).rectTransform;
+            sky.anchorMin = sky.anchorMax = sky.pivot = new Vector2(.5f,.5f);
+            sky.anchoredPosition = Vector2.zero;
+            page = Box(root,"HomePage",0,0,585,1135);
+            page.anchorMin = page.anchorMax = page.pivot = new Vector2(.5f,1);
 
-            var go = new GameObject("ModernHomeView", typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(canvasParent, false);
-            _root = go.GetComponent<RectTransform>();
-            Stretch(_root);
-            _bgImg = go.GetComponent<Image>();
+            avatar = Pic(page,"common_rank_avatar_animal_06",26,57,72,72,true);
+            var frame = Pic(page,"common_rank_avatar_frame_current",20,51,84,84,true);
+            Click(frame,OpenAvatars);
+            Click(Pic(page,"common_nav_round_bg",342,51,85,85,true),()=>OnSettingsClicked?.Invoke());
+            Pic(page,"common_setting",360,69,48,48,true);
+            Pic(page,"game_coin_pill",415,52,168,84);
+            Pic(page,"game_coin_icon",435,66,53,53,true);
+            coins = Label(page,"0",483,67,79,49,31,Ink);
+            Fit(coins,16);
 
-            // Decorative floating hot-air balloon in sky
-            var balloonSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/Mascots/hot_air_balloon");
-            if (balloonSp != null)
-            {
-                var bGo = new GameObject("SkyBalloon", typeof(RectTransform), typeof(Image));
-                bGo.transform.SetParent(_root, false);
-                _balloonRt = bGo.GetComponent<RectTransform>();
-                _balloonRt.anchorMin = new Vector2(0.14f, 0.80f);
-                _balloonRt.anchorMax = new Vector2(0.14f, 0.80f);
-                _balloonRt.sizeDelta = new Vector2(150f, 185f);
-                var bImg = bGo.GetComponent<Image>();
-                bImg.sprite = balloonSp;
-                bImg.preserveAspect = true;
-                bImg.raycastTarget = false;
-            }
+            var brand = Pic(page,"game_logo",125.5f,134f,342f,173f,true);
+            logo = brand.rectTransform;
+            BuildBoard();
+            BuildEvents();
 
-            // Top Bar (Coins, WinStreak, Theme Switch, Settings)
-            var topBar = CreateRect("HomeTopBar", _root, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -165f), Vector2.zero);
-
-            var coinPill = CreatePill("CoinPill", topBar, new Vector2(28f, -34f), new Vector2(246f, 78f), out _coinPillImg);
-            _coinIconImg = CreateChildIcon("CoinIcon", coinPill, new Vector2(-84f, 0f), new Vector2(54f, 54f));
-            _coinsText = CreateTmp("Coins", coinPill, new Vector2(24f, 0f), new Vector2(160f, 64f), "0", 32, Color.white, true);
-
-            var streakPill = CreatePill("StreakPill", topBar, new Vector2(288f, -34f), new Vector2(236f, 78f), out _streakPillImg);
-            _streakIconImg = CreateChildIcon("StreakIcon", streakPill, new Vector2(-78f, 0f), new Vector2(46f, 46f));
-            _streakText = CreateTmp("Streak", streakPill, new Vector2(22f, 0f), new Vector2(156f, 64f), "Streak 0", 26, Color.white, true);
-
-            // Quick Theme Switch button right on Home Top Bar
-            var themeBtnRt = CreatePill("BtnThemeSwitch", topBar, new Vector2(538f, -34f), new Vector2(364f, 78f), out _themeBtnImg);
-            themeBtnRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnThemeToggleClicked?.Invoke());
-            themeBtnRt.gameObject.AddComponent<CommonButtonMotion>();
-            _themeIconImg = CreateChildIcon("ThemePreviewIcon", themeBtnRt, new Vector2(-132f, 0f), new Vector2(54f, 54f));
-            _themeBtnText = CreateTmp("ThemeLbl", themeBtnRt, new Vector2(24f, 0f), new Vector2(268f, 64f), "Theme: Hoa", 25, Color.white, true);
-
-            var setRt = CreatePill("BtnSettings", topBar, new Vector2(922f, -24f), new Vector2(114f, 114f), out _settingsBtnImg);
-            setRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnSettingsClicked?.Invoke());
-            setRt.gameObject.AddComponent<CommonButtonMotion>();
-
-            // Hero Logo: Original "Fruit Streak · SWEET PICNIC" brand logo (FruitSwipeArt/Sprites/UI/game_logo.png)
-            var logoGo = new GameObject("FruitStreakLogo", typeof(RectTransform), typeof(Image));
-            logoGo.transform.SetParent(_root, false);
-            _fruitLogoRt = logoGo.GetComponent<RectTransform>();
-            _fruitLogoRt.anchorMin = new Vector2(0.5f, 0.5f);
-            _fruitLogoRt.anchorMax = new Vector2(0.5f, 0.5f);
-            _fruitLogoRt.anchoredPosition = new Vector2(0f, 650f);
-            _fruitLogoRt.sizeDelta = new Vector2(650f, 322f);
-            _fruitLogoImg = logoGo.GetComponent<Image>();
-            _fruitLogoImg.raycastTarget = false;
-            _fruitLogoImg.preserveAspect = true;
-            var fruitLogoSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/game_logo");
-            GodotThemeCatalog.ApplySprite(_fruitLogoImg, fruitLogoSp, Color.white, true);
-
-            // 25-Piece Outer-Loop Hex Painting Board (exact 1024:1120 native ratio of home_hex_hex_frame!)
-            var hexContainer = new GameObject("HexPaintingBoard", typeof(RectTransform), typeof(Button));
-            hexContainer.transform.SetParent(_root, false);
-            var hrt = hexContainer.GetComponent<RectTransform>();
-            hrt.anchorMin = new Vector2(0.5f, 0.50f);
-            hrt.anchorMax = new Vector2(0.5f, 0.50f);
-            hrt.sizeDelta = new Vector2(680f, 744f);
-            hexContainer.GetComponent<Button>().onClick.AddListener(() => OnStoryAlbumClicked?.Invoke());
-
-            // Layer 1 (BACK): Opaque yellow/orange/green Hex Frame backing plate (MUST be behind HexPicture!)
-            var frameSprite = reg != null ? reg.GetSprite("home_hex_hex_frame") : null;
-            if (frameSprite != null)
-            {
-                var frameGo = new GameObject("HexFrame", typeof(RectTransform), typeof(Image));
-                frameGo.transform.SetParent(hrt, false);
-                Stretch(frameGo.GetComponent<RectTransform>());
-                var fImg = frameGo.GetComponent<Image>();
-                fImg.sprite = frameSprite;
-                fImg.preserveAspect = true;
-                fImg.raycastTarget = false;
-            }
-
-            // Inner hex cavity (exact 928:856 mask proportions nested cleanly inside the yellow hex border!)
-            var cavityGo = new GameObject("HexCavity", typeof(RectTransform));
-            cavityGo.transform.SetParent(hrt, false);
-            var cavityRt = cavityGo.GetComponent<RectTransform>();
-            cavityRt.anchorMin = new Vector2(0.5f, 0.5f);
-            cavityRt.anchorMax = new Vector2(0.5f, 0.5f);
-            cavityRt.anchoredPosition = new Vector2(0f, -22f);
-            cavityRt.sizeDelta = new Vector2(604f, 558f);
-
-            // Layer 2: Hex Picture with real Chapter Painting + SortStreak/HexMaskReveal
-            var picGo = new GameObject("HexPicture", typeof(RectTransform), typeof(Image));
-            picGo.transform.SetParent(cavityRt, false);
-            Stretch(picGo.GetComponent<RectTransform>());
-            _hexPicture = picGo.GetComponent<Image>();
-            _hexPicture.sprite = GodotThemeCatalog.GetChapterPaintingSprite(0, _theme);
-            _hexPicture.raycastTarget = false;
-            var hexSh = reg != null ? reg.GetShader("SortStreak/HexMaskReveal") : Shader.Find("SortStreak/HexMaskReveal");
-            if (hexSh != null)
-            {
-                _hexMaskMat = new Material(hexSh);
-                var maskTex = reg != null ? (reg.GetTexture("home_hex_hex_mask") ?? reg.GetTexture("hex_soft")) : null;
-                if (maskTex != null) _hexMaskMat.SetTexture("_MaskTex", maskTex);
-                _hexPicture.material = _hexMaskMat;
-            }
-
-            // Layer 3: Subtle embossed 25-tile grid shadow over revealed painting
-            var gridShadowSp = GodotThemeCatalog.GetGodotSprite("home_hex_hex_grid_shadow");
-            if (gridShadowSp != null)
-            {
-                var gsGo = new GameObject("HexGridShadow", typeof(RectTransform), typeof(Image));
-                gsGo.transform.SetParent(cavityRt, false);
-                Stretch(gsGo.GetComponent<RectTransform>());
-                var gsImg = gsGo.GetComponent<Image>();
-                gsImg.sprite = gridShadowSp;
-                gsImg.color = new Color(1f, 1f, 1f, 0.65f);
-                gsImg.raycastTarget = false;
-            }
-
-            // Layer 4: 25 Hex Cover Cells inside the hex cavity (hiding only unrevealed pieces!)
-            Build25HexCovers(cavityRt, reg);
-
-            // Layer 5: Chapter title nested RIGHT INSIDE the top orange tab of home_hex_hex_frame!
-            _chapterLabel = CreateTmp("ChapterTitle", hrt, new Vector2(0f, 294f), new Vector2(400f, 66f), "Tropical Coconut Picnic", 28, Color.white, true);
-
-            // Layer 6: Progress counter nested RIGHT INSIDE the bottom green pill of home_hex_hex_frame!
-            _hexProgressLabel = CreateTmp("HexProgress", hrt, new Vector2(0f, -334f), new Vector2(180f, 50f), "0 / 25", 28, Color.white, true);
-
-            // Primary PLAY Button with HomeButtonSweep + Perimeter Rim Glow + WaveJumpEffectTMP
-            var playRoot = new GameObject("PlayButtonRoot", typeof(RectTransform));
-            playRoot.transform.SetParent(_root, false);
-            var prt = playRoot.GetComponent<RectTransform>();
-            prt.anchorMin = new Vector2(0.5f, 0.195f);
-            prt.anchorMax = new Vector2(0.5f, 0.195f);
-            prt.sizeDelta = new Vector2(680f, 178f);
-
-            // Outer Perimeter Rim Glow
-            var rimGo = new GameObject("RimGlow", typeof(RectTransform), typeof(Image));
-            rimGo.transform.SetParent(playRoot.transform, false);
-            var rrt = rimGo.GetComponent<RectTransform>();
-            rrt.anchorMin = Vector2.zero;
-            rrt.anchorMax = Vector2.one;
-            rrt.offsetMin = new Vector2(-38f, -38f);
-            rrt.offsetMax = new Vector2(38f, 38f);
-            var rimImg = rimGo.GetComponent<Image>();
-            rimImg.raycastTarget = false;
-            var swSh = reg != null ? reg.GetShader("SortStreak/HomeButtonSweep") : Shader.Find("SortStreak/HomeButtonSweep");
-            if (swSh != null)
-            {
-                _playRimMat = new Material(swSh);
-                _playRimMat.SetFloat("_GlowMode", 1f);
-                _playRimMat.SetVector("_ButtonSize", new Vector4(680f, 178f, 0f, 0f));
-                _playRimMat.SetFloat("_Strength", 0.65f);
-                rimImg.material = _playRimMat;
-            }
-
-            // Base Play Button with real green pill sprite
-            var btnGo = new GameObject("BtnPlay", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
-            btnGo.transform.SetParent(playRoot.transform, false);
-            Stretch(btnGo.GetComponent<RectTransform>());
-            _playBtnImg = btnGo.GetComponent<Image>();
-            btnGo.GetComponent<Button>().onClick.AddListener(() => OnPlayClicked?.Invoke());
-
-            // Diagonal Sweep overlay
-            var swGo = new GameObject("DiagonalSweep", typeof(RectTransform), typeof(Image));
-            swGo.transform.SetParent(btnGo.transform, false);
-            Stretch(swGo.GetComponent<RectTransform>());
-            var swImg = swGo.GetComponent<Image>();
-            swImg.raycastTarget = false;
-            if (swSh != null)
-            {
-                _playSweepMat = new Material(swSh);
-                _playSweepMat.SetVector("_ButtonSize", new Vector4(680f, 178f, 0f, 0f));
-                _playSweepMat.SetFloat("_Strength", 0.52f);
-                swImg.material = _playSweepMat;
-            }
-
-            _playBtnLabel = CreateTmp("PlayLabel", btnGo.transform, new Vector2(0f, 6f), new Vector2(620f, 140f), "PLAY LEVEL 1", 52, Color.white, true);
-            _playBtnLabel.gameObject.AddComponent<WaveJumpEffectTMP>().jumpHeight = 16f;
-
-            // Swinging x2 Streak Multiplier Badge (real common_btn_badge_x2 art!)
-            var badgeGo = new GameObject("StreakX2Badge", typeof(RectTransform), typeof(Image));
-            badgeGo.transform.SetParent(playRoot.transform, false);
-            _streakBadge = badgeGo.GetComponent<RectTransform>();
-            _streakBadge.anchoredPosition = new Vector2(310f, 76f);
-            _streakBadge.sizeDelta = new Vector2(156f, 82f);
-            _x2BadgeImg = badgeGo.GetComponent<Image>();
-            _x2BadgeImg.raycastTarget = false;
-            CreateTmp("X2", _streakBadge, Vector2.zero, new Vector2(130f, 66f), "x2", 36, Color.white, true);
-            badgeGo.SetActive(false);
-
-            // Bottom Navigation Dock (Rank, Special, Daily Check-In, Story Album)
-            var navDock = CreateRect("NavDock", _root, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 34f), new Vector2(0f, 186f));
-            _rankBtnLabel = CreateDockButton("BtnRank", navDock, new Vector2(36f, 0f), new Vector2(238f, 134f), "Rank #1", () => OnRankClicked?.Invoke(), out _rankBtnImg, out _rankIconImg);
-            _specialBtnLabel = CreateDockButton("BtnSpecial", navDock, new Vector2(292f, 0f), new Vector2(238f, 134f), "Special", () => OnSpecialClicked?.Invoke(), out _specialBtnImg, out _specialIconImg);
-            CreateDockButton("BtnCheckIn", navDock, new Vector2(548f, 0f), new Vector2(238f, 134f), "Check-In", () => OnDailyCheckInClicked?.Invoke(), out _checkInBtnImg, out _checkInIconImg);
-            var dotGo = new GameObject("CheckInDot", typeof(RectTransform), typeof(Image));
-            dotGo.transform.SetParent(_checkInBtnImg.transform, false);
-            var drt = dotGo.GetComponent<RectTransform>();
-            drt.anchorMin = new Vector2(1f, 1f);
-            drt.anchorMax = new Vector2(1f, 1f);
-            drt.anchoredPosition = new Vector2(-18f, -16f);
-            drt.sizeDelta = new Vector2(28f, 28f);
-            var dImg = dotGo.GetComponent<Image>();
-            dImg.sprite = GodotThemeCatalog.GetGodotSprite("common_btn_close_red", "et_glow_601");
-            dImg.color = new Color(1f, 0.22f, 0.22f, 1f);
-            dImg.raycastTarget = false;
-            _checkInDot = dotGo;
-            CreateDockButton("BtnAlbum", navDock, new Vector2(804f, 0f), new Vector2(238f, 134f), "Album", () => OnStoryAlbumClicked?.Invoke(), out _albumBtnImg, out _albumIconImg);
-
-            ApplyTheme(_theme);
-            _root.gameObject.SetActive(false);
+            var play = Pic(page,"common_btn_bg_secondary",75,1004,435,120);
+            play.rectTransform.pivot = new Vector2(.5f,.5f);
+            play.rectTransform.anchoredPosition = new Vector2(292.5f,-1064);
+            Click(play,()=>OnPlayClicked?.Invoke());
+            level = Label(play.transform,"",72,1,289,108,52,Color.white,Blue);
+            Fit(level,31);
+            streak = Box(play.transform,"Streak",358,5,54,58);
+            streak.pivot = new Vector2(.5f,1);
+            streak.gameObject.AddComponent<HomeStreakPennant>().raycastTarget = false;
+            wins = Label(streak,"",3,0,48,44,36,Color.white,new Color32(156,43,37,255));
+            Fit(wins,13);
+            sparkle = Pic(play.transform,"star1_white",0,0,28,28,true);
+            sparkle.color = Color.clear;
+            SetVisible(false);
         }
 
-        public void ApplyTheme(BoardVisualTheme theme)
+        const string NamePref = "SortStreak.Profile.Name";
+        const string CountryPref = "SortStreak.Rank.Country";
+        internal static string ProfileName => PlayerPrefs.GetString(NamePref, GodotLocalization.IsVietnamese ? "Bạn" : "You");
+        internal static string ProfileCountry(string fallback) => PlayerPrefs.GetString(CountryPref,
+            string.IsNullOrEmpty(fallback) ? "VN" : fallback);
+        static readonly int[] Choices = {0,1,2,3,4,5,6,7,8,9,10,11};
+        Image preview, flag, toggle;
+        TMP_InputField nickname;
+        TMP_Text countryName;
+        ScrollRect portraits, countries;
+        int pendingAvatar;
+        string pendingCountry, defaultName;
+        readonly List<string> codes = new List<string>();
+        readonly Dictionary<string,string> countryNames = new Dictionary<string,string>();
+        readonly List<Image> countryFlags = new List<Image>();
+        readonly List<TMP_Text> countryLabels = new List<TMP_Text>();
+        int firstCountry = -1;
+
+        void OpenAvatars()
         {
-            _theme = theme;
-            if (_root == null) return;
-
-            GodotThemeCatalog.ApplySprite(_bgImg, GodotThemeCatalog.GetHomeBackgroundSprite(theme), new Color(0.90f, 0.88f, 0.80f, 1f), false);
-
-            GodotThemeCatalog.ApplySprite(_coinPillImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "game_coin_pill_bg", "FruitSwipeArt/Sprites/UI/home_coin_pill"),
-                new Color(0.96f, 0.74f, 0.18f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_coinIconImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "game_coin_icon", "FruitSwipeArt/Sprites/UI/coin"),
-                Color.white, true);
-
-            GodotThemeCatalog.ApplySprite(_streakPillImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "btn_primary_bg_orange", "FruitSwipeArt/Sprites/UI/btn_pill_orange"),
-                new Color(0.92f, 0.42f, 0.20f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_streakIconImg,
-                GodotThemeCatalog.GetGodotSprite("common_btn_fire_yellow", "common_btn_fire_white"),
-                new Color(1f, 0.86f, 0.2f, 1f), true);
-
-            GodotThemeCatalog.ApplySprite(_themeBtnImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "common_btn_bg_secondary", "FruitSwipeArt/Sprites/UI/btn_pill_green"),
-                new Color(0.32f, 0.62f, 0.42f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_themeIconImg,
-                GodotThemeCatalog.GetFlowerSprite(3, theme),
-                Color.white, true);
-
-            GodotThemeCatalog.ApplySprite(_settingsBtnImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "game_nav_settings", "FruitSwipeArt/Sprites/UI/home_settings_btn"),
-                new Color(0.24f, 0.44f, 0.66f, 1f), true);
-
-            GodotThemeCatalog.ApplySprite(_playBtnImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "common_btn_bg_primary", "FruitSwipeArt/Sprites/UI/btn_pill_green"),
-                new Color(0.18f, 0.72f, 0.34f, 1f), false);
-
-            GodotThemeCatalog.ApplySprite(_x2BadgeImg,
-                GodotThemeCatalog.GetGodotSprite("common_btn_badge_x2", "btn_double_badge_bg"),
-                new Color(0.98f, 0.44f, 0.14f, 1f), true);
-
-            // Bottom Nav Dock sprites & icons
-            GodotThemeCatalog.ApplySprite(_rankBtnImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "common_btn_bg_secondary", "FruitSwipeArt/Sprites/UI/btn_pill_blue"),
-                new Color(0.32f, 0.48f, 0.84f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_rankIconImg,
-                GodotThemeCatalog.GetGodotSprite("common_rank_ranks_detailpage_icon_top1", "common_rank_home_rank_subscript_level_1"),
-                Color.white, true);
-
-            GodotThemeCatalog.ApplySprite(_specialBtnImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "btn_primary_bg_orange", "FruitSwipeArt/Sprites/UI/btn_pill_orange"),
-                new Color(0.86f, 0.54f, 0.16f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_specialIconImg,
-                GodotThemeCatalog.GetGodotSprite("tower_entry_icon", "common_rank_ranks_gift_icon_1"),
-                Color.white, true);
-
-            GodotThemeCatalog.ApplySprite(_checkInBtnImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "btn_primary_bg_purple", "FruitSwipeArt/Sprites/UI/btn_pill_purple"),
-                new Color(0.74f, 0.34f, 0.64f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_checkInIconImg,
-                GodotThemeCatalog.GetGodotSprite("daily_checkin_reward_star", "daily_first_win_checkin_sun_cute"),
-                Color.white, true);
-
-            GodotThemeCatalog.ApplySprite(_albumBtnImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "common_btn_bg_tertiary", "FruitSwipeArt/Sprites/UI/btn_pill_pink"),
-                new Color(0.24f, 0.62f, 0.56f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_albumIconImg,
-                GodotThemeCatalog.GetFlowerSprite(1, theme),
-                Color.white, true);
-
-            SetThemeLabel(theme);
+            if (!picker) BuildProfile();
+            picker.gameObject.SetActive(true);
+            picker.GetChild(0).localScale = page.localScale;
+            if (profileTitle) profileTitle.text = UiText.Profile;
+            if (profileOk) profileOk.text = GodotLocalization.Tr("RANK_AVATAR_CONFIRM", "Confirm");
+            RefreshCountryCatalog();
+            if (defaultName == null) defaultName = "Player_"+Guid.NewGuid().ToString("N").Substring(0,6).ToUpperInvariant();
+            nickname.text = PlayerPrefs.GetString(NamePref,defaultName);
+            SelectAvatar(SelectedIndex);
+            int row = Array.IndexOf(Choices,pendingAvatar)/4;
+            portraits.StopMovement();
+            portraits.content.anchoredPosition = new Vector2(0,119*Mathf.Max(0,row-2));
+            string code = ProfileCountry(model?.ProfileCountry).ToUpperInvariant();
+            SelectCountry(countryNames.ContainsKey(code) ? code : "VN");
         }
 
-        private void Build25HexCovers(RectTransform parent, PolishMaterialRegistry reg)
+        void RefreshCountryCatalog()
         {
-            var coverSprite = reg != null ? (reg.GetSprite("home_hex_cover_circle") ?? reg.GetSprite("home_hex_cover_triangle")) : null;
-            int idx = 0;
+            codes.Clear();
+            countryNames.Clear();
+            var catalog = GodotLocalization.CountryCodes;
+            if (catalog != null && catalog.Count > 0)
+            {
+                for (int i = 0; i < catalog.Count; i++)
+                {
+                    string c = catalog[i];
+                    codes.Add(c);
+                    countryNames[c] = GodotLocalization.CountryName(c);
+                }
+            }
+            else
+            {
+                var fallback = Resources.Load<TextAsset>(Path + "countries_vi");
+                if (fallback != null)
+                {
+                    foreach (string line in fallback.text.Split('\n'))
+                    {
+                        var pair = line.Trim().Split('|');
+                        if (pair.Length != 2) continue;
+                        codes.Add(pair[0]);
+                        countryNames[pair[0]] = pair[1];
+                    }
+                }
+            }
+            firstCountry = -1;
+        }
 
-            CreateCoverCell(parent, idx++, Vector2.zero, 86f, coverSprite);
-            for (int i = 0; i < 6; i++)
+        void BuildProfile()
+        {
+            picker = Box(root,"AvatarPicker",0,0,0,0);
+            picker.anchorMin = Vector2.zero;
+            picker.anchorMax = Vector2.one;
+            picker.gameObject.AddComponent<Image>().color = new Color(0,0,0,.8f);
+            picker.gameObject.AddComponent<Button>().onClick.AddListener(CloseAvatars);
+            var panel = Box(picker,"AvatarPanel",0,17,530,866);
+            panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(.5f,.5f);
+            var bg = Pic(panel,"common_dialog_bg",-10,-4,550,892);
+            bg.pixelsPerUnitMultiplier = 1.87f;
+            bg.raycastTarget = true;
+            profileTitle = Label(panel,UiText.Profile,90,10,350,80,60,Color.white,Blue);
+            Fit(profileTitle,32);
+            Click(Pic(panel,"common_btn_close_red",451,14,72,72,true),CloseAvatars);
+
+            preview = Pic(panel,"FruitRank/avatar_animal_01",63,133,111,111,true);
+            Pic(panel,"common_rank_avatar_frame_current",54,124,130,130,true);
+            var field = Pic(panel,"avatar_select_name_bg",201,144,268,87);
+            field.raycastTarget = true;
+            var area = Box(field.transform,"NameViewport",10,6,248,75);
+            area.gameObject.AddComponent<RectMask2D>();
+            var text = Label(area,"",0,0,248,75,33,Ink);
+            text.overflowMode = TextOverflowModes.Overflow;
+            Fit(text,17);
+            nickname = field.gameObject.AddComponent<TMP_InputField>();
+            nickname.textViewport = area;
+            nickname.textComponent = text;
+            nickname.targetGraphic = field;
+            nickname.characterLimit = 16;
+            nickname.lineType = TMP_InputField.LineType.SingleLine;
+            nickname.richText = false;
+
+            portraits = ProfileScroll(panel,"Portraits",119*((Choices.Length+3)/4)+2);
+            for (int i=0;i<Choices.Length;i++)
             {
-                float a = i * 60f * Mathf.Deg2Rad;
-                CreateCoverCell(parent, idx++, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 102f, 84f, coverSprite);
+                int index = Choices[i];
+                var icon = Pic(portraits.content,"FruitRank/"+Portrait(index),15+i%4*119,12+i/4*119,98,98,true);
+                Click(icon,()=>SelectAvatar(index));
             }
-            for (int i = 0; i < 12; i++)
+            selection = Pic(portraits.content,"avatar_select_frame_selected",0,0,139,128,true);
+
+            RefreshCountryCatalog();
+            countries = ProfileScroll(panel,"Countries",codes.Count*72);
+            // Reuse the visible rows so opening the picker doesn't load 249 flag textures.
+            for (int i=0;i<7;i++)
             {
-                float a = (i * 30f + 15f) * Mathf.Deg2Rad;
-                CreateCoverCell(parent, idx++, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 176f, 78f, coverSprite);
+                int slot=i;
+                var cell=Pic(countries.content,"avatar_select_name_bg",8,0,465,69);
+                countryFlags.Add(Pic(cell.transform,"FruitRank/country_pic_vn",16,13,60,42,true));
+                var title=Label(cell.transform,"",90,2,360,64,26,Ink);
+                title.alignment=TextAlignmentOptions.MidlineLeft;
+                Fit(title,15);
+                countryLabels.Add(title);
+                Click(cell,()=>SelectCountry(codes[firstCountry+slot]));
             }
-            for (int i = 0; i < 6 && idx < 25; i++)
+            countries.onValueChanged.AddListener(_=>RefreshCountries());
+            var bar=Pic(panel,"avatar_select_country_bg",37,625,456,87);
+            Click(bar,()=>ShowCountries(!countries.gameObject.activeSelf));
+            flag=Pic(bar.transform,"FruitRank/country_pic_vn",30,18,69,49,true);
+            countryName=Label(bar.transform,"",114,5,225,76,39,Ink);
+            countryName.alignment=TextAlignmentOptions.MidlineLeft;
+            Fit(countryName,15);
+            toggle=Pic(bar.transform,"avatar_select_country_toggle_expand",340,-1,109,88,true);
+            var ok=Pic(panel,"common_btn_bg_primary",52,733,426,117);
+            ok.pixelsPerUnitMultiplier=1.85f;
+            Click(ok,SaveProfile);
+            profileOk = Label(ok.transform,GodotLocalization.Tr("RANK_AVATAR_CONFIRM","Confirm"),0,0,426,100,54,Color.white,new Color32(10,115,20,255));
+            Fit(profileOk,26);
+        }
+
+        static ScrollRect ProfileScroll(RectTransform panel,string name,float height)
+        {
+            var view=Box(panel,name,23,264,499,364);
+            view.gameObject.AddComponent<Image>().color=Color.clear;
+            view.gameObject.AddComponent<RectMask2D>();
+            var list=view.gameObject.AddComponent<ScrollRect>();
+            list.content=Box(view,"Content",0,0,499,height);
+            list.viewport=view;
+            list.horizontal=false;
+            list.scrollSensitivity=48;
+            list.movementType=ScrollRect.MovementType.Clamped;
+            return list;
+        }
+
+        void SelectAvatar(int index)
+        {
+            pendingAvatar=index;
+            preview.sprite=Art("FruitRank/"+Portrait(index));
+            int i=Array.IndexOf(Choices,index);
+            selection.rectTransform.anchoredPosition=new Vector2(70+i%4*119,-64-i/4*119);
+        }
+
+        void SelectCountry(string code)
+        {
+            pendingCountry=code;
+            flag.sprite=Art("FruitRank/country_pic_"+code.ToLowerInvariant());
+            countryName.text=countryNames[code];
+            ShowCountries(false);
+        }
+
+        void ShowCountries(bool show)
+        {
+            portraits.gameObject.SetActive(!show);
+            countries.gameObject.SetActive(show);
+            toggle.sprite=Art("avatar_select_country_toggle_"+(show ? "collapse" : "expand"));
+            if (!show) return;
+            countries.StopMovement();
+            countries.content.anchoredPosition=new Vector2(0,72*Mathf.Clamp(codes.IndexOf(pendingCountry)-2,0,codes.Count-5));
+            RefreshCountries();
+        }
+
+        void RefreshCountries()
+        {
+            int start=Mathf.Clamp(Mathf.FloorToInt(countries.content.anchoredPosition.y/72),0,codes.Count-countryFlags.Count);
+            if (firstCountry==start) return;
+            firstCountry=start;
+            for (int i=0;i<countryFlags.Count;i++)
             {
-                float a = (i * 60f + 30f) * Mathf.Deg2Rad;
-                CreateCoverCell(parent, idx++, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 218f, 68f, coverSprite);
+                string code=codes[start+i];
+                countryFlags[i].transform.parent.GetComponent<RectTransform>().anchoredPosition=new Vector2(8,-72*(start+i));
+                countryFlags[i].sprite=Art("FruitRank/country_pic_"+code.ToLowerInvariant());
+                countryLabels[i].text=countryNames[code];
             }
         }
 
-        private void CreateCoverCell(RectTransform parent, int index, Vector2 pos, float size, Sprite sp)
+        void SaveProfile()
         {
-            var go = new GameObject($"HexCover_{index}", typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(size, size);
-            var img = go.GetComponent<Image>();
-            img.sprite = sp;
-            img.color = new Color(0.95f, 0.91f, 0.80f, 0.92f);
-            img.raycastTarget = false;
-            _hexCovers[index] = img;
+            string name=nickname.text.Trim();
+            if (name.Length==0) { nickname.ActivateInputField(); return; }
+            PlayerPrefs.SetString(NamePref,name);
+            PlayerPrefs.SetString(CountryPref,pendingCountry);
+            PlayerPrefs.SetInt(AvatarPref,pendingAvatar);
+            PlayerPrefs.Save();
+            avatar.sprite=preview.sprite;
+            CloseAvatars();
         }
 
-        public void SetVisible(bool visible)
+        void CloseAvatars()
         {
-            if (_root != null) _root.gameObject.SetActive(visible);
+            if (picker) picker.gameObject.SetActive(false);
         }
 
-        public void SetThemeLabel(BoardVisualTheme theme)
+
+        static void Fit(TMP_Text label,float min)
         {
-            if (_themeBtnText != null)
-                _themeBtnText.text = theme == BoardVisualTheme.GodotFlower ? "Theme: Hoa" : "Theme: Trái Cây";
+            label.fontSizeMax = label.fontSize;
+            label.fontSizeMin = min;
+            label.enableAutoSizing = true;
+        }
+
+        void BuildBoard()
+        {
+            // Keep the native frame and mask in one coordinate system.
+            board = Box(page,"Chapter",15,343,1024,1120);
+            board.localScale = Vector3.one*(555f/1024);
+            var frame = Pic(board,"home_hex_hex_frame",0,0,1024,1120,true);
+            Click(frame,()=>OnStoryAlbumClicked?.Invoke());
+            var mask = Pic(frame.transform,"home_hex_hex_mask",48,173,928,856);
+            mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            painting = Box(mask.transform,"Painting",0,0,928,856).gameObject.AddComponent<RawImage>();
+            painting.raycastTarget = false;
+
+            // Six identical sectors around the centre. The trapezoids touch the circular tile.
+            for (int sector=0;sector<6;sector++)
+            {
+                var part = Box(mask.transform,"Sector"+sector,0,0,928,856);
+                part.pivot = new Vector2(.5f,.5f);
+                part.anchoredPosition = new Vector2(464,-428);
+                part.localRotation = Quaternion.Euler(0,0,60*sector);
+                void Cover(int index,string kind,float x,float y,float w,float h,bool flip=false)
+                {
+                    var im = Pic(part,"home_hex_cover_"+kind,x-w/2,y-h/2,w,h,true);
+                    if (flip) im.rectTransform.localRotation = Quaternion.Euler(0,0,180);
+                    covers[index] = im;
+                }
+                Cover(sector,"trapezoid",464,292,210,124,true);
+                Cover(6+sector,"triangle_out",464,137,203,187);
+                Cover(12+sector,"triangle",351,128,213,187);
+                Cover(18+sector,"triangle",577,128,213,187);
+            }
+            covers[24] = Pic(mask.transform,"home_hex_cover_circle",386,350,156,156,true);
+            Pic(frame.transform,"home_hex_hex_grid_shadow",48,173,928,856);
+            chapter = Label(frame.transform,"",236,62,552,125,94,Color.white,Blue);
+            chapter.richText = true;
+            Fit(chapter,64);
+            progress = Label(frame.transform,"",377,1014,270,72,50,Color.white);
+        }
+
+        void BuildEvents()
+        {
+            var rank = Pic(page,"common_rank_home_ranks_icon_bg",16,204,116,116,true);
+            rankRoot = rank.rectTransform;
+            Click(rank,()=>OnRankClicked?.Invoke());
+            trophy = Pic(rank.transform,"FruitRank/trophy_1",16,-7,80,88,true);
+            collectible = Pic(rank.transform,"FruitRank/elk",0,42,43,43,true);
+            rankBadge = Pic(rank.transform,"common_rank_home_rank_subscript_level_1",61,-10,51,51,true);
+            position = Label(rankBadge.transform,"",9,8,33,25,16,Color.white,new Color32(36,98,18,255));
+            Fit(position,11);
+            Pic(rank.transform,"common_rank_home_ranks_countdown_bg",0,68,116,62);
+            rankClock = Label(rank.transform,"",9,81,98,33,20,Color.white,Blue);
+
+            var bird = Pic(page,"common_rank_home_ranks_icon_bg",16,340,116,116,true);
+            tower = bird.rectTransform;
+            Click(bird,()=>OnSpecialClicked?.Invoke());
+            Pic(tower,"tower_entry_icon",12,-4,91,105,true);
+            Pic(tower,"common_rank_home_ranks_countdown_bg",0,68,116,62);
+            towerClock = Label(tower,"",9,81,98,33,20,Color.white,Blue);
+            reward = Pic(page,"chest",479,211,89,86,true);
+            Click(reward,()=>OnSpecialClicked?.Invoke());
+        }
+
+        public void ApplyTheme(BoardVisualTheme value) => theme = value;
+        public void SetVisible(bool visible) { if (!visible) CloseAvatars(); if (root) root.gameObject.SetActive(visible); }
+
+        void Layout()
+        {
+            lastSize = root.rect.size;
+            safe = Screen.safeArea;
+            if (lastSize.x<=0 || lastSize.y<=0) return;
+            sky.sizeDelta = new Vector2(1752,2336)*Mathf.Max(lastSize.x/1752,lastSize.y/2336);
+            float px = lastSize.y/Mathf.Max(1,Screen.height);
+            float top = Mathf.Max(0,(Screen.height-safe.yMax)*px);
+            float bottom = Mathf.Max(safe.yMin*px, lastSize.y*UiViewportMetrics.MinBottomReserveRatio);
+            float height = lastSize.y-top-bottom;
+            float scale = Mathf.Min(lastSize.x/585,height/1140);
+            page.localScale = Vector3.one*scale;
+            if (picker) picker.GetChild(0).localScale = page.localScale;
+            page.anchoredPosition = new Vector2(0,-top);
         }
 
         public void Sync(HomeSnapshot snap)
         {
-            if (_root == null || snap == null) return;
-            _coinsText.text = snap.Coins.ToString();
-            _streakText.text = $"Streak {snap.WinStreak}";
-            _chapterLabel.text = string.IsNullOrEmpty(snap.ChapterTitle)
-                ? $"Chapter {snap.ChapterIndex + 1} - Botanical Garden"
-                : snap.ChapterTitle;
-            _playBtnLabel.text = $"PLAY LEVEL {snap.CurrentLevel}";
-            _hexProgressLabel.text = $"{snap.RevealedHexCount} / {snap.TotalHexCount}";
-            _rankBtnLabel.text = $"Rank #{Mathf.Max(1, snap.RankPosition)}";
-            _specialBtnLabel.text = snap.SpecialCanClaimReward
-                ? "Special Gift!"
-                : (snap.SpecialCompleted > 0 ? $"Special ({snap.SpecialCompleted})" : "Special");
-            if (_checkInDot != null)
-                _checkInDot.SetActive(snap.HasDailyCheckInReady);
-
-            if (_lastChapterIndex != snap.ChapterIndex && _hexPicture != null)
+            if (!root || snap==null) return;
+            model = snap;
+            Layout();
+            coins.text = snap.Coins.ToString();
+            level.text = GodotLocalization.TrFmt("LEVEL_NUM", snap.CurrentLevel);
+            chapter.text = GodotLocalization.TrFmt("OUTER_LOOP_SCENE", $"<color=#FFDA43>{snap.ChapterIndex+1}</color>");
+            progress.text = $"{snap.RevealedHexCount}/{snap.TotalHexCount}";
+            wins.text = snap.WinStreak.ToString();
+            streak.gameObject.SetActive(snap.WinStreak>0);
+            position.text = snap.RankPosition.ToString();
+            int badge = snap.RankPosition<=3 ? 6-Mathf.Max(1,snap.RankPosition) : snap.RankPosition<=10 ? 2 : 1;
+            rankBadge.sprite = Art("common_rank_home_rank_subscript_level_"+badge);
+            trophy.sprite = Art("FruitRank/trophy_"+Mathf.Clamp(snap.RankTier,1,7));
+            collectible.sprite = Art("FruitRank/"+snap.RankItem) ?? Art("FruitRank/elk");
+            reward.gameObject.SetActive(snap.TowerUnlocked && snap.SpecialCanClaimReward);
+            if (rankRoot) rankRoot.gameObject.SetActive(snap.RankUnlocked);
+            if (tower)
             {
-                _lastChapterIndex = snap.ChapterIndex;
-                _hexPicture.sprite = GodotThemeCatalog.GetChapterPaintingSprite(snap.ChapterIndex, _theme);
+                tower.gameObject.SetActive(snap.TowerUnlocked);
+                tower.anchoredPosition = new Vector2(74f, snap.RankUnlocked ? -398f : -262f);
             }
-
-            if (_streakBadge != null)
-                _streakBadge.gameObject.SetActive(snap.StreakMultiplier >= 2);
-
-            int revealed = Mathf.Clamp(snap.RevealedHexCount, 0, 25);
-            bool animateUnlock = _lastRevealedCount >= 0 && revealed > _lastRevealedCount;
-            for (int i = 0; i < 25; i++)
-            {
-                if (_hexCovers[i] == null) continue;
-                if (animateUnlock && i >= _lastRevealedCount && i < revealed)
-                {
-                    // Godot hex_reveal_effect.gd: keep newly unlocked piece visible for 0.30s flash-shrink & spawn sparkles AT THAT CELL!
-                    _hexCovers[i].gameObject.SetActive(true);
-                    _hexCovers[i].rectTransform.localScale = Vector3.one;
-                    _hexCovers[i].color = new Color(1f, 0.96f, 0.72f, 1f);
-                    _hexRevealTimers[i] = 0.32f;
-                    if (_worldFxParent != null)
-                    {
-                        Vector3 localFx = _worldFxParent.InverseTransformPoint(_hexCovers[i].rectTransform.position);
-                        localFx.z = 0f;
-                        GodotVfxLibrary.SpawnHexCellReveal(_worldFxParent, localFx, 96);
-                    }
-                }
-                else if (_hexRevealTimers[i] <= 0f)
-                {
-                    _hexCovers[i].gameObject.SetActive(i >= revealed);
-                    _hexCovers[i].rectTransform.localScale = Vector3.one;
-                    _hexCovers[i].color = new Color(0.95f, 0.91f, 0.80f, 0.92f);
-                }
-            }
-            _lastRevealedCount = revealed;
+            avatar.sprite = Art("FruitRank/"+Portrait(SelectedIndex));
+            UpdateClocks();
+            RefreshPainting(snap);
         }
 
-        private void Update()
+        void RefreshPainting(HomeSnapshot snap)
         {
-            if (_root == null || !_root.gameObject.activeInHierarchy) return;
-            _elapsed += Time.unscaledDeltaTime;
-
-            if (_fruitLogoRt != null)
+            if (!painting || covers==null) return;
+            int scene = snap.ChapterIndex;
+            if (lastChapter!=scene)
             {
-                float logoBob = 1f + 0.022f * Mathf.Sin(_elapsed * 2.2f);
-                _fruitLogoRt.localScale = Vector3.one * logoBob;
-                _fruitLogoRt.anchoredPosition = new Vector2(0f, 650f + Mathf.Sin(_elapsed * 1.6f) * 5f);
+                var tex = scene%8==0 ? Art("orchard")?.texture : GodotThemeCatalog.GetChapterPaintingSprite(scene,theme)?.texture;
+                painting.texture = tex;
+                if (tex)
+                {
+                    float span = Mathf.Min(1,856f*tex.width/(928f*tex.height));
+                    painting.uvRect = new Rect(0,(1-span)/2,1,span);
+                }
             }
-
-            if (_balloonRt != null)
+            int count = Mathf.Clamp(snap.RevealedHexCount,0,25);
+            painting.enabled = count>0;
+            for (int i=0;i<25;i++)
             {
-                _balloonRt.anchoredPosition = new Vector2(Mathf.Sin(_elapsed * 0.7f) * 14f, Mathf.Sin(_elapsed * 1.15f) * 18f);
-                _balloonRt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_elapsed * 0.85f) * 4f);
+                int index = i==24 ? 24 : StoryProgress.PieceAt(scene,24,i);
+                if (index<0 || index>=covers.Length) continue;
+                var tile = covers[index];
+                if (!tile) continue;
+                bool animate = scene==lastChapter && i>=lastCount && i<count;
+                tile.gameObject.SetActive(i>=count || animate);
+                tile.color = Color.white;
+                tile.rectTransform.localScale = Vector3.one*1.07f;
+                if (reveal!=null && index<reveal.Length) reveal[index] = animate ? .32f : 0;
+                if (animate && effects)
+                    GodotVfxLibrary.SpawnHexCellReveal(effects,effects.InverseTransformPoint(tile.transform.position),96);
             }
+            lastCount=count;
+            lastChapter=scene;
+        }
 
-            float p = Mathf.Repeat(_elapsed * 0.62f, 2.0f) - 0.3f;
-            float env = Mathf.Sin(Mathf.Clamp01((p + 0.25f) / 1.5f) * Mathf.PI);
-            float breath = 0.5f + 0.5f * Mathf.Sin(_elapsed * 2.2f);
+        static string TimeLeft(long seconds) => $"{seconds/3600:00}:{seconds/60%60:00}:{seconds%60:00}";
 
-            if (_playSweepMat != null)
-            {
-                _playSweepMat.SetFloat("_Progress", p);
-                _playSweepMat.SetFloat("_Envelope", env);
-                _playSweepMat.SetFloat("_Breath", breath);
-            }
-            if (_playRimMat != null)
-            {
-                _playRimMat.SetFloat("_RimProgress", Mathf.Repeat(_elapsed * 0.35f, 1f));
-                _playRimMat.SetFloat("_RimEnvelope", 0.92f);
-                _playRimMat.SetFloat("_Breath", breath);
-            }
-            if (_streakBadge != null && _streakBadge.gameObject.activeSelf)
-            {
-                _streakBadge.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_elapsed * 4.5f) * 9f);
-            }
+        void UpdateClocks()
+        {
+            lastTick = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            long remaining = model.RankEndsAtMs/1000-lastTick;
+            string joinTxt = GodotLocalization.Tr("RANK_NEW_SEASON_GO", "GO!");
+            string endedTxt = GodotLocalization.IsVietnamese ? "Kết thúc" : "Ended";
+            string challengeTxt = GodotLocalization.Tr("SPECIAL_CHALLENGE_TITLE", "Special");
+            rankClock.text = model.RankEndsAtMs<=0 ? joinTxt : remaining<=0 ? endedTxt : TimeLeft(remaining);
+            var local = DateTime.Now;
+            int today = (int)(local.Ticks/TimeSpan.TicksPerDay);
+            int days = 3-Mathf.Max(0,today-model.TowerAnchorDay)%3;
+            towerClock.text = model.TowerAnchorDay<=0 ? challengeTxt : TimeLeft(days*86400-(int)local.TimeOfDay.TotalSeconds);
+        }
 
-            // Step newly unlocked Hex cover dissolve animations (Godot COVER_HIDE_SEC = 0.30s)
+        void Update()
+        {
+            if (!root || !root.gameObject.activeInHierarchy || model==null) return;
+            if (root.rect.size!=lastSize || Screen.safeArea!=safe) Layout();
+            if (lastTick!=DateTimeOffset.UtcNow.ToUnixTimeSeconds()) UpdateClocks();
             float dt = Time.unscaledDeltaTime;
-            for (int i = 0; i < 25; i++)
+            elapsed+=dt;
+            logo.anchoredPosition = new Vector2(296.5f,-220.5f+3*Mathf.Sin(elapsed*1.6f));
+            streak.localRotation = Quaternion.Euler(0,0,3*Mathf.Sin(elapsed*3));
+            float u = Mathf.Repeat(elapsed*.28f,1);
+            sparkle.rectTransform.anchoredPosition = new Vector2(34+365*u,-13);
+            sparkle.color = new Color(1,1,1,Mathf.Pow(Mathf.Sin(u*Mathf.PI),4));
+            if (covers!=null && reveal!=null)
             {
-                if (_hexRevealTimers[i] <= 0f || _hexCovers[i] == null) continue;
-                _hexRevealTimers[i] = Mathf.Max(0f, _hexRevealTimers[i] - dt);
-                float u = 1f - _hexRevealTimers[i] / 0.32f;
-                float s = u < 0.25f ? Mathf.Lerp(1f, 1.18f, u / 0.25f) : Mathf.Lerp(1.18f, 0.05f, (u - 0.25f) / 0.75f);
-                _hexCovers[i].rectTransform.localScale = Vector3.one * s;
-                _hexCovers[i].color = new Color(1f, 0.96f, 0.72f, 1f - u);
-                if (_hexRevealTimers[i] <= 0f)
+                int len = Mathf.Min(25, Mathf.Min(covers.Length, reveal.Length));
+                for (int i=0;i<len;i++)
                 {
-                    _hexCovers[i].gameObject.SetActive(false);
-                    _hexCovers[i].rectTransform.localScale = Vector3.one;
+                    if (reveal[i]<=0 || !covers[i]) continue;
+                    reveal[i] = Mathf.Max(0,reveal[i]-dt);
+                    float a = reveal[i]/.32f;
+                    covers[i].rectTransform.localScale = Vector3.one*(1.07f*Mathf.Sqrt(a));
+                    covers[i].color = new Color(1,1,1,a);
+                    if (a<=0) covers[i].gameObject.SetActive(false);
                 }
             }
         }
+    }
 
-        private static RectTransform CreateRect(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = aMin;
-            rt.anchorMax = aMax;
-            rt.offsetMin = oMin;
-            rt.offsetMax = oMax;
-            return rt;
-        }
+    // Draw the streak ribbon independently of its changing number.
+    [ExecuteAlways, RequireComponent(typeof(CanvasRenderer))]
+    public sealed class HomeStreakPennant : MaskableGraphic
+    {
+        public override Texture mainTexture => Texture2D.whiteTexture;
 
-        private static RectTransform CreatePill(string name, Transform parent, Vector2 topLeft, Vector2 size, out Image img)
+        protected override void OnPopulateMesh(VertexHelper mesh)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0f, 1f);
-            rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = topLeft;
-            rt.sizeDelta = size;
-            img = go.GetComponent<Image>();
-            return rt;
-        }
-
-        private static Image CreateChildIcon(string name, RectTransform parent, Vector2 offset, Vector2 size)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = offset;
-            rt.sizeDelta = size;
-            var img = go.GetComponent<Image>();
-            img.raycastTarget = false;
-            img.preserveAspect = true;
-            return img;
-        }
-
-        private static TMP_Text CreateDockButton(string name, Transform parent, Vector2 bottomLeft, Vector2 size, string label, Action onClick, out Image bgImg, out Image iconImg)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0f, 0f);
-            rt.anchorMax = new Vector2(0f, 0f);
-            rt.pivot = new Vector2(0f, 0f);
-            rt.anchoredPosition = bottomLeft;
-            rt.sizeDelta = size;
-            bgImg = go.GetComponent<Image>();
-            go.GetComponent<Button>().onClick.AddListener(() => onClick?.Invoke());
-            iconImg = CreateChildIcon("Icon", rt, new Vector2(0f, 22f), new Vector2(56f, 56f));
-            var tmp = CreateTmp("Lbl", rt, new Vector2(0f, -32f), new Vector2(size.x - 16f, 44f), label, 24, Color.white, true);
-            return tmp;
-        }
-
-        private static TMP_Text CreateTmp(string name, Transform parent, Vector2 pos, Vector2 size, string text, float fontSize, Color color, bool outlined = false)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
-            var tmp = go.GetComponent<TextMeshProUGUI>();
-            var reg = PolishMaterialRegistry.Instance;
-            if (reg != null && reg.primaryFont != null) tmp.font = reg.primaryFont;
-            tmp.text = text;
-            tmp.fontSize = fontSize;
-            tmp.fontStyle = FontStyles.Bold;
-            tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = color;
-            tmp.raycastTarget = false;
-            if (outlined && tmp.font != null && tmp.font.material != null)
+            mesh.Clear();
+            void Layer(float w,float y,float h,Color32 tint)
             {
-                if (_cachedOutlineMat == null)
-                {
-                    _cachedOutlineMat = new Material(tmp.font.material);
-                    _cachedOutlineMat.EnableKeyword("OUTLINE_ON");
-                    _cachedOutlineMat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.22f);
-                    _cachedOutlineMat.SetColor(ShaderUtilities.ID_OutlineColor, new Color32(34, 20, 10, 240));
-                    _cachedOutlineMat.SetFloat(ShaderUtilities.ID_FaceDilate, 0.06f);
-                }
-                tmp.fontSharedMaterial = _cachedOutlineMat;
+                int i = mesh.currentVertCount;
+                mesh.AddVert(new Vector3(-w,y),tint,Vector2.zero);
+                mesh.AddVert(new Vector3(w,y),tint,Vector2.zero);
+                mesh.AddVert(new Vector3(w,y-h+14),tint,Vector2.zero);
+                mesh.AddVert(new Vector3(0,y-h),tint,Vector2.zero);
+                mesh.AddVert(new Vector3(-w,y-h+14),tint,Vector2.zero);
+                for(int j=1;j<4;j++) mesh.AddTriangle(i,i+j,i+j+1);
             }
-            return tmp;
-        }
-
-        private static void Stretch(RectTransform rt)
-        {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
+            Layer(28,-2,58,new Color32(122,51,42,175));
+            Layer(27,0,57,new Color32(255,224,131,255));
+            Layer(24,0,53,new Color32(231,58,66,255));
         }
     }
 }

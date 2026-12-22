@@ -537,28 +537,25 @@ namespace SortStreak
 
         private void DrawRestartConfirm()
         {
-            EnsureApkArt();
             int streak = StreakAtRisk();
-            Rect card = new Rect(23, 188, 374, 348);
-            Rect closeRect;
-            DrawFruitSwipePopup(card, UiText.RestartConfirmTitle, out closeRect, true, fsGirlShocked);
-            if (ClickButton(closeRect))
-            {
+            Rect Scaled(float x, float y, float width, float height) =>
+                new Rect(210f + (x - 210f) * 0.8f, 322f + (y - 322f) * 0.8f, width * 0.8f, height * 0.8f);
+            void DrawPart(string part, Rect rect) =>
+                GUI.DrawTexture(rect, Resources.Load<Texture2D>(UiText.RestartArt + part));
+
+            DrawPart("card", Scaled(23, 194, 374, 335));
+            DrawPart("title", Scaled(27, 154, 366, 75));
+            Rect close = Scaled(353, 151, 48, 50);
+            DrawPart("close", close);
+            Text(Scaled(52, 240, 316, 98), UiText.RestartWarning(streak), 16, BarkInk, false, TextAnchor.MiddleCenter);
+            Rect restart = Scaled(70, 344, 280, 80);
+            Rect cancel = Scaled(70, 426, 280, 80);
+            DrawPart("restart", restart);
+            DrawPart("cancel", cancel);
+            if (ClickButton(close) || ClickButton(cancel))
                 overlay = restartReturn;
-                return;
-            }
-
-            Text(new Rect(48, 256, 324, 86), UiText.RestartConfirmBody(streak), 18, BarkInk, true, TextAnchor.MiddleCenter);
-
-            Rect restartBtn = new Rect(64, 358, 292, 54);
-            if (DrawApkPlayButton(restartBtn, UiText.Restart, "", true))
-            {
+            else if (ClickButton(restart))
                 ConfirmRestart(streak);
-                return;
-            }
-
-            if (DrawCandyPillButton(new Rect(64, 424, 292, 50), UiText.Cancel, apkBtnSecondary, new Color32(14, 64, 148, 230), 18))
-                overlay = restartReturn;
         }
 
         private void ConfirmRestart(int streakAtRisk)

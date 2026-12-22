@@ -25,11 +25,11 @@ namespace SortStreak.Polish
 
         public int BoneCount = 10;
         public int Subdivisions = 2;
-        public float WeightBlend = 0.0f;
+        public float WeightBlend = 0.65f;
         public float Frequency = 2.2f;
-        public float Damping = 0.65f;
+        public float Damping = 0.56f;
         public float MaxAngle = EnhancedMaxAngle; // Full-Juice default ON
-        public float MaxOffset = 28.0f;
+        public float MaxOffset = 34.0f;
         public bool EnhancedResponseEnabled = true;
 
         public void SetEnhancedResponseEnabled(bool enabled)
@@ -431,6 +431,7 @@ namespace SortStreak.Polish
         private static readonly int PropWeightBlend = Shader.PropertyToID("_WeightBlend");
         private static readonly int PropSampleUvBounds = Shader.PropertyToID("_SampleUvBounds");
         private static readonly int PropUnrollProgress = Shader.PropertyToID("_UnrollProgress");
+        private static readonly int PropSmoothSpanV = Shader.PropertyToID("_SmoothSpanV");
         private static readonly int PropMainTex = Shader.PropertyToID("_MainTex");
         private static readonly int PropColor = Shader.PropertyToID("_Color");
 
@@ -460,7 +461,7 @@ namespace SortStreak.Polish
             if (Feedback == null) Feedback = new GodotRopeFeedback();
         }
 
-        public void BuildRope(Texture2D ropeTexture, float widthPx, float lengthPx, float anchorPx = 40f, float attachmentPx = 90f, float ppu = 100f, int sortingOrder = 5, Vector4? sampleUvBounds = null)
+        public void BuildRope(Texture2D ropeTexture, float widthPx, float lengthPx, float anchorPx = 40f, float attachmentPx = 90f, float ppu = 100f, int sortingOrder = 5, Vector4? sampleUvBounds = null, bool smoothSingleSpanV = false)
         {
             EnsureComponents();
             PixelsPerUnit = Mathf.Max(1f, ppu);
@@ -469,7 +470,7 @@ namespace SortStreak.Polish
 
             Feedback.ConfigureGeometry(0f, anchorPx, RopeLengthPx, attachmentPx);
 
-            int rows = Mathf.Max(16, Feedback.SegmentCount * 3);
+            int rows = Mathf.Max(32, Feedback.SegmentCount * 4);
             if (_mesh == null)
             {
                 _mesh = new Mesh { name = "GodotRopeStrip" };
@@ -488,7 +489,7 @@ namespace SortStreak.Polish
             var tris = new int[rows * 6];
 
             float halfW = (widthPx * 0.5f) / PixelsPerUnit;
-            float tileV = Mathf.Max(1f, RopeLengthPx / Mathf.Max(widthPx * 2.1f, 44f));
+            float tileV = smoothSingleSpanV ? 1.0f : Mathf.Max(1f, RopeLengthPx / Mathf.Max(widthPx * 2.1f, 44f));
 
             for (int r = 0; r <= rows; r++)
             {
@@ -546,6 +547,7 @@ namespace SortStreak.Polish
             Vector4 uvBounds = sampleUvBounds ?? new Vector4(0f, 0.16f, 1f, 0.98f);
             _mpb.SetVector(PropSampleUvBounds, uvBounds);
             _mpb.SetFloat(PropUnrollProgress, 1f);
+            _mpb.SetFloat(PropSmoothSpanV, smoothSingleSpanV ? 1f : 0f);
             _mr.SetPropertyBlock(_mpb);
 
             ApplyPoseToShader(null);
@@ -597,6 +599,16 @@ namespace SortStreak.Polish
         public float SampleWorldDx(float heightPx)
         {
             return Feedback != null ? Feedback.SampleDx(heightPx) / PixelsPerUnit : 0f;
+        }
+
+        public float SampleTangentDeg(float heightPx, float stepPx = 28f)
+        {
+            if (Feedback == null) return 0f;
+            float h0 = Mathf.Max(0f, heightPx - stepPx);
+            float h1 = Mathf.Max(h0 + 1f, heightPx);
+            float dx = Feedback.SampleDx(h1) - Feedback.SampleDx(h0);
+            float dy = h1 - h0;
+            return Mathf.Atan2(dx, dy) * Mathf.Rad2Deg;
         }
     }
 }

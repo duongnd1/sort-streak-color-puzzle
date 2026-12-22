@@ -33,6 +33,10 @@ MonoBehaviour:
     shader: {fileID: 4800000, guid: 5091901c7c1a4d24eb9cafb577378b02, type: 3}
   - key: DisabledGray
     shader: {fileID: 4800000, guid: 5091901c7c1a4d24eb9cafb577378b02, type: 3}
+  - key: SortStreak/FinishAdBadgeFlash
+    shader: {fileID: 4800000, guid: f67b8e4967d2c2f4f9e8ad732a9377b9, type: 3}
+  - key: FinishAdBadgeFlash
+    shader: {fileID: 4800000, guid: f67b8e4967d2c2f4f9e8ad732a9377b9, type: 3}
   - key: SortStreak/FinishRadiatedLight
     shader: {fileID: 4800000, guid: 6b73cb9bed436334db566b1c4aee7d90, type: 3}
   - key: FinishRadiatedLight
@@ -41,6 +45,10 @@ MonoBehaviour:
     shader: {fileID: 4800000, guid: 3d3ea08ef22f4c14d8b207a4b283fde4, type: 3}
   - key: FinishRainbowSweep
     shader: {fileID: 4800000, guid: 3d3ea08ef22f4c14d8b207a4b283fde4, type: 3}
+  - key: SortStreak/FinishRiseSweep
+    shader: {fileID: 4800000, guid: b372429938839234aba910b678b934c8, type: 3}
+  - key: FinishRiseSweep
+    shader: {fileID: 4800000, guid: b372429938839234aba910b678b934c8, type: 3}
   - key: SortStreak/FlowerGroupHalo
     shader: {fileID: 4800000, guid: 67e00ec7069ab0b46a7b70214e5f40bb, type: 3}
   - key: FlowerGroupHalo

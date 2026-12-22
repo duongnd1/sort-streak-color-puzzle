@@ -306,7 +306,7 @@ namespace SortStreak
 
             public bool IsUnlocked(int clearedLevel)
             {
-                return UnlockLevel > 0 && clearedLevel == UnlockLevel;
+                return UnlockLevel > 0 && clearedLevel >= UnlockLevel;
             }
         }
 

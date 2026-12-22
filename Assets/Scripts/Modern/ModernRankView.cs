@@ -1,471 +1,363 @@
 using System;
+using System.Collections.Generic;
 using SortStreak.Polish;
-using Spine.Unity;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace SortStreak.Modern
 {
-    /// <summary>
-    /// 1:1 port of Godot Rank League Screen with real podium art, animal avatars, medals, and like Spine:
-    /// - Top-3 Podium (`rank_opponent_streak_podium_1..3_bg` + crown icons + animal avatars)
-    /// - Smooth ScrollRect with RectMask2D.softness = (0, 28) matching rank_scroll_fade.gdshader
-    /// - Interactive Like button per row spawning effect_like Spine + rank_like_vote SFX!
-    /// </summary>
     public sealed class ModernRankView : MonoBehaviour
     {
         public event Action OnCloseClicked;
         public event Action OnPlayClicked;
         public event Action<int> OnLikeRowClicked;
         public event Action OnClaimSeasonClicked;
+        public event Action OnSeasonExpired;
 
-        private RectTransform _root;
-        private BoardVisualTheme _theme = BoardVisualTheme.GodotFlower;
-        private Image _bgImg;
-        private Image _backBgImg;
-        private Image _backIconImg;
-        private GameObject _claimSeasonBtnGo;
-        private TMP_Text _tierTitle;
-        private TMP_Text _subtitleText;
-        private RectTransform _podiumRoot;
-        private RectTransform _listContent;
-        private ScrollRect _scrollRect;
-        private RectTransform _playerBarRoot;
-        private TMP_Text _playerBarRank;
-        private TMP_Text _playerBarName;
-        private TMP_Text _playerBarScore;
-        private Image _playerBarCollectIcon;
-        private RectTransform _fxOverlay;
-        private int _playerRowIndex = -1;
-        private int _totalRowCount = 1;
+        const string Path = "FruitSwipeArt/Sprites/UI/FruitRank/";
+        const string Clock = "img_finishpage_clock_";
+        static readonly string[] TierKeys = { "RANK_LEVEL_1", "RANK_LEVEL_2", "RANK_LEVEL_3", "RANK_LEVEL_4", "RANK_LEVEL_6", "RANK_LEVEL_5", "RANK_LEVEL_7" };
+        static readonly string[] Titles = { "Bronze", "Silver", "Gold", "Platinum", "Amethyst", "Diamond", "Glory" };
+        static readonly Color Ink = new Color32(32, 43, 54, 255);
+        RectTransform root, page, header, footer, viewport, content, listBg, hand, ring;
+        readonly RectTransform[] petals = new RectTransform[3];
+        Image trophy, previous, next, left, right, padlock;
+        TMP_Text titleLabel, tier, timer, actionLabel;
+        ScrollRect scroll;
+        RankSnapshot data;
+        int selected;
+        long lastSecond;
+        Vector2 lastSize;
+        Rect safe;
+        bool expired;
+        readonly Dictionary<Color,Material> outlines = new Dictionary<Color,Material>();
+
+        void OnDestroy()
+        {
+            foreach (var material in outlines.Values) Destroy(material);
+        }
+
+        // Design coordinates use the top-left of the 585-wide reference as origin.
+        static RectTransform Box(Transform parent, string name, float x, float y, float w, float h)
+        {
+            var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = rt.anchorMax = rt.pivot = Vector2.up;
+            rt.anchoredPosition = new Vector2(x, -y);
+            rt.sizeDelta = new Vector2(w, h);
+            return rt;
+        }
+
+        static Sprite Art(string key) => Resources.Load<Sprite>(Path + key);
+
+        static Image Pic(Transform parent, string key, float x, float y, float w, float h, bool fit = false)
+        {
+            var im = Box(parent, key, x, y, w, h).gameObject.AddComponent<Image>();
+            im.sprite = Art(key);
+            im.raycastTarget = false;
+            im.preserveAspect = fit;
+            if (fit)
+            {
+                im.rectTransform.pivot = new Vector2(.5f,.5f);
+                im.rectTransform.anchoredPosition = new Vector2(x+w*.5f,-y-h*.5f);
+            }
+            if (!im.sprite) im.enabled = false;
+            if (im.sprite && im.sprite.border != Vector4.zero)
+            {
+                im.type = Image.Type.Sliced;
+                im.pixelsPerUnitMultiplier = 2.15f;
+            }
+            return im;
+        }
+
+        static void Click(Image im, Action action)
+        {
+            im.raycastTarget = true;
+            var b = im.gameObject.AddComponent<Button>();
+            b.targetGraphic = im;
+            b.onClick.AddListener(() => action());
+        }
+
+        TMP_Text Label(Transform parent, string text, float x, float y, float w, float h, float size, Color color, Color? edge = null)
+        {
+            var t = Box(parent, "Label", x,y,w,h).gameObject.AddComponent<TextMeshProUGUI>();
+            var reg = PolishMaterialRegistry.Instance;
+            if (reg && reg.primaryFont) t.font = reg.primaryFont;
+            t.raycastTarget = false;
+            t.alignment = TextAlignmentOptions.Center;
+            t.enableWordWrapping = false;
+            t.overflowMode = TextOverflowModes.Ellipsis;
+            t.richText = false;
+            t.fontSize = size;
+            t.color = color;
+            t.text = text;
+            if (edge.HasValue)
+            {
+                if (!outlines.TryGetValue(edge.Value, out var material))
+                {
+                    material = new Material(t.font.material);
+                    material.EnableKeyword("OUTLINE_ON");
+                    material.SetColor(ShaderUtilities.ID_OutlineColor, edge.Value);
+                    material.SetFloat(ShaderUtilities.ID_OutlineWidth, edge.Value == Ink ? .22f : .34f);
+                    material.SetFloat(ShaderUtilities.ID_FaceDilate, .10f);
+                    outlines.Add(edge.Value,material);
+                }
+                t.fontSharedMaterial = material;
+            }
+            return t;
+        }
 
         public void Build(Transform canvasParent)
         {
-            if (_root != null) return;
-            var go = new GameObject("ModernRankView", typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(canvasParent, false);
-            _root = go.GetComponent<RectTransform>();
-            Stretch(_root);
-            _bgImg = go.GetComponent<Image>();
+            root = Box(canvasParent,"ModernRankView",0,0,0,0);
+            root.anchorMin = Vector2.zero;
+            root.anchorMax = Vector2.one;
+            root.gameObject.AddComponent<Image>().color = new Color32(110,59,55,255);
+            page = Box(root,"RankPage",0,0,585,1280);
+            page.anchorMin = page.anchorMax = page.pivot = new Vector2(.5f,1);
+            listBg = Pic(page,"rank_list_bg",0,0,585,1280).rectTransform;
+            viewport = Box(page,"RankScroll",0,495,585,630);
+            viewport.gameObject.AddComponent<Image>().color = Color.clear;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            content = Box(viewport,"Players",0,0,585,0);
+            scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.scrollSensitivity = 44;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
 
-            // Dark scrim so Rank cards and podium pop with clarity
-            var scrimGo = new GameObject("RankScrim", typeof(RectTransform), typeof(Image));
-            scrimGo.transform.SetParent(_root, false);
-            Stretch(scrimGo.GetComponent<RectTransform>());
-            var scrimImg = scrimGo.GetComponent<Image>();
-            scrimImg.color = new Color(0.08f, 0.14f, 0.24f, 0.78f);
-            scrimImg.raycastTarget = false;
+            header = Box(page,"Stage",0,0,585,495);
+            var clip = Box(header,"Arch",0,0,585,482);
+            clip.gameObject.AddComponent<RectMask2D>();
+            Pic(clip,"rank_header_bg",0,0,585,590);
+            Pic(header,"rank_list_divider",0,472,585,28);
+            Pic(header,"fruit_left",-13,441,133,59,true);
+            Pic(header,"fruit_right",462,440,141,61,true);
+            for (int i=0;i<petals.Length;i++)
+                petals[i] = Pic(header,"petal_"+i,0,0,11,12,true).rectTransform;
+            Click(Pic(header,"rank_back_button",1,36,85,85),()=>OnCloseClicked?.Invoke());
+            titleLabel = Label(header,GodotLocalization.Tr("RANK_LEADERBOARD_TITLE","Leaderboard"),78,51,429,64,45,Color.white,new Color32(47,82,17,255));
+            titleLabel.enableAutoSizing = true;
+            titleLabel.fontSizeMin = 24;
+            titleLabel.fontSizeMax = 45;
+            Pic(header,Clock+"time_bg",223,110,135,35);
+            Pic(header,Clock+"board",224,112,28,28);
+            Pic(header,Clock+"bg",216,105,44,44);
+            hand = Pic(header,Clock+"point",235,113,6,14).rectTransform;
+            hand.pivot = new Vector2(.5f,0);
+            hand.anchoredPosition = new Vector2(238,-127);
+            Pic(header,Clock+"center_dot",234,123,8,8);
+            timer = Label(header,"",256,111,93,30,17,Color.white);
+            Pic(header,"shadow",186,372,213,42);
+            previous = Pic(header,"trophy_1",30,228,144,211,true);
+            next = Pic(header,"locked_2",410,228,144,211,true);
+            padlock = Pic(header,"badge_tier_lock",459,295,47,55,true);
+            ring = Pic(header,"sparkle_ring",146,142,286,275,true).rectTransform;
+            ring.GetComponent<Image>().color = new Color(1,1,1,.18f);
+            trophy = Pic(header,"trophy_1",171,149,234,253,true);
+            tier = Label(header,"",157,400,264,47,30,Color.white,new Color32(99,54,22,255));
+            left = Pic(header,"btn_tier_arrow",6,233,48,60,true);
+            left.rectTransform.pivot = new Vector2(.5f,.5f);
+            left.rectTransform.anchoredPosition = new Vector2(33,-263);
+            left.rectTransform.localScale = new Vector3(-1,1,1);
+            right = Pic(header,"btn_tier_arrow",531,233,48,60,true);
+            Click(left,()=>SelectTier(selected-1));
+            Click(right,()=>SelectTier(selected+1));
+            Click(previous,()=>SelectTier(selected-1));
+            Click(next,()=>SelectTier(selected+1));
 
-            // Header
-            _tierTitle = CreateTmp("TierTitle", _root, new Vector2(0f, 835f), new Vector2(760f, 76f), "BOTANICAL LEAGUE", 48, Color.white, true);
-            _subtitleText = CreateTmp("Subtitle", _root, new Vector2(0f, 770f), new Vector2(820f, 48f), "Top 10 promote to next league", 28, new Color(0.90f, 0.95f, 1f, 0.96f), true);
-
-            // Back round icon button
-            var closeGo = new GameObject("BtnClose", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
-            closeGo.transform.SetParent(_root, false);
-            var crt = closeGo.GetComponent<RectTransform>();
-            crt.anchorMin = new Vector2(0f, 1f);
-            crt.anchorMax = new Vector2(0f, 1f);
-            crt.pivot = new Vector2(0f, 1f);
-            crt.anchoredPosition = new Vector2(36f, -32f);
-            crt.sizeDelta = new Vector2(114f, 114f);
-            _backBgImg = closeGo.GetComponent<Image>();
-            closeGo.GetComponent<Button>().onClick.AddListener(() => OnCloseClicked?.Invoke());
-
-            var icGo = new GameObject("BackIcon", typeof(RectTransform), typeof(Image));
-            icGo.transform.SetParent(crt, false);
-            icGo.GetComponent<RectTransform>().sizeDelta = new Vector2(60f, 60f);
-            _backIconImg = icGo.GetComponent<Image>();
-            _backIconImg.raycastTarget = false;
-
-            // Podium area
-            var podGo = new GameObject("PodiumRoot", typeof(RectTransform));
-            podGo.transform.SetParent(_root, false);
-            _podiumRoot = podGo.GetComponent<RectTransform>();
-            _podiumRoot.anchoredPosition = new Vector2(0f, 520f);
-            _podiumRoot.sizeDelta = new Vector2(960f, 360f);
-
-            // ScrollRect + RectMask2D with softness (leave room at bottom for pinned "You" bar!)
-            var scrollGo = new GameObject("RankScroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
-            scrollGo.transform.SetParent(_root, false);
-            var srt = scrollGo.GetComponent<RectTransform>();
-            srt.anchorMin = new Vector2(0.04f, 0.135f);
-            srt.anchorMax = new Vector2(0.96f, 0.60f);
-            srt.offsetMin = Vector2.zero;
-            srt.offsetMax = Vector2.zero;
-            scrollGo.GetComponent<Image>().color = new Color(0.08f, 0.13f, 0.22f, 0.55f);
-
-            var mask = scrollGo.GetComponent<RectMask2D>();
-            mask.softness = new Vector2Int(0, 28);
-
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollGo.transform, false);
-            _listContent = contentGo.GetComponent<RectTransform>();
-            _listContent.anchorMin = new Vector2(0f, 1f);
-            _listContent.anchorMax = new Vector2(1f, 1f);
-            _listContent.pivot = new Vector2(0.5f, 1f);
-            _listContent.sizeDelta = new Vector2(0f, 800f);
-
-            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 12f;
-            vlg.padding = new RectOffset(16, 16, 18, 24);
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            _scrollRect = scrollGo.GetComponent<ScrollRect>();
-            _scrollRect.content = _listContent;
-            _scrollRect.horizontal = false;
-            _scrollRect.vertical = true;
-            _scrollRect.scrollSensitivity = 36f;
-
-            // Pinned "You" Sticky Bar at bottom so the player ALWAYS sees their exact rank & can jump to their row or Play!
-            var barGo = new GameObject("PinnedPlayerBar", typeof(RectTransform), typeof(Image), typeof(Button));
-            barGo.transform.SetParent(_root, false);
-            _playerBarRoot = barGo.GetComponent<RectTransform>();
-            _playerBarRoot.anchorMin = new Vector2(0.04f, 0.03f);
-            _playerBarRoot.anchorMax = new Vector2(0.96f, 0.12f);
-            _playerBarRoot.offsetMin = Vector2.zero;
-            _playerBarRoot.offsetMax = Vector2.zero;
-            var barImg = barGo.GetComponent<Image>();
-            barImg.sprite = GodotThemeCatalog.GetGodotSprite("common_dialog_card_bg_blue_9");
-            barImg.color = new Color(0.18f, 0.66f, 0.44f, 0.98f);
-            barGo.GetComponent<Button>().onClick.AddListener(ScrollToPlayerRow);
-
-            _playerBarRank = CreateTmp("MyRank", _playerBarRoot, new Vector2(-395f, 0f), new Vector2(120f, 70f), "#50", 36, new Color(1f, 0.94f, 0.46f, 1f), true);
-
-            var myAvGo = new GameObject("MyAvatar", typeof(RectTransform), typeof(Image));
-            myAvGo.transform.SetParent(_playerBarRoot, false);
-            var myAvRt = myAvGo.GetComponent<RectTransform>();
-            myAvRt.anchoredPosition = new Vector2(-290f, 0f);
-            myAvRt.sizeDelta = new Vector2(78f, 78f);
-            var myAvImg = myAvGo.GetComponent<Image>();
-            myAvImg.raycastTarget = false;
-            GodotThemeCatalog.ApplySprite(myAvImg, GodotThemeCatalog.GetGodotSprite("common_rank_avatar_animal_01"), Color.white, true);
-
-            _playerBarName = CreateTmp("MyName", _playerBarRoot, new Vector2(-100f, 18f), new Vector2(280f, 44f), "You (Tap to locate)", 28, Color.white, true);
-
-            var myColGo = new GameObject("MyCollectIcon", typeof(RectTransform), typeof(Image));
-            myColGo.transform.SetParent(_playerBarRoot, false);
-            var myColRt = myColGo.GetComponent<RectTransform>();
-            myColRt.anchoredPosition = new Vector2(-175f, -22f);
-            myColRt.sizeDelta = new Vector2(38f, 38f);
-            _playerBarCollectIcon = myColGo.GetComponent<Image>();
-            _playerBarCollectIcon.raycastTarget = false;
-            _playerBarCollectIcon.preserveAspect = true;
-
-            _playerBarScore = CreateTmp("MyScore", _playerBarRoot, new Vector2(-80f, -22f), new Vector2(180f, 38f), "0", 26, new Color(1f, 0.96f, 0.68f, 1f), true);
-
-            var playGo = new GameObject("BtnPlayClimb", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
-            playGo.transform.SetParent(_playerBarRoot, false);
-            var prt = playGo.GetComponent<RectTransform>();
-            prt.anchoredPosition = new Vector2(305f, 0f);
-            prt.sizeDelta = new Vector2(260f, 92f);
-            GodotThemeCatalog.ApplySprite(playGo.GetComponent<Image>(),
-                GodotThemeCatalog.GetGodotSprite("btn_primary_bg_orange", "common_btn_bg_primary"),
-                new Color(0.95f, 0.60f, 0.14f, 1f), false);
-            playGo.GetComponent<Button>().onClick.AddListener(() => OnPlayClicked?.Invoke());
-            CreateTmp("PlayLbl", prt, Vector2.zero, new Vector2(240f, 70f), "PLAY & CLIMB", 26, Color.white, true);
-
-            // Claim Season Reward button (visible when season ends)
-            _claimSeasonBtnGo = new GameObject("BtnClaimSeason", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
-            _claimSeasonBtnGo.transform.SetParent(_root, false);
-            var claimRt = _claimSeasonBtnGo.GetComponent<RectTransform>();
-            claimRt.anchoredPosition = new Vector2(0f, 705f);
-            claimRt.sizeDelta = new Vector2(420f, 78f);
-            GodotThemeCatalog.ApplySprite(_claimSeasonBtnGo.GetComponent<Image>(),
-                GodotThemeCatalog.GetGodotSprite("common_btn_bg_primary"),
-                new Color(0.22f, 0.72f, 0.36f, 1f), false);
-            _claimSeasonBtnGo.GetComponent<Button>().onClick.AddListener(() => OnClaimSeasonClicked?.Invoke());
-            CreateTmp("ClaimLbl", claimRt, Vector2.zero, new Vector2(390f, 64f), "CLAIM SEASON REWARD!", 28, Color.white, true);
-            _claimSeasonBtnGo.SetActive(false);
-
-            // FX Overlay for effect_like Spine & season celebrations
-            var fxGo = new GameObject("RankFxOverlay", typeof(RectTransform));
-            fxGo.transform.SetParent(_root, false);
-            _fxOverlay = fxGo.GetComponent<RectTransform>();
-            Stretch(_fxOverlay);
-
-            ApplyTheme(_theme);
-            _root.gameObject.SetActive(false);
+            const float footerH = 122f;
+            footer = Box(page,"Footer",0,1158,585,footerH);
+            Pic(footer,"rank_bottom_bg",0,0,585,footerH+2f);
+            Pic(footer,"rank_bottom_divider",0,-10,585,15);
+            var btn = Pic(footer,"common_btn_bg_secondary",75,14,435,96);
+            actionLabel = Label(btn.transform,GodotLocalization.Tr("RANK_NEW_SEASON_GO","GO!"),6,0,423,88,42,Color.white,new Color32(24,89,156,255));
+            actionLabel.enableAutoSizing = true;
+            actionLabel.fontSizeMin = 22;
+            actionLabel.fontSizeMax = 42;
+            Click(btn,()=>{
+                if (data.CanClaimSeasonReward) OnClaimSeasonClicked?.Invoke();
+                else OnPlayClicked?.Invoke();
+            });
+            Hide();
         }
 
-        public void ApplyTheme(BoardVisualTheme theme)
+        void Layout()
         {
-            _theme = theme;
-            if (_root == null) return;
-            GodotThemeCatalog.ApplySprite(_bgImg, GodotThemeCatalog.GetHomeBackgroundSprite(theme), new Color(0.11f, 0.17f, 0.28f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_backBgImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "common_nav_round_bg", "FruitSwipeArt/Sprites/UI/btn_round_blue"),
-                new Color(0.24f, 0.42f, 0.64f, 1f), true);
-            GodotThemeCatalog.ApplySprite(_backIconImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "Sprites/juice_sort/ic_back", "FruitSwipeArt/Sprites/UI/ic_back_arrow", "ic_back"),
-                Color.white, true);
+            const float footerH = 122f;
+            lastSize = root.rect.size;
+            safe = Screen.safeArea;
+            if (lastSize.x <= 0 || lastSize.y <= 0) return;
+            float scale = Mathf.Min(lastSize.x/585f,lastSize.y/935f);
+            float height = lastSize.y/scale;
+            float px = height/Mathf.Max(1,Screen.height);
+            float top = Mathf.Max(0,(Screen.height-safe.yMax)*px-35);
+            float bottom = Mathf.Max(0,safe.yMin*px-9);
+            page.localScale = Vector3.one*scale;
+            page.sizeDelta = listBg.sizeDelta = new Vector2(585,height);
+            header.anchoredPosition = new Vector2(0,-top);
+            footer.anchoredPosition = new Vector2(0,footerH+bottom-height);
+            footer.GetChild(0).GetComponent<RectTransform>().sizeDelta = new Vector2(585,footerH+2f+bottom);
+            viewport.anchoredPosition = new Vector2(0,-495-top);
+            viewport.sizeDelta = new Vector2(585,height-(495f+footerH)-top-bottom);
         }
+
+        void SelectTier(int index)
+        {
+            selected = Mathf.Clamp(index,1,Titles.Length);
+            string Key(int n) => (n > data.Tier ? "locked_" : "trophy_")+n;
+            trophy.sprite = Art(Key(selected));
+            tier.text = GodotLocalization.Tr(TierKeys[selected-1], Titles[selected-1]);
+            var shade = new Color(.43f,.43f,.48f,1);
+            trophy.color = selected>data.Tier ? shade : Color.white;
+            previous.color = selected-1>data.Tier ? shade : Color.white;
+            next.color = selected+1>data.Tier ? shade : Color.white;
+            previous.gameObject.SetActive(selected>1);
+            left.gameObject.SetActive(selected>1);
+            next.gameObject.SetActive(selected<Titles.Length);
+            right.gameObject.SetActive(selected<Titles.Length);
+            if (selected>1) previous.sprite = Art(Key(selected-1));
+            if (selected<Titles.Length) next.sprite = Art(Key(selected+1));
+            padlock.gameObject.SetActive(selected>data.Tier || (selected==data.Tier && selected<Titles.Length));
+            padlock.rectTransform.anchoredPosition = selected>data.Tier ? new Vector2(288,-274) : new Vector2(484,-322);
+            padlock.transform.SetAsLastSibling();
+            ring.gameObject.SetActive(selected==data.Tier);
+        }
+
+        public void ApplyTheme(BoardVisualTheme theme) { }
 
         public void Show(RankSnapshot snap)
         {
-            if (_root == null || snap == null) return;
-            _root.gameObject.SetActive(true);
-            _tierTitle.text = string.IsNullOrEmpty(snap.TierName) ? "BRONZE LEAGUE" : snap.TierName.ToUpperInvariant();
-            string timePart = !string.IsNullOrEmpty(snap.CountdownText) ? snap.CountdownText : $"{snap.SeasonDaysLeft}d left";
-            _subtitleText.text = $"Your Rank: #{snap.PlayerRank}  |  Score: {snap.PlayerScore}  |  {timePart}";
-            if (_claimSeasonBtnGo != null) _claimSeasonBtnGo.SetActive(snap.CanClaimSeasonReward);
-
-            RebuildPodium(snap);
-            RebuildList(snap);
-            if (_playerBarRank != null) _playerBarRank.text = $"#{snap.PlayerRank}";
-            if (_playerBarName != null) _playerBarName.text = snap.PlayerRank <= 10 ? "You (Promotion Zone!)" : "You (Tap to locate)";
-            if (_playerBarScore != null) _playerBarScore.text = snap.PlayerScore.ToString();
-            if (_playerBarCollectIcon != null)
-                GodotThemeCatalog.ApplySprite(_playerBarCollectIcon, GodotThemeCatalog.GetRankCollectSprite(snap.CollectIcon), Color.white, true);
-            ScrollToPlayerRow();
-
-            if (snap.PlayerRank < snap.PreviousPlayerRank)
+            if (snap == null) return;
+            bool opening = !root.gameObject.activeSelf;
+            data = snap;
+            root.gameObject.SetActive(true);
+            Layout();
+            SelectTier(opening ? snap.Tier : selected);
+            expired = snap.SeasonFinished;
+            lastSecond = -1;
+            if (titleLabel) titleLabel.text = GodotLocalization.Tr("RANK_LEADERBOARD_TITLE", "Leaderboard");
+            actionLabel.text = snap.CanClaimSeasonReward
+                ? GodotLocalization.Tr("SPECIAL_CHALLENGE_CLAIM", "Claim")
+                : GodotLocalization.Tr("RANK_NEW_SEASON_GO", "GO!");
+            timer.text = snap.CountdownText;
+            foreach (Transform old in content)
             {
-                AudioService.Instance.PlaySfx("rank_promote");
-                var sp = GodotSpineHelper.SpawnUI("rank_completion", _fxOverlay, new Vector2(0f, 240f), 0.52f,
-                    "season_win_intro", false, null, "season_win_idle", true);
-                if (sp != null)
-                {
-                    CreateTmp("RankUpTxt", sp.transform, new Vector2(0f, 18f), new Vector2(640f, 90f),
-                        $"RANK UP!  #{snap.PlayerRank}", 56, new Color(1f, 0.96f, 0.62f, 1f), true);
-                    Destroy(sp.gameObject, 2.8f);
-                }
+                old.gameObject.SetActive(false);
+                Destroy(old.gameObject);
             }
-            else if (snap.SeasonFinished)
+            content.sizeDelta = new Vector2(585,8+snap.Rows.Count*108.5f);
+            foreach (var row in snap.Rows) BuildRow(row);
+            if (opening)
             {
-                AudioService.Instance.PlaySfx("rank_season_win");
-                var sp = GodotSpineHelper.SpawnUI("rank_new_season", _fxOverlay, new Vector2(0f, 220f), 0.52f,
-                    "idle", true);
-                if (sp != null)
-                {
-                    CreateTmp("NewSeasonTxt", sp.transform, new Vector2(0f, 12f), new Vector2(680f, 90f),
-                        "NEW SEASON!", 58, Color.white, true);
-                    Destroy(sp.gameObject, 2.8f);
-                }
+                scroll.StopMovement();
+                content.anchoredPosition = Vector2.zero;
             }
         }
 
         public void Hide()
         {
-            if (_root != null) _root.gameObject.SetActive(false);
+            if (root) root.gameObject.SetActive(false);
         }
 
-        private void RebuildPodium(RankSnapshot snap)
+        void UpdateClock()
         {
-            for (int i = _podiumRoot.childCount - 1; i >= 0; i--)
-                Destroy(_podiumRoot.GetChild(i).gameObject);
-
-            float[] xs = { 0f, -295f, 295f };
-            float[] heights = { 260f, 212f, 188f };
-            string[] podSprites =
+            if (data.EndsAtMs<=0) { timer.text = data.CountdownText; return; }
+            long seconds = Math.Max(0,data.EndsAtMs-DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+999)/1000;
+            if (lastSecond == seconds) return;
+            lastSecond = seconds;
+            timer.text = $"{seconds/3600:00}:{seconds/60%60:00}:{seconds%60:00}";
+            hand.localRotation = Quaternion.Euler(0,0,seconds%60*6);
+            if (seconds==0 && !expired)
             {
-                "rank_opponent_streak_podium_1_bg",
-                "rank_opponent_streak_podium_2_bg",
-                "rank_opponent_streak_podium_3_bg"
-            };
-            string[] medalSprites =
-            {
-                "common_rank_ranks_detailpage_icon_top1",
-                "common_rank_ranks_detailpage_icon_top2",
-                "common_rank_ranks_detailpage_icon_top3"
-            };
-            Color[] fallbacks =
-            {
-                new Color(0.95f, 0.74f, 0.18f, 1f),
-                new Color(0.76f, 0.80f, 0.86f, 1f),
-                new Color(0.80f, 0.50f, 0.28f, 1f)
-            };
-
-            for (int i = 0; i < 3 && i < snap.Rows.Count; i++)
-            {
-                var row = snap.Rows[i];
-                var colGo = new GameObject($"Podium_{i + 1}", typeof(RectTransform), typeof(Image));
-                colGo.transform.SetParent(_podiumRoot, false);
-                var rt = colGo.GetComponent<RectTransform>();
-                rt.anchoredPosition = new Vector2(xs[i], -160f + heights[i] * 0.5f);
-                rt.sizeDelta = new Vector2(262f, heights[i]);
-                GodotThemeCatalog.ApplySprite(colGo.GetComponent<Image>(), GodotThemeCatalog.GetGodotSprite(podSprites[i]), fallbacks[i], false);
-
-                // Consistent avatar by MemberId (Player = 01 Frog, Bots = 02..12)
-                var avGo = new GameObject("Avatar", typeof(RectTransform), typeof(Image));
-                avGo.transform.SetParent(rt, false);
-                var avRt = avGo.GetComponent<RectTransform>();
-                avRt.anchoredPosition = new Vector2(0f, heights[i] * 0.5f + 36f);
-                avRt.sizeDelta = new Vector2(92f, 92f);
-                GodotThemeCatalog.ApplySprite(avGo.GetComponent<Image>(), GodotThemeCatalog.GetGodotSprite(AvatarKeyForRow(row)), Color.white, true);
-
-                // Medal badge
-                var medGo = new GameObject("Medal", typeof(RectTransform), typeof(Image));
-                medGo.transform.SetParent(rt, false);
-                var medRt = medGo.GetComponent<RectTransform>();
-                medRt.anchoredPosition = new Vector2(0f, 44f);
-                medRt.sizeDelta = new Vector2(68f, 68f);
-                GodotThemeCatalog.ApplySprite(medGo.GetComponent<Image>(), GodotThemeCatalog.GetGodotSprite(medalSprites[i]), Color.white, true);
-
-                CreateTmp("Name", rt, new Vector2(0f, -14f), new Vector2(236f, 44f), row.Name, 26, Color.white, true);
-                var podIcGo = new GameObject("CollectIcon", typeof(RectTransform), typeof(Image));
-                podIcGo.transform.SetParent(rt, false);
-                var podIcRt = podIcGo.GetComponent<RectTransform>();
-                podIcRt.anchoredPosition = new Vector2(-46f, -54f);
-                podIcRt.sizeDelta = new Vector2(36f, 36f);
-                var podIcImg = podIcGo.GetComponent<Image>();
-                podIcImg.raycastTarget = false;
-                GodotThemeCatalog.ApplySprite(podIcImg, GodotThemeCatalog.GetRankCollectSprite(snap.CollectIcon), Color.white, true);
-                CreateTmp("Score", rt, new Vector2(20f, -54f), new Vector2(130f, 38f), row.Score.ToString(), 26, new Color(1f, 0.94f, 0.62f, 1f), true);
+                expired = true;
+                OnSeasonExpired?.Invoke();
             }
         }
 
-        private void ScrollToPlayerRow()
+        void LateUpdate()
         {
-            if (_scrollRect == null || _totalRowCount <= 1 || _playerRowIndex < 0) return;
-            Canvas.ForceUpdateCanvases();
-            float norm = 1f - Mathf.Clamp01((float)_playerRowIndex / Mathf.Max(1, _totalRowCount - 1));
-            _scrollRect.verticalNormalizedPosition = norm;
+            if (!root || !root.gameObject.activeInHierarchy || data==null) return;
+            if (lastSize!=root.rect.size || safe!=Screen.safeArea) Layout();
+            UpdateClock();
+            float t = Time.unscaledTime;
+            ring.GetComponent<Image>().color = new Color(1,1,1,.22f+.09f*Mathf.Sin(t*2));
+            for (int i=0;i<petals.Length;i++)
+            {
+                float u = Mathf.Repeat(t*.14f+i*.33f,1);
+                petals[i].anchoredPosition = new Vector2(94+i*185+25*Mathf.Sin(t+i),-u*455);
+                petals[i].localRotation = Quaternion.Euler(0,0,t*62+i*117);
+            }
         }
 
-        private void RebuildList(RankSnapshot snap)
+        // Keep the saved roster intact. Shorten only the label, without splitting accents.
+        static string BotLabel(string fullName, TMP_Text label, float width)
         {
-            for (int i = _listContent.childCount - 1; i >= 0; i--)
-                Destroy(_listContent.GetChild(i).gameObject);
-
-            _playerRowIndex = -1;
-            _totalRowCount = Mathf.Max(1, snap.Rows.Count);
-
-            var rowCardSp = GodotThemeCatalog.GetGodotSprite("common_dialog_card_bg_blue_9");
-            var likeBtnSp = GodotThemeCatalog.GetThemeUiSprite(_theme, "btn_red_bg", "FruitSwipeArt/Sprites/UI/btn_pill_pink", "common_btn_bg_red");
-            var likeIdleSp = GodotThemeCatalog.GetThemeUiSprite(_theme, "common_btn_bg_secondary", "FruitSwipeArt/Sprites/UI/btn_pill_blue");
-
-            for (int i = 0; i < snap.Rows.Count; i++)
+            string value = (fullName ?? "").Trim();
+            int split = value.IndexOfAny(new[] { ' ', '_', '-' });
+            if (split >= 3) value = value.Substring(0, split);
+            for (int i = 4; i < value.Length; i++)
             {
-                if (i == 10)
+                if (char.IsUpper(value[i]) && char.IsLower(value[i-1]))
                 {
-                    // Visual Promotion Zone divider after Top 10
-                    var divGo = new GameObject("PromotionDivider", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-                    divGo.transform.SetParent(_listContent, false);
-                    divGo.GetComponent<LayoutElement>().preferredHeight = 46f;
-                    divGo.GetComponent<Image>().color = new Color(0.22f, 0.68f, 0.40f, 0.85f);
-                    CreateTmp("DivTxt", divGo.transform, Vector2.zero, new Vector2(820f, 40f), "TOP 10 PROMOTE TO NEXT LEAGUE", 24, Color.white, true);
+                    value = value.Substring(0,i);
+                    break;
                 }
-
-                var row = snap.Rows[i];
-                if (row.IsPlayer) _playerRowIndex = i;
-                int rowIndex = i;
-                var itemGo = new GameObject($"RankRow_{row.Rank}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-                itemGo.transform.SetParent(_listContent, false);
-                itemGo.GetComponent<LayoutElement>().preferredHeight = 104f;
-                var rowImg = itemGo.GetComponent<Image>();
-                rowImg.sprite = rowCardSp;
-                rowImg.color = row.IsPlayer
-                    ? new Color(0.32f, 0.80f, 0.56f, 0.96f)
-                    : new Color(0.95f, 0.97f, 1f, 0.92f);
-
-                var rt = itemGo.GetComponent<RectTransform>();
-                CreateTmp("Rank", rt, new Vector2(-400f, 0f), new Vector2(96f, 70f), $"#{row.Rank}", 32, row.IsPlayer ? Color.white : new Color(0.18f, 0.28f, 0.42f, 1f), row.IsPlayer);
-
-                // Consistent Animal Avatar (Player always uses 01 Frog matching pinned bar; bots use 02..12 by MemberId)
-                var avGo = new GameObject("Avatar", typeof(RectTransform), typeof(Image));
-                avGo.transform.SetParent(rt, false);
-                var avRt = avGo.GetComponent<RectTransform>();
-                avRt.anchoredPosition = new Vector2(-300f, 0f);
-                avRt.sizeDelta = new Vector2(74f, 74f);
-                GodotThemeCatalog.ApplySprite(avGo.GetComponent<Image>(), GodotThemeCatalog.GetGodotSprite(AvatarKeyForRow(row)), Color.white, true);
-
-                string displayName = row.IsPlayer ? "You" : row.Name;
-                CreateTmp("Name", rt, new Vector2(-100f, 0f), new Vector2(300f, 70f), displayName, 30, row.IsPlayer ? Color.white : new Color(0.14f, 0.22f, 0.34f, 1f), row.IsPlayer);
-
-                // Seasonal Rank Collectible Icon next to score!
-                var colIcGo = new GameObject("CollectIcon", typeof(RectTransform), typeof(Image));
-                colIcGo.transform.SetParent(rt, false);
-                var colIcRt = colIcGo.GetComponent<RectTransform>();
-                colIcRt.anchoredPosition = new Vector2(105f, 0f);
-                colIcRt.sizeDelta = new Vector2(42f, 42f);
-                var colIcImg = colIcGo.GetComponent<Image>();
-                colIcImg.raycastTarget = false;
-                GodotThemeCatalog.ApplySprite(colIcImg, GodotThemeCatalog.GetRankCollectSprite(snap.CollectIcon), Color.white, true);
-
-                CreateTmp("Score", rt, new Vector2(182f, 0f), new Vector2(120f, 70f), row.Score.ToString(), 32, row.IsPlayer ? new Color(1f, 0.96f, 0.52f, 1f) : new Color(0.84f, 0.48f, 0.06f, 1f), row.IsPlayer);
-
-                // Like Vote Button spawning effect_like Spine
-                var likeGo = new GameObject("BtnLike", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
-                likeGo.transform.SetParent(rt, false);
-                var lrt = likeGo.GetComponent<RectTransform>();
-                lrt.anchoredPosition = new Vector2(355f, 0f);
-                lrt.sizeDelta = new Vector2(156f, 68f);
-                var likeImg = likeGo.GetComponent<Image>();
-                GodotThemeCatalog.ApplySprite(likeImg, row.LikedByPlayer ? likeBtnSp : likeIdleSp,
-                    row.LikedByPlayer ? new Color(0.92f, 0.34f, 0.52f, 1f) : new Color(0.28f, 0.38f, 0.54f, 1f), false);
-
-                // Real heart icon sprite instead of Unicode \u2665 (avoids missing glyph warning in BaggageGo-Bold SDF)
-                var heartGo = new GameObject("HeartIcon", typeof(RectTransform), typeof(Image));
-                heartGo.transform.SetParent(lrt, false);
-                var hrt = heartGo.GetComponent<RectTransform>();
-                hrt.anchoredPosition = new Vector2(-34f, 0f);
-                hrt.sizeDelta = new Vector2(36f, 36f);
-                var heartImg = heartGo.GetComponent<Image>();
-                heartImg.raycastTarget = false;
-                GodotThemeCatalog.ApplySprite(heartImg,
-                    GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/heart_red")
-                    ?? GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/ic_heart"),
-                    new Color(1f, 0.35f, 0.50f, 1f), true);
-
-                var likeLbl = CreateTmp("Likes", lrt, new Vector2(22f, 0f), new Vector2(88f, 56f), row.Likes.ToString(), 26, Color.white, true);
-                likeGo.GetComponent<Button>().onClick.AddListener(() =>
-                {
-                    AudioService.Instance.PlaySfx("rank_like_vote");
-                    HapticService.Instance.Trigger(HapticEvent.Button);
-                    // Spawn effect_like ("like" anim) right over the clicked Like button in _fxOverlay space!
-                    Vector3 localPos = _fxOverlay != null ? _fxOverlay.InverseTransformPoint(lrt.position) : new Vector3(300f, 0f, 0f);
-                    var sp = GodotSpineHelper.SpawnUI("effect_like", _fxOverlay, new Vector2(localPos.x, localPos.y), 0.52f, "like", false);
-                    if (sp != null) Destroy(sp.gameObject, 1.4f);
-                    row.Likes++;
-                    row.LikedByPlayer = true;
-                    likeLbl.text = row.Likes.ToString();
-                    GodotThemeCatalog.ApplySprite(likeImg, likeBtnSp, new Color(0.92f, 0.34f, 0.52f, 1f), false);
-                    OnLikeRowClicked?.Invoke(row.MemberId);
-                });
             }
-        }
-
-        private static string AvatarKeyForRow(RankRowSnapshot row)
-        {
-            if (row == null || row.IsPlayer || row.MemberId < 0)
-                return "common_rank_avatar_animal_01";
-            int botAvatar = (Mathf.Abs(row.MemberId) % 11) + 2; // 02..12
-            return $"common_rank_avatar_animal_{botAvatar:00}";
-        }
-
-        private static TMP_Text CreateTmp(string name, Transform parent, Vector2 pos, Vector2 size, string text, float fontSize, Color color, bool outlined)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
-            var tmp = go.GetComponent<TextMeshProUGUI>();
-            var reg = PolishMaterialRegistry.Instance;
-            if (reg != null && reg.primaryFont != null) tmp.font = reg.primaryFont;
-            tmp.text = text;
-            tmp.fontSize = fontSize;
-            tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = color;
-            tmp.raycastTarget = false;
-            if (outlined)
+            var starts = System.Globalization.StringInfo.ParseCombiningCharacters(value);
+            // Allow TMP to reduce 25pt to 20pt before shortening a single long name.
+            for (int count = Mathf.Min(9, starts.Length); count > 0; count--)
             {
-                tmp.outlineWidth = 0.22f;
-                tmp.outlineColor = new Color32(28, 22, 16, 235);
+                string part = count == starts.Length ? value : value.Substring(0, starts[count]);
+                if (label.GetPreferredValues(part).x <= (width-3)*1.25f) return part;
             }
-            return tmp;
+            return value;
         }
 
-        private static void Stretch(RectTransform rt)
+        void BuildRow(RankRowSnapshot row)
         {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
+            bool top = row.Rank<=3;
+            string suffix = row.IsPlayer ? "_me_bg" : "_bg";
+            const string line = "ranks_detailpage_singleline_";
+            var r = Box(content,"RankRow_"+row.Rank,0,8+(row.Rank-1)*108.5f,585,108);
+            Pic(r,line+(top ? "top"+row.Rank : "normal")+suffix,16,-7,553,121);
+            if (top)
+            {
+                Pic(r,"ranks_detailpage_icon_top"+row.Rank,44,28,51,51,true);
+                Pic(r,"ranks_gift_icon_"+row.Rank,362,28.5f,50,51,true);
+            }
+            else Label(r,row.Rank.ToString(),32,25,74,54,32,Color.white,Ink);
+            var portrait = Pic(r,row.Portrait ?? "avatar_animal_01",116,15,78,78,true);
+            Pic(r,row.IsPlayer ? "avatar_frame_current" : "avatar_frame_list",111,10,88,89,true);
+            Pic(r,row.Online ? "country_online_dot" : "country_offline_dot",175,76,24,24,true);
+            float nameWidth = top ? 102 : 145;
+            var name = Label(r,row.Name,207,33,nameWidth,42,25,Ink);
+            name.alignment = TextAlignmentOptions.MidlineLeft;
+            if (!row.IsPlayer) name.text = BotLabel(row.Name,name,nameWidth);
+            name.fontSizeMin = 20;
+            name.fontSizeMax = 25;
+            name.enableAutoSizing = true;
+            if (!string.IsNullOrEmpty(row.CountryCode))
+                Pic(r,"country_pic_"+row.CountryCode.ToLowerInvariant(),top ? 313 : 357,39,43,30,true);
+            Pic(r,line+"number"+suffix,434,32,97,44);
+            Pic(r,data.CollectIcon=="collect_item" ? "elk" : data.CollectIcon,411,27,54,54,true);
+            var score = Label(r,row.Score.ToString(),453,31,65,46,25,Ink);
+            score.enableAutoSizing = true;
+            score.fontSizeMin = 14;
+            score.fontSizeMax = 27;
+            if (row.LikedByPlayer) Label(r,"+"+row.Likes,207,69,88,26,17,new Color32(181,69,75,255));
+            else if (!row.IsPlayer) Click(portrait,()=>{
+                if (row.LikedByPlayer) return;
+                row.LikedByPlayer = true;
+                OnLikeRowClicked?.Invoke(row.MemberId);
+                AudioService.Instance.PlaySfx("rank_like_vote");
+                HapticService.Instance.Trigger(HapticEvent.Button);
+                Label(r,"+"+(++row.Likes),207,69,88,26,17,new Color32(181,69,75,255));
+                var fx = GodotSpineHelper.SpawnUI("effect_like",r,new Vector2(155,-52),.45f,"like",false);
+                if (fx!=null) Destroy(fx.gameObject,1.4f);
+            });
         }
     }
 }

@@ -29,10 +29,25 @@ namespace SortStreak
         float rankScroll;
         bool rankLoaded;
         static long RankNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        const string RankUnlockGateMigrationKey = "SortStreak.Rank.UnlockGateV2";
         bool RankUnlocked {
             get {
                 if (!AllowRewards) return false;
                 const string unlocked = "SortStreak.Rank.Unlocked";
+                // One-time cleanup for test builds that prematurely forced SortStreak.Rank.Unlocked = 1 before unlock level.
+                if (PlayerPrefs.GetInt(RankUnlockGateMigrationKey, 0) == 0)
+                {
+                    PlayerPrefs.SetInt(RankUnlockGateMigrationKey, 1);
+                    if (NextUnifiedLevelIndex() < RankUnlockConfig.Level)
+                    {
+                        PlayerPrefs.DeleteKey(unlocked);
+                        PlayerPrefs.DeleteKey(SeasonKey);
+                        PlayerPrefs.DeleteKey(RankEverPlayed);
+                        season = null;
+                        rankLoaded = false;
+                    }
+                    PlayerPrefs.Save();
+                }
                 if (PlayerPrefs.GetInt(unlocked)==1) return true;
                 if (NextUnifiedLevelIndex() < RankUnlockConfig.Level) return false;
                 PlayerPrefs.SetInt(unlocked,1);

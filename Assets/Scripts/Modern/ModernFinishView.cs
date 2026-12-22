@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using SortStreak.Ads;
 using SortStreak.Polish;
 using Spine.Unity;
 using TMPro;
@@ -9,59 +10,134 @@ using UnityEngine.UI;
 namespace SortStreak.Modern
 {
     /// <summary>
-    /// 1:1 port of Godot Finish Celebration Dialog with real modal card, header ribbon, icon buttons & Spine:
-    /// - finish_flower_cart (SortParad) Spine + iq_genius Spine
-    /// - FireworkShow + ConfettiRain (ConfettiFlip 3-axis shader)
-    /// - SortStreak/FinishRainbowSweep + SortStreak/FinishRadiatedLight
-    /// - Stats (Time, Moves, Win Streak, IQ) + CoinBonus x2 / Ad Reward + Next Level CTA (HomeButtonSweep + WaveJumpEffectTMP).
+    /// 1:1 port of Godot Finish Celebration Dialog (finish_dialog.gd + reward_layer.gd + game_data_layer.gd
+    /// + result_badge.gd + finish_ad_button.gd + clear_progress_reward_view.gd + iq_genius_feedback.gd):
+    /// - Translucent charcoal scrim (rgba 0,0,0,0.80) directly over dimmed gameplay Board & HUD (no duplicate top bar!).
+    /// - Dedicated Pre-Finish IQ GENIUS! phase (2.2s, NEVER overlaps the cart!):
+    ///   custom Strawberry Scholar mascot on Fruit theme / Godot iq_genius Spine on Flower theme.
+    /// - Huge curved arch Praise Title + FinishRainbowSweep + GlowRays/GlowCore
+    ///   + Full-width Fruit Picnic Cart on lush Orchard Grass Mound (7 dropping baskets + 2 spinning wooden wheels, ZERO flowers)
+    ///   on Fruit theme / SortParad Spine on Flower theme + 3 hovering butterflies carried out on Disappear.
+    /// - 3 GameData Cards (Time / Moves-or-IQ / Streak) with Normal/Hard/SuperHard backgrounds,
+    ///   centered headers, and S/A/B/Rise badges stamped at BOTTOM-RIGHT (exact Godot reference!).
+    /// - Clean 2-line Encouragement text (#F19E15 highlight, no clutter coin box)
+    ///   + 9-cell Godot ClearProgressReward track with clickable Gift & Tooltip.
+    /// - Authentic 9-sliced Godot FinishAdButton (btn_primary_bg_orange + vertical reel + LUCKY/GREAT/NICE flash)
+    ///   + Godot NextButton (common_btn_bg_secondary bright blue with white border + steady crisp NEXT text).
+    /// - Authentic Godot 0.90s Cart Disappear exit sequence before advancing to next level.
     /// </summary>
     public sealed class ModernFinishView : MonoBehaviour
     {
         public event Action OnNextClicked;
-        public event Action OnAdRewardClicked;
+        public event Action<string, int> OnAdRewardClicked;
         public event Action OnHomeClicked;
+        public event Action OnPreviewRerollClicked;
+        public event Action OnPreviewCloseClicked;
+
+        private const float ExitUiFadeDur = 0.18f;
+        private const float CartExitDur = 0.90f;
+        private const int ProgressCellCount = 9;
+
+        private struct DataCardSlot
+        {
+            public RectTransform Root;
+            public CanvasGroup Group;
+            public Image BgImg;
+            public TMP_Text TitleTmp;
+            public TMP_Text ValueTmp;
+            public GodotResultBadgeView Badge;
+            public int TargetValue;
+            public bool IsTime;
+        }
 
         private RectTransform _root;
-        private CanvasGroup _group;
-        private RectTransform _card;
-        private BoardVisualTheme _theme = BoardVisualTheme.GodotFlower;
+        private CanvasGroup _mainGroup;
+        private RectTransform _mainContainer;
+        private CanvasGroup _uiFadeGroup;
+        private BoardVisualTheme _theme = BoardVisualTheme.FruitSwipeArt;
 
-        private Image _cardImg;
-        private Image _ribbonImg;
-        private Image _adBtnImg;
-        private Image _nextBtnImg;
-        private Image _homeBgImg;
-        private Image _homeIconImg;
-        private Image _rewardCoinImg;
+        // RewardLayer (Hero)
+        private CanvasGroup _rewardGroup;
+        private Image _glowRays;
+        private Image _glowCore;
+        private Image _rainbowImg;
+        private Material _rainbowMat;
+        private RectTransform _praiseTitleRt;
+        private TMP_Text _praiseTitleTmp;
+        private GodotCurvedTitleTMP _praiseCurve;
+
+        // Dual-theme Cart Hero (Fruit animated cart on grass vs Godot Flower SortParad Spine)
+        private GodotFruitCartHero _fruitCart;
+        private SkeletonGraphic _flowerCartSpine;
+
+        // 3 Hovering Butterflies
+        private readonly SkeletonGraphic[] _butterflies = new SkeletonGraphic[3];
+        private readonly Vector2[] _flowerButterflyBases =
+        {
+            new Vector2(-265f, 495f),
+            new Vector2( 260f, 510f),
+            new Vector2( 195f, 345f)
+        };
+        private bool _butterfliesVisible;
+        private float _butterflyAge;
+        private bool _butterfliesCarryOut;
+        private float _butterflyCarryElapsed;
+        private readonly Vector2[] _butterflyCarryStart = new Vector2[3];
+
+        // GameDataLayer (3 cards: Time / Steps-or-IQ / Streak)
+        private RectTransform _dataRowRt;
+        private readonly DataCardSlot[] _cards = new DataCardSlot[3];
+
+        // Encouragement + Optional Rank pill + 9-cell ClearProgressReward & Tooltip
+        private CanvasGroup _encourageGroup;
+        private TMP_Text _encourageTmp;
         private GameObject _rankBannerGo;
         private Image _rankIconImg;
         private TMP_Text _rankBannerText;
 
-        private TMP_Text _titleText;
-        private TMP_Text _statsText;
-        private TMP_Text _rewardText;
-        private Button _adBtn;
-        private TMP_Text _adBtnText;
+        private RectTransform _clearProgressRt;
+        private Image _cpTrackImg;
+        private Image _cpGiftImg;
+        private Button _cpGiftBtn;
+        private GameObject _cpTooltipGo;
+        private readonly Image[] _cpFillImgs = new Image[ProgressCellCount];
+        private TMP_Text _cpLabelTmp;
 
-        private Image _radiatedLight;
-        private Image _rainbowImg;
-        private Material _rainbowMat;
-        private Material _sweepMat;
-        private SkeletonGraphic _cartSpine;
-        private SkeletonGraphic _iqSpine;
-        private readonly SkeletonGraphic[] _butterflies = new SkeletonGraphic[3];
-        private readonly Vector2[] _butterflyBases =
-        {
-            new Vector2(-285f, 365f),
-            new Vector2(275f, 395f),
-            new Vector2(180f, 220f)
-        };
+        // Bottom CTAs: GodotFinishAdButton (9-sliced orange) & NextButton (9-sliced blue)
+        private GodotFinishAdButton _adButton;
+        private FinishAdRewardEntry _drawnAdReward;
+        private bool _adClaimed;
+        private bool _canShowAdButton;
+        private bool _finishAdBusy;
+
+        private RectTransform _nextBtnRt;
+        private CanvasGroup _nextBtnGroup;
+        private Button _nextBtn;
+        private Image _nextBtnBg;
+        private TMP_Text _nextBtnText;
+        private Material _nextSweepMat;
+
+        // Dedicated Pre-Finish IQ GENIUS! Overlay (NEVER overlaps cart!)
+        private GodotIqGeniusOverlay _iqOverlay;
+
+        // QA Preview Bar (ONLY shown when FinishSnapshot.IsPreviewMode == true)
+        private GameObject _qaBarGo;
+        private TMP_Text _qaLabelTmp;
+
+        // Runtime state
         private Transform _worldFxParent;
+        private FinishSnapshot _activeSnap;
+        private FinishEvaluation _activeEval;
+        private Coroutine _sequenceRoutine;
         private Coroutine _fireworkRoutine;
+        private Coroutine _exitRoutine;
         private float _elapsed;
-        private int _targetBaseCoins;
-        private int _targetStreakCoins;
-        private float _coinCountElapsed;
+        private float _glowElapsed;
+        private bool _glowActive;
+        private bool _nextRequested;
+        private bool _entranceDone;
+        private Rect _lastSafeArea;
+        private Vector2 _lastScreenSize;
 
         public void Build(Transform canvasParent, Transform worldFxParent)
         {
@@ -69,164 +145,378 @@ namespace SortStreak.Modern
             _worldFxParent = worldFxParent;
             var reg = PolishMaterialRegistry.Instance;
 
-            var go = new GameObject("ModernFinishView", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+            // Root translucent charcoal scrim directly over dimmed gameplay Board & HUD (exact Godot DialogBg!)
+            var go = new GameObject("ModernFinishView", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(canvasParent, false);
             _root = go.GetComponent<RectTransform>();
             _root.anchorMin = Vector2.zero;
             _root.anchorMax = Vector2.one;
             _root.offsetMin = Vector2.zero;
             _root.offsetMax = Vector2.zero;
-            _group = go.GetComponent<CanvasGroup>();
-            go.GetComponent<Image>().color = new Color(0.06f, 0.11f, 0.18f, 0.86f);
+            var scrim = go.GetComponent<Image>();
+            scrim.color = new Color(0.02f, 0.02f, 0.03f, 0.80f);
+            scrim.raycastTarget = true;
 
-            // Rotating FinishRadiatedLight behind cart
-            var lightGo = new GameObject("RadiatedLight", typeof(RectTransform), typeof(Image));
-            lightGo.transform.SetParent(_root, false);
-            var lrt = lightGo.GetComponent<RectTransform>();
-            lrt.anchorMin = new Vector2(0.5f, 0.65f);
-            lrt.anchorMax = new Vector2(0.5f, 0.65f);
-            lrt.sizeDelta = new Vector2(960f, 960f);
-            _radiatedLight = lightGo.GetComponent<Image>();
-            _radiatedLight.raycastTarget = false;
-            _radiatedLight.sprite = reg != null ? reg.GetSprite("radiated_light_orange") : null;
-            var radSh = reg != null ? reg.GetShader("SortStreak/FinishRadiatedLight") : Shader.Find("SortStreak/FinishRadiatedLight");
-            if (radSh != null) _radiatedLight.material = new Material(radSh);
+            // Main Finish container (hidden while IQ GENIUS! pre-finish overlay plays)
+            var mainGo = new GameObject("FinishMainContent", typeof(RectTransform), typeof(CanvasGroup));
+            mainGo.transform.SetParent(_root, false);
+            _mainContainer = mainGo.GetComponent<RectTransform>();
+            _mainContainer.anchorMin = Vector2.zero;
+            _mainContainer.anchorMax = Vector2.one;
+            _mainContainer.offsetMin = Vector2.zero;
+            _mainContainer.offsetMax = Vector2.zero;
+            _mainGroup = mainGo.GetComponent<CanvasGroup>();
 
-            // FinishRainbowSweep arch
-            var rbGo = new GameObject("FinishRainbow", typeof(RectTransform), typeof(Image));
-            rbGo.transform.SetParent(_root, false);
-            var rbrt = rbGo.GetComponent<RectTransform>();
-            rbrt.anchorMin = new Vector2(0.5f, 0.72f);
-            rbrt.anchorMax = new Vector2(0.5f, 0.72f);
-            rbrt.sizeDelta = new Vector2(880f, 440f);
-            _rainbowImg = rbGo.GetComponent<Image>();
-            _rainbowImg.raycastTarget = false;
-            _rainbowImg.sprite = reg != null ? reg.GetSprite("rainbow") : null;
+            BuildRewardLayer(reg);
+            BuildUiSection(reg);
+
+            // Dedicated Pre-Finish IQ GENIUS! Overlay on top of everything
+            _iqOverlay = GodotIqGeniusOverlay.Create(_root);
+
+            // Compact QA Preview Control Bar at top edge (strictly hidden in real gameplay!)
+            BuildQaPreviewBar();
+
+            ApplyTheme(_theme);
+            _root.gameObject.SetActive(false);
+        }
+
+        private void BuildQaPreviewBar()
+        {
+            _qaBarGo = new GameObject("QaPreviewBar", typeof(RectTransform), typeof(Image));
+            _qaBarGo.transform.SetParent(_root, false);
+            var barRt = _qaBarGo.GetComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0f, 1f);
+            barRt.anchorMax = new Vector2(1f, 1f);
+            barRt.pivot = new Vector2(0.5f, 1f);
+            barRt.anchoredPosition = new Vector2(0f, -14f);
+            barRt.sizeDelta = new Vector2(-32f, 76f);
+            var barBg = _qaBarGo.GetComponent<Image>();
+            barBg.color = new Color(0.08f, 0.12f, 0.20f, 0.92f);
+            barBg.raycastTarget = true;
+
+            _qaLabelTmp = CreateTmp("QaLabel", barRt, new Vector2(-130f, 0f), new Vector2(540f, 64f),
+                "QA 1/6: Normal + IQ Genius", 26, new Color(1f, 0.94f, 0.65f, 1f), true);
+            _qaLabelTmp.alignment = TextAlignmentOptions.MidlineLeft;
+            _qaLabelTmp.enableAutoSizing = true;
+            _qaLabelTmp.fontSizeMin = 18;
+            _qaLabelTmp.fontSizeMax = 26;
+
+            CreateQaChipButton("BtnQaReroll", barRt, new Vector2(265f, 0f), new Vector2(188f, 56f),
+                new Color(0.16f, 0.56f, 0.92f, 1f), "RESET / NEW", () =>
+                {
+                    AudioService.Instance.PlaySfx("button");
+                    OnPreviewRerollClicked?.Invoke();
+                });
+
+            CreateQaChipButton("BtnQaClose", barRt, new Vector2(436f, 0f), new Vector2(126f, 56f),
+                new Color(0.84f, 0.24f, 0.26f, 1f), "CLOSE", () =>
+                {
+                    AudioService.Instance.PlaySfx("button");
+                    OnPreviewCloseClicked?.Invoke();
+                });
+
+            _qaBarGo.SetActive(false);
+        }
+
+        private void CreateQaChipButton(string name, Transform parent, Vector2 pos, Vector2 size, Color bgColor, string label, Action onClick)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            go.GetComponent<Image>().color = bgColor;
+            go.GetComponent<Button>().onClick.AddListener(() => onClick?.Invoke());
+            var txt = CreateTmp("Label", rt, Vector2.zero, size, label, 24, Color.white, true);
+            txt.fontStyle = FontStyles.Bold;
+        }
+
+        private void BuildRewardLayer(PolishMaterialRegistry reg)
+        {
+            var rGo = new GameObject("RewardLayer", typeof(RectTransform), typeof(CanvasGroup));
+            rGo.transform.SetParent(_mainContainer, false);
+            var rrt = rGo.GetComponent<RectTransform>();
+            rrt.anchorMin = Vector2.zero;
+            rrt.anchorMax = Vector2.one;
+            rrt.offsetMin = Vector2.zero;
+            rrt.offsetMax = Vector2.zero;
+            _rewardGroup = rGo.GetComponent<CanvasGroup>();
+
+            // 1. GlowRays (spins 24s/rev behind cart) & GlowCore (breathes 0.94..1.06)
+            _glowRays = CreateImg("GlowRays", rrt, new Vector2(0f, 365f), new Vector2(1020f, 1020f),
+                reg != null ? (reg.GetSprite("reward_glow_rays") ?? reg.GetSprite("radiated_light_orange")) : null);
+            _glowRays.color = new Color(1f, 0.94f, 0.72f, 0f);
+
+            _glowCore = CreateImg("GlowCore", rrt, new Vector2(0f, 365f), new Vector2(700f, 700f),
+                reg != null ? reg.GetSprite("reward_glow_core") : null);
+            _glowCore.color = new Color(1f, 0.96f, 0.80f, 0f);
+
+            // 2. Rainbow arch framing Curved Praise Title & top fruit baskets with FinishRainbowSweep shader
+            _rainbowImg = CreateImg("Rainbow", rrt, new Vector2(0f, 680f), new Vector2(960f, 470f),
+                reg != null ? reg.GetSprite("rainbow") : null);
             var rbSh = reg != null ? reg.GetShader("SortStreak/FinishRainbowSweep") : Shader.Find("SortStreak/FinishRainbowSweep");
             if (rbSh != null)
             {
                 _rainbowMat = new Material(rbSh);
                 _rainbowImg.material = _rainbowMat;
             }
+            _rainbowImg.color = new Color(1f, 1f, 1f, 0f);
 
-            // Spine Flower Cart (SortParad) in UI: Appear -> Loop (exact Godot reward_layer.gd!)
-            _cartSpine = GodotSpineHelper.SpawnUI("SortParad", _root, new Vector2(0f, 160f), 0.62f, "Appear", false, null, "Loop", true);
-            // 3 hovering Godot celebration butterflies around the cart
+            // 3. Large Bold Curved Praise Title (exact Godot FinishTitleLabel arch spanning top above cart!)
+            _praiseTitleTmp = CreateTmp("PraiseTitle", rrt, new Vector2(0f, 745f), new Vector2(980f, 196f), "PERFECT!", 116, Color.white, true);
+            _praiseTitleTmp.fontStyle = FontStyles.Bold;
+            _praiseTitleTmp.enableAutoSizing = true;
+            _praiseTitleTmp.fontSizeMin = 84;
+            _praiseTitleTmp.fontSizeMax = 118;
+            _praiseTitleTmp.enableVertexGradient = true;
+            _praiseTitleTmp.outlineWidth = 0.34f;
+            _praiseTitleRt = _praiseTitleTmp.rectTransform;
+            _praiseCurve = _praiseTitleTmp.gameObject.AddComponent<GodotCurvedTitleTMP>();
+            _praiseCurve.arcHeight = 46f;
+            _praiseCurve.maxHalfSpan = 410f;
+
+            // 4. Dual-theme Hero Carts (grounded on Orchard Grass with clean breathing gap above the 3 cards!):
+            _fruitCart = GodotFruitCartHero.Create(rrt, new Vector2(0f, 355f), 0.87f);
+            _flowerCartSpine = GodotSpineHelper.SpawnUI("SortParad", rrt, new Vector2(0f, 220f), 0.62f, "Appear", false, null, "Loop", true);
+            if (_flowerCartSpine != null) _flowerCartSpine.gameObject.SetActive(false);
+
+            // 5. 3 Hovering Celebration Butterflies (arrive after cart settles, carried out on Disappear)
             string[] bfKeys = { "effect_butterfly_oringe", "effect_butterfly_red", "effect_butterfly_green" };
             for (int b = 0; b < 3; b++)
-                _butterflies[b] = GodotSpineHelper.SpawnUI(bfKeys[b], _root, _butterflyBases[b], 0.16f, "animation", true);
+            {
+                _butterflies[b] = GodotSpineHelper.SpawnUI(bfKeys[b], rrt, _flowerButterflyBases[b], 0.145f, "animation", true);
+                if (_butterflies[b] != null)
+                {
+                    if (b == 2) _butterflies[b].rectTransform.localScale = new Vector3(-0.145f, 0.145f, 0.145f);
+                    _butterflies[b].gameObject.SetActive(false);
+                }
+            }
+        }
 
-            // Main Celebration Card
-            var cardGo = new GameObject("FinishCard", typeof(RectTransform), typeof(Image));
-            cardGo.transform.SetParent(_root, false);
-            _card = cardGo.GetComponent<RectTransform>();
-            _card.anchorMin = new Vector2(0.5f, 0.30f);
-            _card.anchorMax = new Vector2(0.5f, 0.30f);
-            _card.sizeDelta = new Vector2(880f, 580f);
-            _cardImg = cardGo.GetComponent<Image>();
+        private void BuildUiSection(PolishMaterialRegistry reg)
+        {
+            var uiGo = new GameObject("FinishUiFadeGroup", typeof(RectTransform), typeof(CanvasGroup));
+            uiGo.transform.SetParent(_mainContainer, false);
+            var uirt = uiGo.GetComponent<RectTransform>();
+            uirt.anchorMin = Vector2.zero;
+            uirt.anchorMax = Vector2.one;
+            uirt.offsetMin = Vector2.zero;
+            uirt.offsetMax = Vector2.zero;
+            _uiFadeGroup = uiGo.GetComponent<CanvasGroup>();
 
-            // Header Ribbon
-            var ribGo = new GameObject("HeaderRibbon", typeof(RectTransform), typeof(Image));
-            ribGo.transform.SetParent(_card, false);
-            var ribRt = ribGo.GetComponent<RectTransform>();
-            ribRt.anchoredPosition = new Vector2(0f, 245f);
-            ribRt.sizeDelta = new Vector2(760f, 128f);
-            _ribbonImg = ribGo.GetComponent<Image>();
-            _ribbonImg.raycastTarget = false;
+            // 1. GameDataLayer: 3 horizontal cards (Time / Moves-or-IQ / Streak)
+            //    Exact Godot reference: centered header + S/A/B/Rise badge stamped at BOTTOM-RIGHT corner!
+            var rowGo = new GameObject("GameDataLayer", typeof(RectTransform));
+            rowGo.transform.SetParent(uirt, false);
+            _dataRowRt = rowGo.GetComponent<RectTransform>();
+            _dataRowRt.anchoredPosition = new Vector2(0f, -138f);
+            _dataRowRt.sizeDelta = new Vector2(920f, 266f);
 
-            _titleText = CreateTmp("Title", ribRt, new Vector2(0f, 6f), new Vector2(700f, 90f), "LEVEL COMPLETE!", 48, Color.white, true);
-            _statsText = CreateTmp("Stats", _card, new Vector2(0f, 98f), new Vector2(800f, 70f), "Time 00:32  |  Moves 14  |  Streak 3  |  IQ 118", 30, new Color(0.24f, 0.30f, 0.40f, 1f), false);
+            string[] titles = { "TIME", "MOVES", "STREAK" };
+            float[] xs = { -294f, 0f, 294f };
+            for (int i = 0; i < 3; i++)
+            {
+                var cGo = new GameObject("Card_" + i, typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+                cGo.transform.SetParent(_dataRowRt, false);
+                var crt = cGo.GetComponent<RectTransform>();
+                crt.anchoredPosition = new Vector2(xs[i], 0f);
+                crt.sizeDelta = new Vector2(264f, 252f);
 
-            var coinGo = new GameObject("RewardCoin", typeof(RectTransform), typeof(Image));
-            coinGo.transform.SetParent(_card, false);
-            var crt = coinGo.GetComponent<RectTransform>();
-            crt.anchoredPosition = new Vector2(-230f, 12f);
-            crt.sizeDelta = new Vector2(68f, 68f);
-            _rewardCoinImg = coinGo.GetComponent<Image>();
-            _rewardCoinImg.preserveAspect = true;
-            _rewardCoinImg.raycastTarget = false;
+                var bg = cGo.GetComponent<Image>();
+                bg.sprite = reg != null ? reg.GetSprite("gamedata_bg_normal") : null;
+                bg.preserveAspect = false;
+                bg.raycastTarget = false;
 
-            _rewardText = CreateTmp("Reward", _card, new Vector2(30f, 12f), new Vector2(620f, 70f), "+20 Coins (x2 Streak)", 38, new Color(0.78f, 0.44f, 0.04f, 1f), false);
+                // Centered header in top colored band of gamedata_bg_*
+                var titleTmp = CreateTmp("Title", crt, new Vector2(0f, 80f), new Vector2(236f, 58f), titles[i], 37, Color.white, true);
+                titleTmp.fontStyle = FontStyles.Bold;
+                titleTmp.enableAutoSizing = true;
+                titleTmp.fontSizeMin = 24;
+                titleTmp.fontSizeMax = 37;
 
-            // Rank Collect Award Pill (shown when Rank points were earned this level)
-            _rankBannerGo = new GameObject("RankAwardBanner", typeof(RectTransform), typeof(Image));
-            _rankBannerGo.transform.SetParent(_card, false);
-            var rbPillRt = _rankBannerGo.GetComponent<RectTransform>();
-            rbPillRt.anchoredPosition = new Vector2(0f, -54f);
-            rbPillRt.sizeDelta = new Vector2(540f, 62f);
-            _rankBannerGo.GetComponent<Image>().color = new Color(0.36f, 0.22f, 0.62f, 0.94f);
+                // Crisp dark metric value centered cleanly inside white card body
+                var valTmp = CreateTmp("Value", crt, new Vector2(0f, -40f), new Vector2(234f, 110f), "0", 60, new Color(0.18f, 0.22f, 0.30f, 1f), false);
+                valTmp.fontStyle = FontStyles.Bold;
+                valTmp.enableAutoSizing = true;
+                valTmp.fontSizeMin = 36;
+                valTmp.fontSizeMax = 62;
 
-            var rIcGo = new GameObject("RankIcon", typeof(RectTransform), typeof(Image));
-            rIcGo.transform.SetParent(rbPillRt, false);
-            var rIcRt = rIcGo.GetComponent<RectTransform>();
-            rIcRt.anchoredPosition = new Vector2(-225f, 0f);
-            rIcRt.sizeDelta = new Vector2(48f, 48f);
-            _rankIconImg = rIcGo.GetComponent<Image>();
-            _rankIconImg.raycastTarget = false;
-            _rankBannerText = CreateTmp("RankAwardTxt", rbPillRt, new Vector2(22f, 0f), new Vector2(440f, 52f), "+5  |  #50 -> #42", 28, Color.white, true);
+                // S / A / B / Rise stamp badge at BOTTOM-RIGHT corner (100% matching Godot reference screenshot!)
+                var badge = GodotResultBadgeView.Create(crt, new Vector2(102f, -100f), new Vector2(88f, 88f));
+
+                _cards[i] = new DataCardSlot
+                {
+                    Root = crt,
+                    Group = cGo.GetComponent<CanvasGroup>(),
+                    BgImg = bg,
+                    TitleTmp = titleTmp,
+                    ValueTmp = valTmp,
+                    Badge = badge,
+                    IsTime = (i == 0)
+                };
+            }
+
+            // 2. Large Bold 2-line Encouragement Text (exact Godot: directly below cards, NO extra navy coin box!)
+            var encGo = new GameObject("Encouragement", typeof(RectTransform), typeof(CanvasGroup));
+            encGo.transform.SetParent(uirt, false);
+            var encRt = encGo.GetComponent<RectTransform>();
+            encRt.anchoredPosition = new Vector2(0f, -348f);
+            encRt.sizeDelta = new Vector2(890f, 128f);
+            _encourageGroup = encGo.GetComponent<CanvasGroup>();
+            _encourageTmp = CreateTmp("Text", encRt, Vector2.zero, new Vector2(880f, 128f),
+                "You found your rhythm!\nYour streak beats <color=#F19E15>92%</color> of players!", 46, Color.white, true);
+            _encourageTmp.fontStyle = FontStyles.Bold;
+            _encourageTmp.enableWordWrapping = true;
+            _encourageTmp.enableAutoSizing = true;
+            _encourageTmp.fontSizeMin = 30;
+            _encourageTmp.fontSizeMax = 48;
+
+            // Optional compact Rank Award pill (only shown when Rank event points were earned, tucked neatly at top-right)
+            _rankBannerGo = new GameObject("RankChip", typeof(RectTransform), typeof(Image));
+            _rankBannerGo.transform.SetParent(uirt, false);
+            var rbRt = _rankBannerGo.GetComponent<RectTransform>();
+            rbRt.anchorMin = new Vector2(0.5f, 1f);
+            rbRt.anchorMax = new Vector2(0.5f, 1f);
+            rbRt.pivot = new Vector2(0.5f, 1f);
+            rbRt.anchoredPosition = new Vector2(0f, -118f);
+            rbRt.sizeDelta = new Vector2(360f, 52f);
+            var rbBg = _rankBannerGo.GetComponent<Image>();
+            rbBg.color = new Color(0.36f, 0.22f, 0.62f, 0.88f);
+            rbBg.raycastTarget = false;
+            _rankIconImg = CreateImg("RankIcon", rbRt, new Vector2(-138f, 0f), new Vector2(40f, 40f), null);
+            _rankBannerText = CreateTmp("RankTxt", rbRt, new Vector2(20f, 0f), new Vector2(270f, 46f), "+4  |  #50 -> #48", 26, Color.white, true);
             _rankBannerGo.SetActive(false);
 
-            // Ad x2 Bonus Button
-            CreateActionButton("BtnAdReward", _card, new Vector2(-200f, -155f), new Vector2(360f, 124f), "Watch Ad +20", () =>
-            {
-                AudioService.Instance.PlaySfx("finish_ad_reward_btn");
-                HapticService.Instance.Trigger(HapticEvent.CoinFly);
-                OnAdRewardClicked?.Invoke();
-            }, out _adBtn, out _adBtnText, out _adBtnImg);
+            // 3. 9-cell Godot ClearProgressReward Track (exact Godot proportions: 9 square cells + right-end Gift!)
+            var cpGo = new GameObject("ClearProgressReward", typeof(RectTransform));
+            cpGo.transform.SetParent(uirt, false);
+            _clearProgressRt = cpGo.GetComponent<RectTransform>();
+            _clearProgressRt.anchoredPosition = new Vector2(0f, -498f);
+            _clearProgressRt.sizeDelta = new Vector2(820f, 120f);
 
-            // Primary Next Level Button with HomeButtonSweep + WaveJumpEffectTMP
-            var nextGo = CreateActionButton("BtnNext", _card, new Vector2(200f, -155f), new Vector2(380f, 124f), "NEXT LEVEL", () =>
-            {
-                if (_cartSpine != null)
-                    GodotSpineHelper.ReplayUI(_cartSpine, "Disappear", false);
-                AudioService.Instance.PlaySfx("finish_cart_exit");
-                OnNextClicked?.Invoke();
-            }, out _, out var nextTxt, out _nextBtnImg);
-            nextTxt.gameObject.AddComponent<WaveJumpEffectTMP>().jumpHeight = 14f;
+            var trackSp = Resources.Load<Sprite>("FruitSwipeArt/Sprites/UI/Finish/clear_progress_track")
+                ?? (reg != null ? reg.GetSprite("clear_progress_track") : null);
+            _cpTrackImg = CreateImg("Track", _clearProgressRt, new Vector2(-28f, 18f), new Vector2(654f, 70f), trackSp);
+            _cpTrackImg.preserveAspect = false;
+            _cpTrackImg.color = new Color(1f, 1f, 1f, 0.92f);
+            if (_cpTrackImg.sprite != null && _cpTrackImg.sprite.border.sqrMagnitude > 0.1f)
+                _cpTrackImg.type = Image.Type.Sliced;
 
-            var sweepGo = new GameObject("Sweep", typeof(RectTransform), typeof(Image));
-            sweepGo.transform.SetParent(nextGo.transform, false);
-            var srt = sweepGo.GetComponent<RectTransform>();
-            srt.anchorMin = Vector2.zero;
-            srt.anchorMax = Vector2.one;
-            srt.offsetMin = Vector2.zero;
-            srt.offsetMax = Vector2.zero;
-            var sweepImg = sweepGo.GetComponent<Image>();
-            sweepImg.raycastTarget = false;
+            var emptySp = reg != null ? reg.GetSprite("clear_progress_empty") : null;
+            var fillSp = reg != null ? reg.GetSprite("clear_progress_fill") : null;
+            float cellSize = 52f;
+            float cellPitch = 63f;
+            float startX = -28f - ((ProgressCellCount - 1) * 0.5f) * cellPitch - 24f;
+            for (int c = 0; c < ProgressCellCount; c++)
+            {
+                float cx = startX + c * cellPitch;
+                var emp = CreateImg("CellEmpty_" + c, _clearProgressRt, new Vector2(cx, 18f), new Vector2(cellSize, cellSize), emptySp);
+                emp.preserveAspect = false;
+                var fl = CreateImg("CellFill_" + c, emp.rectTransform, Vector2.zero, new Vector2(cellSize, cellSize + 2f), fillSp);
+                fl.preserveAspect = false;
+                fl.type = Image.Type.Filled;
+                fl.fillMethod = Image.FillMethod.Horizontal;
+                fl.fillAmount = 0f;
+                _cpFillImgs[c] = fl;
+            }
+
+            // Clickable Gift Box sitting on right cap of the track -> toggles Godot clear_progress_tooltip_bg
+            var giftGo = new GameObject("Gift", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
+            giftGo.transform.SetParent(_clearProgressRt, false);
+            var grt = giftGo.GetComponent<RectTransform>();
+            grt.anchoredPosition = new Vector2(314f, 24f);
+            grt.sizeDelta = new Vector2(108f, 108f);
+            _cpGiftImg = giftGo.GetComponent<Image>();
+            _cpGiftImg.sprite = reg != null ? reg.GetSprite("clear_progress_gift") : null;
+            _cpGiftImg.preserveAspect = true;
+            _cpGiftBtn = giftGo.GetComponent<Button>();
+            _cpGiftBtn.onClick.AddListener(() =>
+            {
+                if (_cpTooltipGo == null) return;
+                AudioService.Instance.PlaySfx("button");
+                _cpTooltipGo.SetActive(!_cpTooltipGo.activeSelf);
+            });
+
+            // Godot ClearProgress Tooltip bubble
+            _cpTooltipGo = new GameObject("GiftTooltip", typeof(RectTransform), typeof(Image));
+            _cpTooltipGo.transform.SetParent(_clearProgressRt, false);
+            var ttRt = _cpTooltipGo.GetComponent<RectTransform>();
+            ttRt.anchoredPosition = new Vector2(215f, 148f);
+            ttRt.sizeDelta = new Vector2(360f, 152f);
+            var ttBg = _cpTooltipGo.GetComponent<Image>();
+            ttBg.sprite = reg != null ? reg.GetSprite("clear_progress_tooltip_bg") : null;
+            ttBg.raycastTarget = false;
+
+            var fruitCoinSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/FruitHome/game_coin_icon")
+                ?? (reg != null ? reg.GetSprite("clear_progress_reward_coin") : null);
+            CreateTooltipItem(ttRt, -102f, fruitCoinSp, "x150");
+            CreateTooltipItem(ttRt,    0f, reg != null ? reg.GetSprite("clear_progress_reward_hint") : null, "x1");
+            CreateTooltipItem(ttRt,  102f, reg != null ? reg.GetSprite("finish_ad_reward_undo") : null, "x1");
+            _cpTooltipGo.SetActive(false);
+
+            _cpLabelTmp = CreateTmp("ProgressText", _clearProgressRt, new Vector2(0f, -40f), new Vector2(760f, 44f),
+                "Clear 3 more levels", 31, new Color(0.84f, 0.86f, 0.90f, 0.94f), true);
+
+            // 4. Authentic 9-sliced Godot FinishAdButton (btn_primary_bg_orange + vertical slot-reel + LUCKY/GREAT/NICE!)
+            _adButton = GodotFinishAdButton.Create(uirt, new Vector2(0f, -642f), new Vector2(760f, 136f));
+            _adButton.OnClaimClicked += (kind, count) =>
+            {
+                if (_adClaimed || _nextRequested) return;
+                OnAdRewardClicked?.Invoke(kind, count);
+            };
+
+            // 5. Authentic 9-sliced Godot NEXT Button (common_btn_bg_secondary bright sky-blue with thick white border!)
+            var nextGo = new GameObject("NextButton", typeof(RectTransform), typeof(CanvasGroup), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
+            nextGo.transform.SetParent(uirt, false);
+            _nextBtnRt = nextGo.GetComponent<RectTransform>();
+            _nextBtnRt.anchoredPosition = new Vector2(0f, -808f);
+            _nextBtnRt.sizeDelta = new Vector2(760f, 156f);
+            _nextBtnGroup = nextGo.GetComponent<CanvasGroup>();
+            _nextBtnBg = nextGo.GetComponent<Image>();
+            _nextBtn = nextGo.GetComponent<Button>();
+            var ncb = _nextBtn.colors;
+            ncb.normalColor = Color.white;
+            ncb.highlightedColor = Color.white;
+            ncb.pressedColor = new Color(0.92f, 0.92f, 0.92f, 1f);
+            ncb.selectedColor = Color.white;
+            ncb.disabledColor = Color.white;
+            _nextBtn.colors = ncb;
+            _nextBtn.onClick.AddListener(HandleNextClicked);
+
+            // Crisp steady bold white NEXT label (exact match to Godot's clean "Tiếp theo" / "Next", no jitter!)
+            _nextBtnText = CreateTmp("Label", _nextBtnRt, new Vector2(0f, 8f), new Vector2(680f, 108f), GodotLocalization.Tr("NEXT", "Next"), 64, Color.white, true);
+            _nextBtnText.fontStyle = FontStyles.Bold;
+            _nextBtnText.enableAutoSizing = true;
+            _nextBtnText.fontSizeMin = 34f;
+            _nextBtnText.fontSizeMax = 64f;
+            _nextBtnText.outlineWidth = 0.16f;
+            _nextBtnText.outlineColor = new Color32(12, 62, 136, 220);
+
+            var swGo = new GameObject("Sweep", typeof(RectTransform), typeof(Image));
+            swGo.transform.SetParent(_nextBtnRt, false);
+            var swRt = swGo.GetComponent<RectTransform>();
+            swRt.anchorMin = Vector2.zero;
+            swRt.anchorMax = Vector2.one;
+            swRt.offsetMin = Vector2.zero;
+            swRt.offsetMax = Vector2.zero;
+            var swImg = swGo.GetComponent<Image>();
+            swImg.raycastTarget = false;
             var swSh = reg != null ? reg.GetShader("SortStreak/HomeButtonSweep") : Shader.Find("SortStreak/HomeButtonSweep");
             if (swSh != null)
             {
-                _sweepMat = new Material(swSh);
-                _sweepMat.SetVector("_ButtonSize", new Vector4(380f, 124f, 0f, 0f));
-                _sweepMat.SetFloat("_Strength", 0.52f);
-                sweepImg.material = _sweepMat;
+                _nextSweepMat = new Material(swSh);
+                _nextSweepMat.SetVector("_ButtonSize", new Vector4(760f, 154f, 0f, 0f));
+                _nextSweepMat.SetFloat("_Strength", 0.36f);
+                swImg.material = _nextSweepMat;
             }
+        }
 
-            // Top-left Home round icon button
-            var homeGo = new GameObject("BtnHome", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
-            homeGo.transform.SetParent(_root, false);
-            var hrt = homeGo.GetComponent<RectTransform>();
-            hrt.anchorMin = new Vector2(0f, 1f);
-            hrt.anchorMax = new Vector2(0f, 1f);
-            hrt.pivot = new Vector2(0f, 1f);
-            hrt.anchoredPosition = new Vector2(36f, -32f);
-            hrt.sizeDelta = new Vector2(114f, 114f);
-            _homeBgImg = homeGo.GetComponent<Image>();
-            homeGo.GetComponent<Button>().onClick.AddListener(() => OnHomeClicked?.Invoke());
-
-            var hIconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-            hIconGo.transform.SetParent(hrt, false);
-            var hirt = hIconGo.GetComponent<RectTransform>();
-            hirt.sizeDelta = new Vector2(60f, 60f);
-            _homeIconImg = hIconGo.GetComponent<Image>();
-            _homeIconImg.raycastTarget = false;
-
-            // IQ Genius Spine badge (Godot iq_genius_feedback.gd: "enter" animation)
-            _iqSpine = GodotSpineHelper.SpawnUI("iq_genius", _root, new Vector2(290f, 460f), 0.48f, "enter", false);
-            if (_iqSpine != null) _iqSpine.gameObject.SetActive(false);
-
-            ApplyTheme(_theme);
-            _root.gameObject.SetActive(false);
+        private void CreateTooltipItem(Transform parent, float x, Sprite iconSp, string countLabel)
+        {
+            CreateImg("TipIcon_" + countLabel, parent, new Vector2(x, 22f), new Vector2(64f, 64f), iconSp);
+            var t = CreateTmp("TipCnt_" + countLabel, parent, new Vector2(x, -28f), new Vector2(96f, 40f),
+                countLabel, 26, new Color32(76, 40, 14, 255), false);
+            t.fontStyle = FontStyles.Bold;
         }
 
         public void ApplyTheme(BoardVisualTheme theme)
@@ -234,146 +524,664 @@ namespace SortStreak.Modern
             _theme = theme;
             if (_root == null) return;
 
-            GodotThemeCatalog.ApplySprite(_cardImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "common_dialog_bg", "FruitSwipeArt/Sprites/UI/popup_card_cream_lime"),
-                new Color(0.97f, 0.94f, 0.87f, 0.98f), false);
-            GodotThemeCatalog.ApplySprite(_ribbonImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "gamedata_bg_normal", "FruitSwipeArt/Sprites/UI/popup_header_ribbon", "common_btn_bg_secondary"),
-                new Color(0.20f, 0.62f, 0.40f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_rewardCoinImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "finish_ad_reward_coin", "FruitSwipeArt/Sprites/UI/coin_stack", "game_coin_icon"),
-                Color.white, true);
-            GodotThemeCatalog.ApplySprite(_adBtnImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "btn_primary_bg_orange", "FruitSwipeArt/Sprites/UI/btn_pill_orange"),
-                new Color(0.95f, 0.62f, 0.12f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_nextBtnImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "common_btn_bg_primary", "FruitSwipeArt/Sprites/UI/btn_pill_green"),
-                new Color(0.20f, 0.72f, 0.36f, 1f), false);
-            GodotThemeCatalog.ApplySprite(_homeBgImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "common_nav_round_bg", "FruitSwipeArt/Sprites/UI/btn_round_blue"),
-                new Color(0.24f, 0.38f, 0.54f, 1f), true);
-            GodotThemeCatalog.ApplySprite(_homeIconImg,
-                GodotThemeCatalog.GetThemeUiSprite(theme, "Sprites/juice_sort/ic_back", "FruitSwipeArt/Sprites/UI/ic_back_arrow", "ic_back"),
-                Color.white, true);
+            // Native 760x156 crisp Godot blue pill with uniform white border
+            var nextSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/Finish/godot_btn_next_blue")
+                ?? (PolishMaterialRegistry.Instance != null ? PolishMaterialRegistry.Instance.GetSprite("common_btn_bg_secondary") : null);
+            if (_nextBtnBg != null)
+            {
+                _nextBtnBg.sprite = nextSp;
+                _nextBtnBg.color = Color.white;
+                _nextBtnBg.type = Image.Type.Simple;
+            }
+
+            if (_adButton != null) _adButton.ApplyTheme(theme);
+            if (_iqOverlay != null) _iqOverlay.ApplyTheme(theme);
         }
 
         public void Show(FinishSnapshot snap)
         {
             if (_root == null || snap == null) return;
+
+            StopAllActiveRoutines();
+            _activeSnap = snap;
             _elapsed = 0f;
+            _glowElapsed = 0f;
+            _glowActive = false;
+            _nextRequested = false;
+            _entranceDone = false;
+            _adClaimed = snap.AdRewardClaimed;
+            _finishAdBusy = false;
+            _butterfliesVisible = false;
+            _butterfliesCarryOut = false;
+
             _root.gameObject.SetActive(true);
+            ApplySafeAreaFit(true);
 
-            _titleText.text = snap.IsCoinBonusLevel ? "COIN BONUS CLEAR!" : $"LEVEL {snap.LevelId} CLEAR!";
-            int mins = snap.Seconds / 60;
-            int secs = snap.Seconds % 60;
-            _statsText.text = $"Time {mins:00}:{secs:00}  |  Moves {snap.Moves}  |  Streak {snap.StreakCount}  |  IQ {snap.IqScore}";
-            _targetBaseCoins = snap.BaseCoins;
-            _targetStreakCoins = snap.StreakBonusCoins;
-            _coinCountElapsed = 0f;
-            _rewardText.text = "+0 Coins";
+            // Evaluate exact Godot percentiles, personal-best Rise flags, praise title, and encouragement copy
+            _activeEval = GodotFinishRatings.Evaluate(
+                snap.LevelId,
+                snap.TargetBaskets > 0 ? snap.TargetBaskets : 8,
+                snap.Seconds,
+                snap.Moves,
+                snap.StreakCount,
+                snap.IqScore,
+                _theme,
+                snap.IsPreviewMode,
+                snap.ForceRiseBadge);
+            _drawnAdReward = GodotFinishRatings.DrawAdReward(snap.LevelId);
 
-            // Replay SortParad flower cart Appear -> Loop cleanly on every level finish!
-            if (_cartSpine != null)
-                GodotSpineHelper.ReplayUI(_cartSpine, "Appear", false, "Loop", true);
-
-            if (_rankBannerGo != null)
+            // Exact Godot finish_ad_reward2.0 AB flag + reward availability check
+            if (snap.IsPreviewMode)
             {
-                bool hasRank = snap.RankAward > 0;
-                _rankBannerGo.SetActive(hasRank);
-                if (hasRank)
-                {
-                    GodotThemeCatalog.ApplySprite(_rankIconImg, GodotThemeCatalog.GetRankCollectSprite(snap.RankCollectIcon), Color.white, true);
-                    string multStr = snap.RankMultiplier > 1 ? $" (x{snap.RankMultiplier})" : "";
-                    _rankBannerText.text = $"+{snap.RankAward}{multStr}   |   #{snap.RankBefore} -> #{snap.RankAfter}";
-                }
+                _canShowAdButton = snap.CanClaimAdReward;
+            }
+            else
+            {
+                var ads = GodotAdManager.Instance;
+                bool abOn = ads.Config != null && ads.Config.IsFinishAdRewardEnabled;
+                bool diffOk = ads.Config == null || !ads.Config.finish_ad_only_hard_or_endless || snap.Difficulty >= 1;
+                _canShowAdButton = snap.CanClaimAdReward && abOn && diffOk
+                    && ads.CheckRewardAvailable(GodotAdManager.PosFinishAdReward, true);
             }
 
-            if (_adBtn != null)
+            if (_qaBarGo != null)
             {
-                _adBtn.interactable = snap.CanClaimAdReward && !snap.AdRewardClaimed;
-                _adBtnText.text = snap.AdRewardClaimed ? "Claimed!" : $"Claim +{snap.AdBonusCoins}";
+                _qaBarGo.SetActive(snap.IsPreviewMode);
+                if (snap.IsPreviewMode && _qaLabelTmp != null)
+                    _qaLabelTmp.text = string.IsNullOrEmpty(snap.PreviewLabel) ? "QA FINISH PREVIEW" : snap.PreviewLabel;
             }
 
-            if (_iqSpine != null)
+            PrepareMainFinishVisuals(snap);
+
+            // Separate Pre-Finish IQ GENIUS! celebration phase (Godot iq_genius_feedback_step.gd):
+            // Plays cleanly on its own canvas for 2.2s BEFORE the Cart rolls in -> ZERO overlap!
+            bool triggerIqGenius = snap.IqScore >= 115;
+            if (triggerIqGenius && _iqOverlay != null)
             {
-                bool showIq = snap.IqScore >= 110;
-                _iqSpine.gameObject.SetActive(showIq);
-                if (showIq)
+                _mainContainer.gameObject.SetActive(false);
+                _iqOverlay.Present(snap.IqScore, _theme, () =>
                 {
-                    GodotSpineHelper.ReplayUI(_iqSpine, "enter", false);
-                    AudioService.Instance.PlaySfx("iq_genius_feedback");
-                    HapticService.Instance.Trigger(HapticEvent.IqScorePop);
-                }
+                    if (_root != null && _root.gameObject.activeInHierarchy)
+                        BeginMainFinishSequence();
+                });
+            }
+            else
+            {
+                if (_iqOverlay != null) _iqOverlay.HideImmediate();
+                BeginMainFinishSequence();
+            }
+        }
+
+        /// <summary>
+        /// Locks Next & Ad buttons while a Finish Rewarded Ad is in flight (exact Godot finish_dialog.gd).
+        /// </summary>
+        public void SetFinishAdBusy(bool busy)
+        {
+            _finishAdBusy = busy;
+            if (_nextBtn != null) _nextBtn.interactable = !busy && _entranceDone && !_nextRequested;
+            if (_adButton != null) _adButton.SetInteractive(!busy && !_adClaimed && !_nextRequested);
+        }
+
+        /// <summary>
+        /// Smoothly marks the Ad Reward button as claimed WITHOUT replaying the Finish entrance animation.
+        /// </summary>
+        public void MarkAdRewardClaimed(int newTotalCoins)
+        {
+            _adClaimed = true;
+            _finishAdBusy = false;
+            if (_adButton != null) _adButton.MarkClaimed();
+            if (_nextBtn != null) _nextBtn.interactable = _entranceDone && !_nextRequested;
+            AudioService.Instance.PlaySfx("finish_reward");
+        }
+
+        public void Hide()
+        {
+            StopAllActiveRoutines();
+            if (_iqOverlay != null) _iqOverlay.HideImmediate();
+            if (_fruitCart != null) _fruitCart.ResetHidden();
+            if (_flowerCartSpine != null) _flowerCartSpine.gameObject.SetActive(false);
+            if (_adButton != null) _adButton.ResetHidden();
+            if (_cpTooltipGo != null) _cpTooltipGo.SetActive(false);
+            if (_root != null) _root.gameObject.SetActive(false);
+        }
+
+        private void PrepareMainFinishVisuals(FinishSnapshot snap)
+        {
+            var reg = PolishMaterialRegistry.Instance;
+            bool isHard = snap.Difficulty == 1;
+            bool isSuperHard = snap.Difficulty >= 2;
+
+            // Large Curved Praise Title & Godot 3-tier difficulty color theme
+            _praiseTitleTmp.text = snap.IsCoinBonusLevel
+                ? GodotLocalization.Tr("BONUS_LEVEL_TITLE", "Bonus Level").ToUpperInvariant()
+                : _activeEval.PraiseTitle;
+            Color topCol = isSuperHard ? GodotFinishRatings.SuperHardTop : (isHard ? GodotFinishRatings.HardTop : GodotFinishRatings.NormalTop);
+            Color botCol = isSuperHard ? GodotFinishRatings.SuperHardBot : (isHard ? GodotFinishRatings.HardBot : GodotFinishRatings.NormalBot);
+            Color outCol = isSuperHard ? GodotFinishRatings.SuperHardOutline : (isHard ? GodotFinishRatings.HardOutline : GodotFinishRatings.NormalOutline);
+            _praiseTitleTmp.colorGradient = new VertexGradient(topCol, topCol, botCol, botCol);
+            _praiseTitleTmp.outlineColor = outCol;
+            _praiseTitleRt.localScale = Vector3.one * 0.62f;
+            _praiseTitleTmp.alpha = 0f;
+            if (_praiseCurve != null) _praiseCurve.MarkDirty();
+
+            // Reset glow & rainbow
+            _glowRays.color = new Color(1f, 0.94f, 0.72f, 0f);
+            _glowCore.color = new Color(1f, 0.96f, 0.80f, 0f);
+            _rainbowImg.color = new Color(1f, 1f, 1f, 0f);
+            if (_rainbowMat != null) _rainbowMat.SetFloat("_SweepProgress", -1f);
+
+            // Reset butterflies
+            for (int b = 0; b < 3; b++)
+                if (_butterflies[b] != null) _butterflies[b].gameObject.SetActive(false);
+
+            // Configure 3 GameData cards with Godot difficulty background & bottom-right S/A/B/Rise badges
+            string cardBgKey = isSuperHard ? "gamedata_bg_superhard" : (isHard ? "gamedata_bg_hard" : "gamedata_bg_normal");
+            Sprite cardBgSp = reg != null ? reg.GetSprite(cardBgKey) : null;
+
+            _cards[0].TitleTmp.text = GodotLocalization.Tr("FINISH_DATA_TIME", "Time");
+            _cards[0].TargetValue = Mathf.Max(1, snap.Seconds);
+            _cards[0].IsTime = true;
+            _cards[0].Badge.Configure(_activeEval.TimeBadge);
+
+            _cards[1].TitleTmp.text = _activeEval.ReplaceStepsWithIq
+                ? GodotLocalization.Tr("FINISH_DATA_IQ", "IQ")
+                : GodotLocalization.Tr("FINISH_DATA_STEPS", "Steps");
+            _cards[1].TargetValue = _activeEval.ReplaceStepsWithIq ? Mathf.Max(60, snap.IqScore) : Mathf.Max(1, snap.Moves);
+            _cards[1].IsTime = false;
+            _cards[1].Badge.Configure(_activeEval.SecondBadge);
+
+            _cards[2].TitleTmp.text = GodotLocalization.Tr("FINISH_DATA_STREAK", "Win Streak");
+            _cards[2].TargetValue = Mathf.Max(1, snap.StreakCount);
+            _cards[2].IsTime = false;
+            _cards[2].Badge.Configure(_activeEval.StreakBadge);
+
+            if (_nextBtnText != null)
+                _nextBtnText.text = GodotLocalization.Tr("NEXT", "Next");
+
+            for (int i = 0; i < 3; i++)
+            {
+                if (cardBgSp != null) _cards[i].BgImg.sprite = cardBgSp;
+                _cards[i].Group.alpha = 0f;
+                _cards[i].Root.localScale = Vector3.one * 0.5f;
+                _cards[i].ValueTmp.text = _cards[i].IsTime ? "00:00" : "0";
+            }
+
+            // Encouragement text (clean 2-line Godot layout, no coin box clutter!)
+            _encourageTmp.text = _activeEval.EncouragementRichText;
+            _encourageGroup.alpha = 0f;
+
+            // Optional Rank chip
+            bool hasRank = snap.RankAward > 0;
+            _rankBannerGo.SetActive(hasRank);
+            if (hasRank)
+            {
+                GodotThemeCatalog.ApplySprite(_rankIconImg, GodotThemeCatalog.GetRankCollectSprite(snap.RankCollectIcon), Color.white, true);
+                string multStr = snap.RankMultiplier > 1 ? $" (x{snap.RankMultiplier})" : "";
+                _rankBannerText.text = $"+{snap.RankAward}{multStr}  |  #{snap.RankBefore} -> #{snap.RankAfter}";
+            }
+
+            // 9-cell Clear Progress bar (exact Godot ClearProgressRewardView!)
+            int maxP = ProgressCellCount;
+            int curP = snap.ClearProgressCurrent > 0
+                ? Mathf.Clamp(snap.ClearProgressCurrent, 1, maxP)
+                : (((snap.LevelId - 1) % maxP) + 1);
+            int prevP = Mathf.Max(0, curP - 1);
+            for (int c = 0; c < ProgressCellCount; c++)
+                if (_cpFillImgs[c] != null) _cpFillImgs[c].fillAmount = c < prevP ? 1f : 0f;
+            int rem = Mathf.Max(0, maxP - curP);
+            _cpLabelTmp.text = rem == 0
+                ? GodotLocalization.Tr("SPECIAL_CHALLENGE_REWARD_TITLE", "Reward Unlock!")
+                : GodotLocalization.TrFmt("FINISH_CLEAR_PROGRESS_REMAINING", rem);
+            if (_cpTooltipGo != null) _cpTooltipGo.SetActive(false);
+
+            // Bottom buttons hidden until entrance completes
+            if (_adButton != null) _adButton.ResetHidden();
+            _nextBtnGroup.alpha = 0f;
+            _nextBtn.interactable = false;
+
+            _rewardGroup.alpha = 1f;
+            _uiFadeGroup.alpha = 1f;
+            _mainGroup.alpha = 1f;
+        }
+
+        private void BeginMainFinishSequence()
+        {
+            _mainContainer.gameObject.SetActive(true);
+            _elapsed = 0f;
+
+            // Activate theme-appropriate Cart Hero (Fruit animated cart on grass vs Flower SortParad Spine)
+            bool useFruitCart = _theme == BoardVisualTheme.FruitSwipeArt || _flowerCartSpine == null;
+            if (_fruitCart != null)
+            {
+                if (useFruitCart) _fruitCart.PlayAppear();
+                else _fruitCart.ResetHidden();
+            }
+            if (_flowerCartSpine != null)
+            {
+                _flowerCartSpine.gameObject.SetActive(!useFruitCart);
+                if (!useFruitCart) GodotSpineHelper.ReplayUI(_flowerCartSpine, "Appear", false, "Loop", true);
             }
 
             AudioService.Instance.PlaySfx("level_complete_rich");
             AudioService.Instance.PlaySfx("finish_cart_appear_iterated");
             HapticService.Instance.Trigger(HapticEvent.FinishPotDrop);
 
-            StartCoroutine(UiMotion.AppearPopup(_card, _group));
-
+            // Spawn Godot Fireworks + Side Confetti Cannons immediately (at Z=-5.4 in front of Canvas plane)
             if (_worldFxParent != null)
             {
-                GodotVfxLibrary.SpawnConfettiRain(_worldFxParent, new Vector3(0f, 5.8f, 0f), 6.8f, 80, 3.8f, 110);
+                GodotVfxLibrary.SpawnFinishSideConfetti(_worldFxParent, false, new Vector3(-3.3f, 0.2f, -5.4f), 34, 111);
+                GodotVfxLibrary.SpawnFinishSideConfetti(_worldFxParent, true, new Vector3(3.3f, 0.2f, -5.4f), 34, 111);
                 if (_fireworkRoutine != null) StopCoroutine(_fireworkRoutine);
-                _fireworkRoutine = StartCoroutine(GodotVfxLibrary.PlayFireworkShowRoutine(_worldFxParent, new Vector3(0f, 2.2f, 0f), 4.8f, 3.0f, 6, 112));
+                _fireworkRoutine = StartCoroutine(GodotVfxLibrary.PlayFireworkShowRoutine(_worldFxParent, new Vector3(0f, 2.4f, -5.4f), 4.8f, 2.6f, 6, 112));
+            }
+
+            _sequenceRoutine = StartCoroutine(PlayFullGodotTimeline());
+        }
+
+        private IEnumerator PlayFullGodotTimeline()
+        {
+            // T = 0.10s: Rainbow fade-in (0.35s)
+            StartCoroutine(RevealRainbowRoutine());
+
+            // T = 1.00s: Top ConfettiFall rain (Godot _CONFETTI_DELAY = 1.0s)
+            StartCoroutine(DelayedConfettiFall(1.00f));
+
+            // Wait until cart baskets finish landing & settle
+            yield return new WaitForSecondsRealtime(1.75f);
+
+            // Activate GlowRays (spin 24s) + GlowCore (breath 1.3s) + 3 Butterflies arriving
+            _glowActive = true;
+            _glowElapsed = 0f;
+            StartButterfliesArrival();
+
+            // Animate ClearProgress fill smoothly
+            StartCoroutine(AnimateClearProgressFill());
+
+            // GameDataLayer: 3 cards staggered by 0.45s (exact Godot POP_STAGGER = 0.45s)
+            string[] cardSfx = { "finish_data_time", "finish_data_steps", "finish_data_streak" };
+            Color[] burstTints =
+            {
+                new Color(0.38f, 0.84f, 1.00f, 1f),
+                new Color(1.00f, 0.86f, 0.30f, 1f),
+                new Color(1.00f, 0.56f, 0.28f, 1f)
+            };
+
+            for (int i = 0; i < 3; i++)
+            {
+                StartCoroutine(PlayCardEntrance(i, cardSfx[i], burstTints[i]));
+                if (i < 2) yield return new WaitForSecondsRealtime(0.45f);
+            }
+
+            // Wait for last card stamp to impact (~0.55s)
+            yield return new WaitForSecondsRealtime(0.55f);
+
+            // Fade in Encouragement (0.60s) + NextButton (0.25s) + start GodotFinishAdButton vertical slot-reel!
+            StartCoroutine(FadeCanvasGroup(_encourageGroup, 0f, 1f, 0.60f));
+            StartCoroutine(FadeCanvasGroup(_nextBtnGroup, 0f, 1f, 0.25f));
+            if (_canShowAdButton && !_adClaimed && _adButton != null)
+            {
+                _adButton.StartRoll(_drawnAdReward);
+            }
+
+            yield return new WaitForSecondsRealtime(0.25f);
+            _entranceDone = true;
+            if (!_nextRequested && !_finishAdBusy) _nextBtn.interactable = true;
+        }
+
+        private IEnumerator RevealRainbowRoutine()
+        {
+            yield return new WaitForSecondsRealtime(0.10f);
+            float t = 0f;
+            while (t < 0.35f)
+            {
+                t += Time.unscaledDeltaTime;
+                float a = Mathf.Sin(Mathf.Clamp01(t / 0.35f) * Mathf.PI * 0.5f);
+                _rainbowImg.color = new Color(1f, 1f, 1f, a);
+                yield return null;
+            }
+            _rainbowImg.color = Color.white;
+        }
+
+        private IEnumerator DelayedConfettiFall(float delay)
+        {
+            yield return new WaitForSecondsRealtime(delay);
+            if (!_nextRequested && _worldFxParent != null)
+                GodotVfxLibrary.SpawnConfettiRain(_worldFxParent, new Vector3(0f, 5.8f, -5.4f), 6.8f, 84, 3.6f, 110);
+        }
+
+        private IEnumerator PlayCardEntrance(int index, string sfxKey, Color burstTint)
+        {
+            var card = _cards[index];
+            const float popDur = 0.14f;
+            const float countDur = 0.30f;
+            float t = 0f;
+
+            while (t < countDur)
+            {
+                t += Time.unscaledDeltaTime;
+                float pu = Mathf.Clamp01(t / popDur);
+                float pe = (1f - Mathf.Cos(pu * Mathf.PI)) * 0.5f;
+                card.Group.alpha = pe;
+                card.Root.localScale = Vector3.one * Mathf.Lerp(0.50f, 1.02f, pe);
+
+                float cu = Mathf.Clamp01(t / countDur);
+                float ce = Mathf.Sin(cu * Mathf.PI * 0.5f);
+                int val = Mathf.FloorToInt(card.TargetValue * ce);
+                card.ValueTmp.text = card.IsTime ? $"{val / 60:00}:{val % 60:00}" : val.ToString();
+                yield return null;
+            }
+
+            card.Group.alpha = 1f;
+            card.Root.localScale = Vector3.one * 1.02f;
+            card.ValueTmp.text = card.IsTime
+                ? $"{card.TargetValue / 60:00}:{card.TargetValue % 60:00}"
+                : card.TargetValue.ToString();
+
+            // Stamp S / A / B / Rise badge at BOTTOM-RIGHT with card punch + burst particles + Godot SFX!
+            if (card.Badge.HasBadge)
+            {
+                card.Badge.PlayStamp(() =>
+                {
+                    AudioService.Instance.PlaySfx(sfxKey);
+                    HapticService.Instance.Trigger(HapticEvent.IqScorePop);
+                    StartCoroutine(PunchCardScale(card.Root));
+                    if (_worldFxParent != null)
+                    {
+                        float wx = (index - 1) * 1.60f;
+                        GodotVfxLibrary.SpawnFinishCardBurst(_worldFxParent, new Vector3(wx, -0.72f, -5.4f), burstTint, 114);
+                    }
+                });
+            }
+            else
+            {
+                AudioService.Instance.PlaySfx(sfxKey);
             }
         }
 
-        public void Hide()
+        private IEnumerator PunchCardScale(RectTransform cardRt)
         {
-            if (_fireworkRoutine != null)
+            float t = 0f;
+            while (t < 0.05f)
             {
-                StopCoroutine(_fireworkRoutine);
-                _fireworkRoutine = null;
+                t += Time.unscaledDeltaTime;
+                float u = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.05f), 3f);
+                cardRt.localScale = Vector3.one * Mathf.Lerp(1.02f, 1.12f, u);
+                yield return null;
             }
-            if (_root != null) _root.gameObject.SetActive(false);
+            t = 0f;
+            while (t < 0.10f)
+            {
+                t += Time.unscaledDeltaTime;
+                float u = (1f - Mathf.Cos(Mathf.Clamp01(t / 0.10f) * Mathf.PI)) * 0.5f;
+                cardRt.localScale = Vector3.one * Mathf.Lerp(1.12f, 1.02f, u);
+                yield return null;
+            }
+            cardRt.localScale = Vector3.one * 1.02f;
+        }
+
+        private IEnumerator AnimateClearProgressFill()
+        {
+            if (_activeSnap == null) yield break;
+            int maxP = ProgressCellCount;
+            int curP = _activeSnap.ClearProgressCurrent > 0
+                ? Mathf.Clamp(_activeSnap.ClearProgressCurrent, 1, maxP)
+                : (((_activeSnap.LevelId - 1) % maxP) + 1);
+            int idx = Mathf.Clamp(curP - 1, 0, ProgressCellCount - 1);
+            var fillImg = _cpFillImgs[idx];
+            if (fillImg == null) yield break;
+
+            float t = 0f;
+            while (t < 0.42f)
+            {
+                t += Time.unscaledDeltaTime;
+                float u = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.42f), 3f);
+                fillImg.fillAmount = u;
+                yield return null;
+            }
+            fillImg.fillAmount = 1f;
+
+            if (curP >= maxP)
+            {
+                AudioService.Instance.PlaySfx("special_challenge_chest_open");
+                if (_worldFxParent != null)
+                    GodotVfxLibrary.SpawnFinishCardBurst(_worldFxParent, new Vector3(1.5f, -2.5f, -5.4f), new Color(1f, 0.86f, 0.30f, 1f), 115);
+            }
+
+            if (_cpGiftImg != null)
+            {
+                t = 0f;
+                while (t < 0.30f)
+                {
+                    t += Time.unscaledDeltaTime;
+                    float s = 1f + Mathf.Sin(Mathf.Clamp01(t / 0.30f) * Mathf.PI) * (curP >= maxP ? 0.28f : 0.16f);
+                    _cpGiftImg.rectTransform.localScale = Vector3.one * s;
+                    yield return null;
+                }
+                _cpGiftImg.rectTransform.localScale = Vector3.one;
+            }
+        }
+
+        private void StartButterfliesArrival()
+        {
+            _butterfliesVisible = true;
+            _butterflyAge = 0f;
+            _butterfliesCarryOut = false;
+            for (int b = 0; b < 3; b++)
+            {
+                if (_butterflies[b] == null) continue;
+                _butterflies[b].gameObject.SetActive(true);
+                GodotSpineHelper.ReplayUI(_butterflies[b], "animation", true);
+            }
+        }
+
+        private void HandleNextClicked()
+        {
+            if (_nextRequested || !_entranceDone || _finishAdBusy) return;
+            _nextRequested = true;
+            _nextBtn.interactable = false;
+            if (_adButton != null) _adButton.SetInteractive(false);
+            if (_cpTooltipGo != null) _cpTooltipGo.SetActive(false);
+            AudioService.Instance.PlaySfx("button");
+            AudioService.Instance.PlaySfx("finish_cart_exit");
+            if (_exitRoutine != null) StopCoroutine(_exitRoutine);
+            _exitRoutine = StartCoroutine(PlayGodotExitAndAdvance());
+        }
+
+        private IEnumerator PlayGodotExitAndAdvance()
+        {
+            bool useFruitCart = _theme == BoardVisualTheme.FruitSwipeArt || _flowerCartSpine == null;
+            if (useFruitCart && _fruitCart != null)
+                _fruitCart.PlayDisappear();
+            else if (_flowerCartSpine != null)
+                GodotSpineHelper.ReplayUI(_flowerCartSpine, "Disappear", false);
+
+            _butterfliesCarryOut = true;
+            _butterflyCarryElapsed = 0f;
+            for (int b = 0; b < 3; b++)
+                if (_butterflies[b] != null) _butterflyCarryStart[b] = _butterflies[b].rectTransform.anchoredPosition;
+
+            float t = 0f;
+            while (t < CartExitDur)
+            {
+                t += Time.unscaledDeltaTime;
+                _uiFadeGroup.alpha = 1f - Mathf.Clamp01(t / ExitUiFadeDur);
+                float decoA = 1f - Mathf.Clamp01(t / 0.30f);
+                _rainbowImg.color = new Color(1f, 1f, 1f, decoA);
+                _praiseTitleTmp.alpha = decoA;
+                _glowRays.color = new Color(1f, 0.94f, 0.72f, decoA * 0.78f);
+                _glowCore.color = new Color(1f, 0.96f, 0.80f, decoA * 0.85f);
+                yield return null;
+            }
+
+            if (_activeSnap != null && _activeSnap.IsPreviewMode)
+                OnPreviewRerollClicked?.Invoke();
+            else
+                OnNextClicked?.Invoke();
+        }
+
+        private void ApplySafeAreaFit(bool force = false)
+        {
+            if (_root == null || _mainContainer == null) return;
+            Vector2 curScreen = new Vector2(Screen.width, Screen.height);
+            Rect curSafe = Screen.safeArea;
+            if (!force && curScreen == _lastScreenSize && curSafe == _lastSafeArea) return;
+            _lastScreenSize = curScreen;
+            _lastSafeArea = curSafe;
+
+            float fitScale = UiViewportMetrics.ComputeSafeFitScale(_root, 1020f, 1840f, 0.96f, out Vector2 centerOffset);
+            _mainContainer.localScale = Vector3.one * fitScale;
+            _mainContainer.anchoredPosition = centerOffset;
+
+            if (_qaBarGo != null)
+            {
+                UiViewportMetrics.GetSafeInsets(_root, out _, out _, out float topSafe, out _, out _, out _);
+                var barRt = _qaBarGo.GetComponent<RectTransform>();
+                if (barRt != null) barRt.anchoredPosition = new Vector2(0f, -14f - topSafe);
+            }
         }
 
         private void Update()
         {
             if (_root == null || !_root.gameObject.activeInHierarchy) return;
-            _elapsed += Time.unscaledDeltaTime;
+            ApplySafeAreaFit();
+            if (_iqOverlay != null && _iqOverlay.IsPlaying) return;
 
-            // Godot reward_layer.gd: RAYS_SPIN_PERIOD = 24s (15 deg/s), RAINBOW_SWEEP_DUR = 0.85s + 4.0s gap
-            if (_radiatedLight != null)
-                _radiatedLight.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -_elapsed * 15f);
-            if (_rainbowMat != null)
+            if (_entranceDone && !_nextRequested && Input.GetKeyDown(KeyCode.Escape))
             {
-                float cyc = Mathf.Repeat(_elapsed, 4.85f);
-                float sp = cyc <= 0.85f ? (cyc / 0.85f) : -1f;
-                _rainbowMat.SetFloat("_SweepProgress", sp);
-            }
-            if (_sweepMat != null)
-            {
-                float cyc = Mathf.Repeat(_elapsed, 3.3f);
-                float p = cyc <= 0.95f ? Mathf.Lerp(-0.25f, 1.25f, cyc / 0.95f) : -0.30f;
-                float env = cyc <= 0.95f ? Mathf.Sin((cyc / 0.95f) * Mathf.PI) : 0f;
-                _sweepMat.SetFloat("_Progress", p);
-                _sweepMat.SetFloat("_Envelope", env);
-                _sweepMat.SetFloat("_Breath", 0.5f + 0.5f * Mathf.Sin(_elapsed * 2.4f));
+                AudioService.Instance.PlaySfx("button");
+                if (_activeSnap != null && _activeSnap.IsPreviewMode)
+                    OnPreviewCloseClicked?.Invoke();
+                else
+                    OnHomeClicked?.Invoke();
+                return;
             }
 
-            // Gentle hovering butterflies around the flower cart (BUTTERFLY_HOVER_RISE = 24px)
-            for (int b = 0; b < _butterflies.Length; b++)
+            float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
+            _elapsed += dt;
+
+            // Praise title pop at T = 0.20s over 0.44s BackOut (exact Godot TITLE_APPEAR_DELAY / TITLE_POP_DUR)
+            if (!_nextRequested && _elapsed >= 0.20f && _elapsed <= 0.72f)
             {
-                if (_butterflies[b] == null) continue;
-                float phase = _elapsed * (1.8f + b * 0.35f) + b * 2.1f;
-                _butterflies[b].rectTransform.anchoredPosition = _butterflyBases[b] +
-                    new Vector2(Mathf.Sin(phase * 0.7f) * 18f, Mathf.Sin(phase) * 24f);
+                float u = Mathf.Clamp01((_elapsed - 0.20f) / 0.44f);
+                const float c1 = 1.70158f;
+                const float c3 = c1 + 1f;
+                float um1 = u - 1f;
+                float back = 1f + c3 * um1 * um1 * um1 + c1 * um1 * um1;
+                _praiseTitleRt.localScale = Vector3.one * Mathf.LerpUnclamped(0.62f, 1.0f, back);
+                _praiseTitleTmp.alpha = Mathf.Clamp01(u * 2.2f);
+            }
+            else if (!_nextRequested && _elapsed > 0.72f)
+            {
+                _praiseTitleRt.localScale = Vector3.one;
+                _praiseTitleTmp.alpha = 1f;
             }
 
-            // Smooth reward coin count-up over 0.55s
-            if (_coinCountElapsed < 0.55f && _rewardText != null)
+            // GlowRays (24s/rev = 15 deg/s) & GlowCore breathing (0.94..1.06, 1.3s)
+            if (_glowActive && !_nextRequested)
             {
-                _coinCountElapsed = Mathf.Min(0.55f, _coinCountElapsed + Time.unscaledDeltaTime);
-                float u = 1f - Mathf.Pow(1f - _coinCountElapsed / 0.55f, 3f);
-                int total = _targetBaseCoins + _targetStreakCoins;
-                int shown = Mathf.RoundToInt(total * u);
-                _rewardText.text = (_coinCountElapsed >= 0.55f && _targetStreakCoins > 0)
-                    ? $"+{total} Coins (Base {_targetBaseCoins} + Streak {_targetStreakCoins})"
-                    : $"+{shown} Coins";
+                _glowElapsed += dt;
+                float fadeIn = Mathf.Clamp01(_glowElapsed / 0.30f);
+                _glowRays.color = new Color(1f, 0.94f, 0.72f, fadeIn * 0.72f);
+                _glowCore.color = new Color(1f, 0.96f, 0.80f, fadeIn * 0.84f);
+                _glowRays.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -_glowElapsed * 15f);
+                float breath = Mathf.Lerp(0.94f, 1.06f, 0.5f + 0.5f * Mathf.Sin(_glowElapsed * Mathf.PI / 1.3f));
+                _glowCore.rectTransform.localScale = Vector3.one * breath;
             }
+
+            // Rainbow sweep: 0.85s sweep + 4.0s gap
+            if (_rainbowMat != null && !_nextRequested && _elapsed >= 0.45f)
+            {
+                float cyc = Mathf.Repeat(_elapsed - 0.45f, 4.85f);
+                _rainbowMat.SetFloat("_SweepProgress", cyc <= 0.85f ? (cyc / 0.85f) : -1f);
+            }
+
+            // Subtle NextButton sheen
+            if (_nextSweepMat != null && _entranceDone && !_nextRequested)
+            {
+                float cyc = Mathf.Repeat(_elapsed, 3.6f);
+                float p = cyc <= 0.92f ? Mathf.Lerp(-0.25f, 1.25f, cyc / 0.92f) : -0.30f;
+                float env = cyc <= 0.92f ? Mathf.Sin((cyc / 0.92f) * Mathf.PI) : 0f;
+                _nextSweepMat.SetFloat("_Progress", p);
+                _nextSweepMat.SetFloat("_Envelope", env);
+                _nextSweepMat.SetFloat("_Breath", 0.5f + 0.5f * Mathf.Sin(_elapsed * 2.4f));
+            }
+
+            // Butterflies arrival (0.85s), hover, or carry-out with cart during Disappear
+            if (_butterfliesVisible)
+            {
+                bool useFruit = _theme == BoardVisualTheme.FruitSwipeArt || _flowerCartSpine == null;
+                if (_butterfliesCarryOut)
+                {
+                    _butterflyCarryElapsed += dt;
+                    for (int b = 0; b < 3; b++)
+                    {
+                        if (_butterflies[b] == null) continue;
+                        if (useFruit && _fruitCart != null)
+                        {
+                            _butterflies[b].rectTransform.anchoredPosition = _fruitCart.GetButterflyAnchorLocal(b);
+                        }
+                        else
+                        {
+                            float u = Mathf.Clamp01(_butterflyCarryElapsed / CartExitDur);
+                            _butterflies[b].rectTransform.anchoredPosition = _butterflyCarryStart[b] + new Vector2(-1150f * u * u, 30f * u);
+                        }
+                    }
+                }
+                else
+                {
+                    _butterflyAge += dt;
+                    float arr = Mathf.Clamp01(_butterflyAge / 0.85f);
+                    float eased = 1f - Mathf.Pow(1f - arr, 3f);
+                    for (int b = 0; b < 3; b++)
+                    {
+                        if (_butterflies[b] == null) continue;
+                        Vector2 target = (useFruit && _fruitCart != null)
+                            ? _fruitCart.GetButterflyAnchorLocal(b)
+                            : _flowerButterflyBases[b];
+                        float side = b == 2 ? 1f : -1f;
+                        Vector2 start = target + new Vector2(side * 160f, 120f);
+                        float phase = _butterflyAge * (2.1f + b * 0.35f) + b * 1.9f;
+                        Vector2 hover = new Vector2(Mathf.Sin(phase * 0.7f) * 14f, Mathf.Sin(phase) * 20f) * eased;
+                        _butterflies[b].rectTransform.anchoredPosition = Vector2.Lerp(start, target, eased) + hover;
+                    }
+                }
+            }
+        }
+
+        private void StopAllActiveRoutines()
+        {
+            StopAllCoroutines();
+            _sequenceRoutine = null;
+            _fireworkRoutine = null;
+            _exitRoutine = null;
+        }
+
+        private static IEnumerator FadeCanvasGroup(CanvasGroup cg, float from, float to, float dur)
+        {
+            if (cg == null) yield break;
+            float t = 0f;
+            while (t < dur)
+            {
+                t += Time.unscaledDeltaTime;
+                float u = (1f - Mathf.Cos(Mathf.Clamp01(t / dur) * Mathf.PI)) * 0.5f;
+                cg.alpha = Mathf.Lerp(from, to, u);
+                yield return null;
+            }
+            cg.alpha = to;
+        }
+
+        private static Image CreateImg(string name, Transform parent, Vector2 pos, Vector2 size, Sprite sprite)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            var img = go.GetComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            return img;
         }
 
         private static TMP_Text CreateTmp(string name, Transform parent, Vector2 pos, Vector2 size, string text, float fontSize, Color color, bool outlined)
@@ -394,23 +1202,9 @@ namespace SortStreak.Modern
             if (outlined)
             {
                 tmp.outlineWidth = 0.22f;
-                tmp.outlineColor = new Color32(34, 24, 16, 235);
+                tmp.outlineColor = new Color32(28, 20, 14, 240);
             }
             return tmp;
-        }
-
-        private static GameObject CreateActionButton(string name, Transform parent, Vector2 pos, Vector2 size, string label, Action onClick, out Button btn, out TMP_Text txt, out Image bgImg)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
-            bgImg = go.GetComponent<Image>();
-            btn = go.GetComponent<Button>();
-            btn.onClick.AddListener(() => onClick?.Invoke());
-            txt = CreateTmp("Label", rt, new Vector2(0f, 4f), size, label, 34, Color.white, true);
-            return go;
         }
     }
 }

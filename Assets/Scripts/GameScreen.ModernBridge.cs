@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using SortStreak.Ads;
 using SortStreak.Modern;
 using SortStreak.Polish;
+using SortStreak.Tower;
 using UnityEngine;
 
 namespace SortStreak
@@ -13,6 +15,7 @@ namespace SortStreak
 
         private ModernShellController modernShell;
         private ModernScreenKind lastModernScreen = (ModernScreenKind)(-1);
+        private bool restartFromDeadPopup;
         private ModernPopupKind lastModernPopup = ModernPopupKind.None;
         private int lastModernBoardHash = -1;
         private int modernBoardVersion;
@@ -24,7 +27,14 @@ namespace SortStreak
         private int modernHintCut = -1;
         private int modernHintTo = -1;
         private int modernRankRoundCollected;
+        private int modernRankGiftSlot = -1;
+        private bool modernRankFlySequenceActive;
+        private Coroutine modernRankFlyRoutine;
         private readonly HashSet<int> modernJustArrived = new HashSet<int>();
+        private readonly BloomTowerStore bloomTowerStore = new BloomTowerStore();
+        private readonly BloomTowerRound bloomTowerRound = new BloomTowerRound();
+        private bool bloomTowerWinAppliedForLevel;
+        private bool bloomTowerPresentationActive;
 
         public bool IsModernBackendActive =>
             renderBackend == RenderBackendMode.ModernUGUI && CaptureRenderTarget == null;
@@ -32,6 +42,8 @@ namespace SortStreak
         public ModernShellController ModernShell => modernShell;
 
         private const string VisualThemePrefKey = "SortStreak.VisualTheme";
+        private const string FirstTimeEnteredKey = "SortStreak.FirstTimeLevel1Entered";
+        private bool modernTutorialActive;
 
         private void InitModernShell()
         {
@@ -43,25 +55,50 @@ namespace SortStreak
             modernShell = shellGo.AddComponent<ModernShellController>();
             modernShell.Initialize(GetComponent<Camera>() ?? Camera.main);
 
-            // Restore persisted visual theme (default: GodotFlower)
-            var savedTheme = (BoardVisualTheme)Mathf.Clamp(PlayerPrefs.GetInt(VisualThemePrefKey, (int)BoardVisualTheme.GodotFlower), 0, 1);
-            modernShell.ApplyTheme(savedTheme);
+            // Always lock to Fruit theme (Flower theme hidden)
+            PlayerPrefs.SetInt(VisualThemePrefKey, (int)BoardVisualTheme.FruitSwipeArt);
+            modernShell.ApplyTheme(BoardVisualTheme.FruitSwipeArt);
+
+            // Boot AdMob + Godot AdManager (AdMob-only, MAX skipped per Ads/ads.txt + GodotAds)
+            var ads = GodotAdManager.Instance;
+            ads.OnBannerHeightChangedCanvasPx += HandleAdBannerHeightChanged;
+            ads.OnAoaBackdropRequested += visible => modernShell?.LoadingView?.SetFlashBackdropVisible(visible);
+            RankUnlockConfig.OnRemoteTimingChanged += HandleRankUnlockTimingChanged;
+            HandleAdBannerHeightChanged(ads.ActiveBannerHeightCanvasPx);
 
             // Wire Home events
             modernShell.HomeView.OnPlayClicked += ModernPlayCampaign;
             modernShell.HomeView.OnRankClicked += ModernOpenRank;
-            modernShell.HomeView.OnSpecialClicked += () => SetModernPopup(ModernPopupKind.SpecialChallenge);
-            modernShell.HomeView.OnDailyCheckInClicked += () => SetModernPopup(ModernPopupKind.DailyCheckIn);
+            modernShell.HomeView.OnSpecialClicked += ModernOpenTower;
             modernShell.HomeView.OnStoryAlbumClicked += ModernOpenStoryAlbum;
             modernShell.HomeView.OnSettingsClicked += () => SetModernPopup(ModernPopupKind.Settings);
-            modernShell.HomeView.OnThemeToggleClicked += ModernToggleTheme;
+
+            // Wire Tower Pass events (1:1 Godot BloomTower)
+            modernShell.TowerView.OnCloseClicked += () =>
+            {
+                modernShell.TowerView.Hide();
+                SyncModernShell(true);
+            };
+            modernShell.TowerView.OnPlayChallengeClicked += () =>
+            {
+                modernShell.TowerView.Hide();
+                ModernPlayCampaign();
+            };
+            modernShell.TowerView.OnClaimRewardRequested += ModernClaimTowerReward;
+            modernShell.TowerView.OnCompleteNextLevelClicked += () =>
+            {
+                modernShell.TowerView.Hide();
+                ModernNextLevel();
+            };
 
             // Wire Board & HUD events
+            modernShell.BoardView.GetQuotaSlotTargetWorld = modernShell.HudView.GetRankGiftSlotWorldPos;
             modernShell.BoardView.OnMoveRequested += (from, cut, to) =>
             {
                 if (verifiedPreview == null) return;
                 modernHintFrom = modernHintCut = modernHintTo = -1;
                 AttemptVerified(from, cut, to);
+                RefreshLevel1TutorialGuide();
                 modernBoardVersion++;
                 SyncModernShell(true);
             };
@@ -82,29 +119,40 @@ namespace SortStreak
 
             modernShell.HudView.OnHomeClicked += ModernReturnHome;
             modernShell.HudView.OnSettingsClicked += () => SetModernPopup(ModernPopupKind.Settings);
-            modernShell.HudView.OnUndoClicked += () =>
-            {
-                if (verifiedPreview == null) return;
-                UndoVerifiedMove();
-                modernDeadPopupShown = false;
-                modernBoardVersion++;
-            };
+            modernShell.HudView.OnUndoClicked += ModernRequestUndo;
             modernShell.HudView.OnHintClicked += ModernRequestHint;
             modernShell.HudView.OnAddRopeClicked += ModernRequestAddRope;
             modernShell.HudView.OnRestartClicked += () => SetModernPopup(ModernPopupKind.ConfirmRestart);
 
-            // Wire Finish events
-            modernShell.FinishView.OnNextClicked += ModernNextLevel;
-            modernShell.FinishView.OnHomeClicked += ModernReturnHome;
-            modernShell.FinishView.OnAdRewardClicked += () =>
+            // Wire Finish events (1:1 Godot InterstitialGateStep on NEXT + finish_ad_reward rewarded video)
+            modernShell.FinishView.OnNextClicked += () =>
             {
+                int wonLv = Mathf.Max(1, CurrentLevelId);
+                GodotAdManager.Instance.ShowInterstitialGameEnd(wonLv, () =>
+                {
+                    GodotAdManager.Instance.TryShowCollapsibleBanner(wonLv, "level_end");
+                    ModernNextLevel();
+                });
+            };
+            modernShell.FinishView.OnHomeClicked += ModernReturnHome;
+            modernShell.FinishView.OnPreviewRerollClicked += ModernRerollFinishPreview;
+            modernShell.FinishView.OnPreviewCloseClicked += ModernCloseFinishPreview;
+            modernShell.FinishView.OnAdRewardClicked += (rewardKind, rewardCount) =>
+            {
+                if (modernShowingFinishPreview)
+                {
+                    modernShell.FinishView.MarkAdRewardClaimed(PlayerPrefs.GetInt(RewardKey, 0));
+                    return;
+                }
                 if (modernAdClaimed) return;
-                modernAdClaimed = true;
-                PlayerPrefs.SetInt(RewardKey, PlayerPrefs.GetInt(RewardKey, 0) + 20);
-                PlayerPrefs.Save();
-                InvalidateProgressCache();
-                AudioService.Instance.PlaySfx("coin_fly");
-                modernShell.FinishView.Show(BuildFinishSnapshot());
+                modernShell.FinishView.SetFinishAdBusy(true);
+                GodotAdManager.Instance.ShowRewarded(GodotAdManager.PosFinishAdReward, earned =>
+                {
+                    if (modernShell == null || modernShell.FinishView == null) return;
+                    modernShell.FinishView.SetFinishAdBusy(false);
+                    if (!earned || modernAdClaimed) return;
+                    GrantFinishAdReward(rewardKind, rewardCount);
+                }, null); // Exact Godot: finish_ad_reward passes NO late-reward callback
             };
 
             // Wire Rank events
@@ -119,6 +167,7 @@ namespace SortStreak
                 ModernPlayCampaign();
             };
             modernShell.RankView.OnLikeRowClicked += ModernLikeRankMember;
+            modernShell.RankView.OnSeasonExpired += () => SyncModernShell(true);
             modernShell.RankView.OnClaimSeasonClicked += () =>
             {
                 ClaimSeason();
@@ -128,7 +177,12 @@ namespace SortStreak
             };
 
             // Wire Popups events
-            modernShell.PopupsView.OnClosePopup += () => SetModernPopup(ModernPopupKind.None);
+            modernShell.PopupsView.OnClosePopup += () =>
+            {
+                SetModernPopup(restartFromDeadPopup ? ModernPopupKind.GameDeadToast : ModernPopupKind.None);
+                GodotAdManager.Instance.TryShowCollapsibleBanner(Mathf.Max(1, CurrentLevelId), "popup_close");
+            };
+            modernShell.PopupsView.OnRequestRestart += () => SetModernPopup(ModernPopupKind.ConfirmRestart);
             modernShell.PopupsView.OnConfirmRestart += () =>
             {
                 SetModernPopup(ModernPopupKind.None);
@@ -137,12 +191,7 @@ namespace SortStreak
             modernShell.PopupsView.OnDeadUndo += () =>
             {
                 SetModernPopup(ModernPopupKind.None);
-                if (verifiedPreview != null && verifiedPreview.CanUndo)
-                {
-                    UndoVerifiedMove();
-                    modernDeadPopupShown = false;
-                    modernBoardVersion++;
-                }
+                ModernRequestUndo();
             };
             modernShell.PopupsView.OnDeadAddRope += () =>
             {
@@ -150,12 +199,20 @@ namespace SortStreak
                 ModernRequestAddRope();
             };
             modernShell.PopupsView.OnPlaySpecialChallenge += ModernPlaySpecialChallenge;
-            modernShell.PopupsView.OnClaimSpecial += ModernClaimSpecialReward;
+            modernShell.PopupsView.OnClaimSpecial += () => ModernClaimSpecialReward(1);
+            modernShell.PopupsView.OnClaimSpecialDouble += () =>
+            {
+                GodotAdManager.Instance.ShowRewarded(GodotAdManager.PosSpecialChallenge, earned =>
+                {
+                    if (earned) ModernClaimSpecialReward(2);
+                }, null); // Exact Godot special_challenge_claim_flow.gd: x2 reward, no late callback
+            };
             modernShell.PopupsView.OnClaimDailyCheckIn += ModernClaimDailyCheckIn;
             modernShell.PopupsView.OnToggleSfx += enabled => AudioService.Instance.SetSfxEnabled(enabled);
             modernShell.PopupsView.OnToggleMusic += enabled => AudioService.Instance.SetMusicEnabled(enabled);
             modernShell.PopupsView.OnToggleHaptics += enabled => HapticService.Instance.Enabled = enabled;
             modernShell.PopupsView.OnThemeChanged += ModernSetTheme;
+            modernShell.PopupsView.OnLanguageChanged += _ => SyncModernShell(true);
             modernShell.PopupsView.OnFullJuiceChanged += fj =>
             {
                 modernShell.BoardView.FullJuiceEnabled = fj;
@@ -167,7 +224,65 @@ namespace SortStreak
             AudioService.Instance.PlayMusicPlaylist("bgm1", "bgm2", "bgm3");
 
             startupDone = true;
-            SyncModernShell(true);
+
+            // First-time launch: enter Level 1 directly behind the Loading Screen (with interactive Tutorial!)
+            if (ShouldAutoEnterFirstLevel())
+            {
+                PlayerPrefs.SetInt(FirstTimeEnteredKey, 1);
+                PlayerPrefs.Save();
+                ModernPlayCampaign();
+            }
+            else
+            {
+                SyncModernShell(true);
+            }
+
+            // Run Splash Loading screen (loading_bg.png + localized sleep tip) tied directly to Flash Ad (AOA) launch flow
+            if (modernShell.LoadingView != null)
+                modernShell.LoadingView.RunBootSequence(Mathf.Max(1, CurrentLevelId));
+            else
+                GodotAdManager.Instance.TryShowAppOpenOnLaunch(Mathf.Max(1, CurrentLevelId));
+        }
+
+        private void HandleAdBannerHeightChanged(float bannerHeightCanvasPx)
+        {
+            if (modernShell == null) return;
+            if (modernShell.HudView != null) modernShell.HudView.SetBannerOffset(bannerHeightCanvasPx);
+            if (modernShell.BoardView != null) modernShell.BoardView.SetBannerOffsetCanvasPx(bannerHeightCanvasPx);
+        }
+
+        private void GrantFinishAdReward(string rewardKind, int rewardCount)
+        {
+            modernAdClaimed = true;
+            int safeCount = Mathf.Max(1, rewardCount);
+            if (rewardKind == "hint")
+            {
+                int next = Economy.Hints + safeCount;
+                PlayerPrefs.SetInt(RewardEconomy.HintStock, next);
+                GodotAdManager.Instance.TrackPropGetFromAd("hint", safeCount, next);
+            }
+            else if (rewardKind == "undo")
+            {
+                int next = Economy.Undos + safeCount;
+                PlayerPrefs.SetInt(RewardEconomy.UndoStock, next);
+                GodotAdManager.Instance.TrackPropGetFromAd("undo", safeCount, next);
+            }
+            else if (rewardKind == "rope")
+            {
+                int next = Economy.Vouchers + safeCount;
+                PlayerPrefs.SetInt(RewardEconomy.Tickets, next);
+                GodotAdManager.Instance.TrackPropGetFromAd("rope", safeCount, next);
+            }
+            else
+            {
+                PlayerPrefs.SetInt(RewardKey, PlayerPrefs.GetInt(RewardKey, 0) + safeCount);
+            }
+            PlayerPrefs.Save();
+            InvalidateProgressCache();
+            AudioService.Instance.PlaySfx("coin_fly");
+            modernShell.FinishView.MarkAdRewardClaimed(PlayerPrefs.GetInt(RewardKey, 0));
+            if (modernShell.HudView != null && verifiedPreview != null)
+                modernShell.HudView.Sync(BuildBoardSnapshot());
         }
 
         private void ModernBridgeUpdate()
@@ -190,7 +305,7 @@ namespace SortStreak
 
         private void SyncModernShell(bool force)
         {
-            if (modernShell == null) return;
+            if (modernShell == null || modernShowingFinishPreview) return;
             EnsureFlow();
 
             ModernScreenKind desired;
@@ -219,17 +334,46 @@ namespace SortStreak
             lastModernBoardHash = boardHash;
 
             if (desired == ModernScreenKind.Finish && screenChanged)
+            {
                 modernAdClaimed = false;
+                GodotAdManager.Instance.HideBanner();
+                GodotAdManager.Instance.NotifyLevelWon(Mathf.Max(1, CurrentLevelId));
+
+                // Exact 1:1 Godot GameEndFlow: RankCollectFlyStep runs BEFORE ShowFinishDialogStep!
+                if (RankUnlocked && !modernRankFlySequenceActive && rankAward > 0 && season != null && season.item >= 0)
+                {
+                    modernRankFlySequenceActive = true;
+                    // Refresh board/HUD one last time so the gift box is visible in QuotaTray
+                    modernShell.SetScreen(ModernScreenKind.Board, null, BuildBoardSnapshot(), null, null, false);
+                    if (modernRankFlyRoutine != null) StopCoroutine(modernRankFlyRoutine);
+                    modernRankFlyRoutine = StartCoroutine(PlayGodotWinRankCollectSequence());
+                    return;
+                }
+
+                TryTriggerTowerWinPresentation();
+            }
+
+            if (modernRankFlySequenceActive && desired == ModernScreenKind.Finish)
+                return;
 
             switch (desired)
             {
                 case ModernScreenKind.Home:
+                    if (screenChanged) GodotAdManager.Instance.HideBanner();
                     modernShell.SetScreen(ModernScreenKind.Home, BuildHomeSnapshot());
                     break;
                 case ModernScreenKind.Board:
                 {
                     var snap = BuildBoardSnapshot();
-                    modernShell.SetScreen(ModernScreenKind.Board, null, snap, null, null, modernForceBoardIntro || screenChanged);
+                    bool enteringBoard = modernForceBoardIntro || screenChanged;
+                    modernShell.SetScreen(ModernScreenKind.Board, null, snap, null, null, enteringBoard);
+                    if (enteringBoard)
+                    {
+                        int maxRows = 4;
+                        for (int c = 0; c < snap.Columns.Count; c++)
+                            if (snap.Columns[c].Capacity > maxRows) maxRows = snap.Columns[c].Capacity;
+                        GodotAdManager.Instance.SyncGamePageBanner(Mathf.Max(1, CurrentLevelId), SpecialPlaying, maxRows);
+                    }
                     modernForceBoardIntro = false;
                     modernJustArrived.Clear();
                     if (snap.IsDead && !modernDeadPopupShown)
@@ -243,13 +387,73 @@ namespace SortStreak
                     modernShell.SetScreen(ModernScreenKind.Finish, null, null, BuildFinishSnapshot());
                     break;
                 case ModernScreenKind.Rank:
+                    if (screenChanged) GodotAdManager.Instance.HideBanner();
                     modernShell.SetScreen(ModernScreenKind.Rank, null, null, null, BuildRankSnapshot());
                     break;
             }
         }
 
+        private System.Collections.IEnumerator PlayGodotWinRankCollectSequence()
+        {
+            // Wait briefly for the final basket/gift flight to settle into QuotaTray
+            yield return new WaitForSecondsRealtime(0.55f);
+
+            if (modernShell == null || modernShell.HudView == null || modernShell.BoardView == null || verifiedPreview == null || !verifiedPreview.Won)
+            {
+                CancelWinRankCollectSequence();
+                yield break;
+            }
+
+            int awarded = Mathf.Max(1, rankAward);
+            int scoreBefore = season != null ? Mathf.Max(0, season.score - awarded) : 0;
+            string iconName = season != null ? RankIcon : "elk";
+
+            // 1. Slide RankCollectBar IN from right edge (0.30s Cubic Out)
+            yield return modernShell.HudView.ShowRankBarSlideIn(iconName, scoreBefore, 0.30f);
+
+            // 2. Fly collectibles from the Gift Box slot in QuotaTray -> RankCollectBar icon
+            bool allArrived = false;
+            Vector3 fromWorld = modernShell.HudView.GetRankGiftSlotWorldPos(modernRankGiftSlot);
+            modernShell.BoardView.PlayWinRankCollectFly(
+                fromWorld,
+                awarded,
+                iconName,
+                progress => modernShell.HudView.ImpactRankCollect(scoreBefore + progress),
+                () => allArrived = true);
+
+            float timeout = Time.realtimeSinceStartup + 4.0f;
+            while (!allArrived && Time.realtimeSinceStartup < timeout)
+                yield return null;
+
+            modernShell.HudView.ImpactRankCollect(scoreBefore + awarded);
+
+            // 3. Float "+N" upward (0.65s Quad Out) and slide RankCollectBar OUT to right edge (0.30s Cubic In)
+            yield return modernShell.HudView.FloatDeltaAndHideRankBar(awarded);
+
+            modernRankFlySequenceActive = false;
+            modernRankFlyRoutine = null;
+
+            if (verifiedPreview != null && verifiedPreview.Won && modernShell != null)
+            {
+                TryTriggerTowerWinPresentation();
+                modernShell.SetScreen(ModernScreenKind.Finish, null, null, BuildFinishSnapshot());
+            }
+        }
+
+        private void CancelWinRankCollectSequence()
+        {
+            if (modernRankFlyRoutine != null)
+            {
+                StopCoroutine(modernRankFlyRoutine);
+                modernRankFlyRoutine = null;
+            }
+            modernRankFlySequenceActive = false;
+            modernShell?.HudView?.HideRankBarImmediate();
+        }
+
         private void SetModernPopup(ModernPopupKind popup)
         {
+            restartFromDeadPopup = popup == ModernPopupKind.ConfirmRestart && lastModernPopup == ModernPopupKind.GameDeadToast;
             lastModernPopup = popup;
             if (modernShell != null)
                 modernShell.SetPopup(popup, BuildHomeSnapshot(), verifiedPreview != null ? BuildBoardSnapshot() : null);
@@ -266,6 +470,10 @@ namespace SortStreak
             modernDeadPopupShown = false;
             modernForceBoardIntro = true;
             modernRankRoundCollected = 0;
+            modernRankGiftSlot = -1;
+            CancelWinRankCollectSequence();
+            bloomTowerWinAppliedForLevel = false;
+            bloomTowerRound.Reset();
             flow.OpenMode(Mode.Main);
             OpenExpansionSource(0);
             if (Progress.Count > 0 && mainExpansion != null && mainExpansion.levels != null && nextIdx < ExpansionCount)
@@ -277,8 +485,84 @@ namespace SortStreak
             {
                 StartVerifiedPreview(false, false);
             }
+            var twState = bloomTowerStore.ActivateOrRefresh(Mathf.Max(1, CurrentLevelId), false);
+            bloomTowerRound.PrepareWin(twState != null && !twState.IsEmpty, twState);
+            RefreshLevel1TutorialGuide();
             modernBoardVersion++;
             SyncModernShell(true);
+        }
+
+        [ContextMenu("QA: Play Level 1 Tutorial")]
+        public void ModernPlayTestLevel1()
+        {
+            EnsureFlow();
+            EnsureUnifiedCampaignLoaded();
+            EnsureModernRankSeasonReady();
+            specialMode = false;
+            modernShowingRank = false;
+            modernDeadPopupShown = false;
+            modernForceBoardIntro = true;
+            modernRankRoundCollected = 0;
+            modernHintFrom = modernHintCut = modernHintTo = -1;
+            bloomTowerWinAppliedForLevel = false;
+            bloomTowerRound.Reset();
+            flow.OpenMode(Mode.Main);
+            OpenExpansionSource(0);
+            if (mainExpansion != null && mainExpansion.levels != null && ExpansionCount > 0)
+                LoadMainExpansion(0);
+            else
+                StartVerifiedPreview(false, false);
+            RefreshLevel1TutorialGuide();
+            modernBoardVersion++;
+            SyncModernShell(true);
+        }
+
+        private bool ShouldAutoEnterFirstLevel()
+        {
+            EnsureFlow();
+            EnsureUnifiedCampaignLoaded();
+            int cleared = Progress.Count > 0 ? Progress.Cleared : MainClears;
+            return cleared <= 0 && NextUnifiedLevelIndex() == 0;
+        }
+
+        private void RefreshLevel1TutorialGuide()
+        {
+            modernTutorialActive = !SpecialPlaying && verifiedPreview != null && !verifiedPreview.Won && CurrentLevelId == 1;
+            if (!modernTutorialActive) return;
+
+            // Auto-show animated hand + curved guide dots for the first 3 moves of Level 1 (100% free, 1:1 Godot!)
+            if (verifiedPreview.Moves < 3)
+            {
+                Board.SegmentMove guideMove;
+                bool found = TryVerifiedGuide(out guideMove);
+                if (!found) found = GodotHintPlanner.FindBestHint(verifiedPreview, out guideMove, 40);
+                if (found && verifiedPreview.Inspect(guideMove) == VerifiedMoveStatus.Applied)
+                {
+                    modernHintFrom = guideMove.Source;
+                    modernHintCut = guideMove.StartIndex;
+                    modernHintTo = guideMove.Destination;
+                }
+            }
+            else
+            {
+                modernHintFrom = modernHintCut = modernHintTo = -1;
+            }
+        }
+
+        private string GetLevel1TutorialText()
+        {
+            if (!modernTutorialActive || verifiedPreview == null) return "";
+            switch (verifiedPreview.Moves)
+            {
+                case 0:
+                    return GodotLocalization.Tr("JUICE_TUTOR_STEP1", "Hold the glowing fruit and drag it with those below onto a matching fruit.");
+                case 1:
+                    return GodotLocalization.Tr("JUICE_TUTOR_STEP2", "Match fruits with the same-colored basket.");
+                case 2:
+                    return GodotLocalization.Tr("JUICE_TUTOR_STEP3", "Empty ropes accept any fruit.");
+                default:
+                    return GodotLocalization.Tr("JUICE_TUTOR_FREE", "Harvest the remaining baskets!");
+            }
         }
 
         public void ModernNextLevel()
@@ -290,6 +574,10 @@ namespace SortStreak
             modernForceBoardIntro = true;
             modernAdClaimed = false;
             modernRankRoundCollected = 0;
+            modernRankGiftSlot = -1;
+            CancelWinRankCollectSequence();
+            bloomTowerWinAppliedForLevel = false;
+            bloomTowerRound.Reset();
             int nextIndex = mainExpansionIndex >= 0 && mainExpansionSource == 0 ? NextUnifiedLevelIndex() : mainExpansionIndex + 1;
             if (mainExpansion != null && mainExpansion.levels != null && nextIndex < ExpansionCount)
             {
@@ -303,6 +591,10 @@ namespace SortStreak
             {
                 StartVerifiedPreview(false, false);
             }
+            EnsureModernRankSeasonReady();
+            var twNextState = bloomTowerStore.ActivateOrRefresh(Mathf.Max(1, CurrentLevelId), false);
+            bloomTowerRound.PrepareWin(twNextState != null && !twNextState.IsEmpty, twNextState);
+            RefreshLevel1TutorialGuide();
             modernBoardVersion++;
             SyncModernShell(true);
         }
@@ -312,8 +604,11 @@ namespace SortStreak
             if (ledger != null && !saveFault && ledger.Current.special.phase == SpecialChallenge.Phase.WinPending)
                 FinalizeSpecial();
             specialMode = false;
+            modernTutorialActive = false;
             modernShowingRank = false;
             modernDeadPopupShown = false;
+            modernRankGiftSlot = -1;
+            CancelWinRankCollectSequence();
             SetModernPopup(ModernPopupKind.None);
             mainExpansionPicker = false;
             verifiedPreview = null;
@@ -324,13 +619,116 @@ namespace SortStreak
 
         public void ModernRestartBoard()
         {
+            // Exact 1:1 Godot game_restart interstitial gate before resetting the board
+            GodotAdManager.Instance.ShowInterstitialGameRestart(Mathf.Max(1, CurrentLevelId), ExecuteModernRestartBoard);
+        }
+
+        private void ExecuteModernRestartBoard()
+        {
             modernDeadPopupShown = false;
             modernForceBoardIntro = true;
             modernHintFrom = modernHintCut = modernHintTo = -1;
             modernRankRoundCollected = 0;
+            modernRankGiftSlot = -1;
+            CancelWinRankCollectSequence();
             verifiedSource = -1;
             verifiedCut = -1;
+
+            // 1:1 Godot BloomTowerResetStep on streak-breaking restart!
+            var resetReceipt = bloomTowerStore.ApplyReset(Mathf.Max(1, CurrentLevelId), false);
             RestartCurrentVerifiedLevel();
+            bloomTowerWinAppliedForLevel = false;
+            bloomTowerRound.Reset();
+            var twAfterReset = bloomTowerStore.ActivateOrRefresh(Mathf.Max(1, CurrentLevelId), false);
+            bloomTowerRound.PrepareWin(twAfterReset != null && !twAfterReset.IsEmpty, twAfterReset);
+            RefreshLevel1TutorialGuide();
+            modernBoardVersion++;
+            SyncModernShell(true);
+
+            if (resetReceipt != null && modernShell != null && modernShell.TowerView != null && !bloomTowerPresentationActive)
+            {
+                bloomTowerPresentationActive = true;
+                modernShell.TowerView.PlayResetPresentation(resetReceipt, bloomTowerStore.ShouldKeepStageOnBreak, () =>
+                {
+                    bloomTowerPresentationActive = false;
+                    SyncModernShell(true);
+                });
+            }
+        }
+
+        private void TryWatchAdForBooster(string position, string propKey, string displayName, int grantAmount, Action onGrantedExecute = null)
+        {
+            var ads = GodotAdManager.Instance;
+            if (!ads.CheckRewardAvailable(position, true))
+            {
+                AudioService.Instance.PlaySfx("move_rejected");
+                HapticService.Instance.Trigger(HapticEvent.MoveRejected);
+                modernShell?.HudView?.ShowToast(GodotLocalization.Tr("JUICE_PROP_COINS_INSUFFICIENT_TOAST", "Not enough coins"));
+                return;
+            }
+
+            bool granted = false; // Exact 1:1 Godot single-grant anti-double-claim guard
+            void GrantOnce()
+            {
+                if (granted) return;
+                granted = true;
+                int safeGrant = Mathf.Max(1, grantAmount);
+                int newStock;
+                if (propKey == "undo")
+                {
+                    newStock = Economy.Undos + safeGrant;
+                    PlayerPrefs.SetInt(RewardEconomy.UndoStock, newStock);
+                }
+                else if (propKey == "hint")
+                {
+                    newStock = Economy.Hints + safeGrant;
+                    PlayerPrefs.SetInt(RewardEconomy.HintStock, newStock);
+                }
+                else
+                {
+                    newStock = Economy.Vouchers + safeGrant;
+                    PlayerPrefs.SetInt(RewardEconomy.Tickets, newStock);
+                }
+                PlayerPrefs.Save();
+                InvalidateProgressCache();
+                ads.TrackPropGetFromAd(propKey, safeGrant, newStock);
+                AudioService.Instance.PlaySfx("prop_reward_arrive");
+                modernShell?.HudView?.ShowToast($"{displayName} +{safeGrant}");
+                modernBoardVersion++;
+                SyncModernShell(true);
+                onGrantedExecute?.Invoke();
+            }
+
+            ads.ShowRewarded(position, earned =>
+            {
+                if (earned) GrantOnce();
+            }, onLateReward: GrantOnce); // Exact Godot: booster props recover late SDK reward callbacks!
+        }
+
+        public void ModernRequestUndo()
+        {
+            if (verifiedPreview == null || verifiedPreview.Won) return;
+            if (!verifiedPreview.CanUndo)
+            {
+                AudioService.Instance.PlaySfx("move_rejected");
+                modernShell?.HudView?.ShowToast(GodotLocalization.Tr("JUICE_PROP_UNDO_EMPTY_TOAST", "No moves to undo"));
+                return;
+            }
+
+            bool charge = PaidBoard && AllowRewards;
+            if (charge && Economy.Undos <= 0 && Economy.Balance < RewardEconomy.UndoPrice)
+            {
+                int grant = GodotAdManager.Instance.Config != null ? GodotAdManager.Instance.Config.undo_ad_grant : 3;
+                TryWatchAdForBooster(GodotAdManager.PosUndo, "undo", GodotLocalization.Tr("JUICE_UNLOCK_UNDO_TITLE", "UNDO"), grant);
+                return;
+            }
+
+            modernHintFrom = modernHintCut = modernHintTo = -1;
+            UndoVerifiedMove();
+            if (stagedBooster != null) { Persist(stagedBooster); stagedBooster = null; }
+            InvalidateProgressCache();
+            modernDeadPopupShown = false;
+            RefreshLevel1TutorialGuide();
             modernBoardVersion++;
             SyncModernShell(true);
         }
@@ -338,19 +736,44 @@ namespace SortStreak
         public void ModernRequestHint()
         {
             if (verifiedPreview == null || verifiedPreview.Won) return;
+
+            // 1:1 Godot: do not double-charge when a hint is already highlighted on the board!
+            if (modernHintFrom >= 0 && modernHintTo >= 0)
+            {
+                AudioService.Instance.PlaySfx("juice_pick");
+                return;
+            }
+
+            bool charge = PaidBoard && AllowRewards;
+            if (charge && Economy.Hints <= 0 && Economy.Balance < RewardEconomy.HintPrice)
+            {
+                int grant = GodotAdManager.Instance.Config != null ? GodotAdManager.Instance.Config.hint_ad_grant : 3;
+                TryWatchAdForBooster(GodotAdManager.PosHint, "hint", GodotLocalization.Tr("JUICE_UNLOCK_HINT_TITLE", "HINT"), grant);
+                return;
+            }
+
+            // Search BEFORE charging (exact 1:1 Godot juice_solver.gd hint_move: A* -> solve_group -> _guess_move; failed search is always free!)
             Board.SegmentMove hint;
             bool found = TryVerifiedGuide(out hint);
             if (!found)
+                found = GodotHintPlanner.FindBestHint(verifiedPreview, out hint, 55);
+
+            if (found && verifiedPreview.Inspect(hint) == VerifiedMoveStatus.Applied)
             {
-                List<Board.SegmentMove> sol;
-                if (verifiedPreview.Solve(1500, out sol) == VerifiedSearchStatus.Solved && sol != null && sol.Count > 0)
+                if (charge)
                 {
-                    hint = sol[0];
-                    found = true;
+                    if (!StageBooster().ChargeHint())
+                    {
+                        AudioService.Instance.PlaySfx("move_rejected");
+                        return;
+                    }
+                    TrackSkill(s => s.hints++);
+                    if (stagedBooster != null) { Persist(stagedBooster); stagedBooster = null; }
+                    InvalidateProgressCache();
                 }
-            }
-            if (found)
-            {
+
+                verifiedSource = -1;
+                verifiedCut = -1;
                 modernHintFrom = hint.Source;
                 modernHintCut = hint.StartIndex;
                 modernHintTo = hint.Destination;
@@ -362,39 +785,84 @@ namespace SortStreak
             else
             {
                 AudioService.Instance.PlaySfx("move_rejected");
-                modernShell?.HudView?.ShowToast("No direct hint available — try Undo or +Rope!");
+                modernShell?.HudView?.ShowToast(GodotLocalization.Tr("JUICE_PROP_HINT_EMPTY_TOAST", "No moves to suggest"));
             }
         }
 
         public void ModernRequestAddRope()
         {
             if (verifiedPreview == null || verifiedPreview.Won) return;
-            var settings = new VerifiedBoard.AddRopeSettings { UnlockLevel = 1, UsageLimit = 2, Cost = 0 };
-            int cap = PlayingLevel != null && PlayingLevel.addRopeCapacity > 0 ? PlayingLevel.addRopeCapacity : 4;
+
+            // 1:1 Godot rule (juice_board_view.gd has_rope): 1 extra neutral rope per level!
+            if (verifiedPreview.AddedRopes >= 1 || verifiedPreview.Count >= 10)
+            {
+                AudioService.Instance.PlaySfx("move_rejected");
+                HapticService.Instance.Trigger(HapticEvent.MoveRejected);
+                modernShell?.HudView?.ShowToast(GodotLocalization.Tr("JUICE_PROP_ROPE_USED_TOAST", "Rope already used this level"));
+                return;
+            }
+
+            bool charge = PaidBoard && AllowRewards;
+            bool useVoucher = Economy.Vouchers > 0;
+            if (charge && !useVoucher && Economy.Balance < RewardEconomy.RopePrice)
+            {
+                int grant = GodotAdManager.Instance.Config != null ? GodotAdManager.Instance.Config.rope_ad_grant : 1;
+                TryWatchAdForBooster(GodotAdManager.PosRope, "rope", GodotLocalization.Tr("JUICE_UNLOCK_ROPE_TITLE", "ROPE"), grant);
+                return;
+            }
+
+            var settings = new VerifiedBoard.AddRopeSettings { UnlockLevel = 1, UsageLimit = 1, Cost = 0 };
+            int cap = PlayingLevel != null && PlayingLevel.addRopeCapacity > 0
+                ? PlayingLevel.addRopeCapacity
+                : Mathf.Max(4, GetMaxBoardCapacity());
             if (verifiedPreview.AddRope(settings, cap, Mathf.Max(1, CurrentLevelId)) == VerifiedMoveStatus.Applied)
             {
+                if (charge)
+                {
+                    if (BoosterId > 0)
+                    {
+                        StageBooster().Purchase(BoosterId, ownedRibbons, useVoucher, () => true);
+                        ownedRibbons++;
+                    }
+                    else
+                    {
+                        if (useVoucher)
+                            PlayerPrefs.SetInt(RewardEconomy.Tickets, Mathf.Max(0, Economy.Vouchers - 1));
+                        else
+                            PlayerPrefs.SetInt(RewardEconomy.Wallet, Mathf.Max(0, Economy.Balance - RewardEconomy.RopePrice));
+                        PlayerPrefs.Save();
+                    }
+                }
+
+                verifiedOrderHistory.Push(verifiedOrder.ToArray());
+                modernHintFrom = modernHintCut = modernHintTo = -1;
                 ShowVerifiedExtraRope();
+                if (stagedBooster != null) { Persist(stagedBooster); stagedBooster = null; }
+                InvalidateProgressCache();
                 modernJustArrived.Add(verifiedPreview.Count - 1);
                 modernDeadPopupShown = false;
                 AudioService.Instance.PlaySfx("wood_unlock");
                 HapticService.Instance.Trigger(HapticEvent.CupDone);
                 modernBoardVersion++;
                 SyncModernShell(true);
+                modernShell?.HudView?.ShowToast(GodotLocalization.Tr("JUICE_UNLOCK_ROPE_TITLE", "ROPE") + " +1");
             }
             else
             {
                 AudioService.Instance.PlaySfx("move_rejected");
-                modernShell?.HudView?.ShowToast("Maximum extra ropes reached");
+                modernShell?.HudView?.ShowToast(GodotLocalization.Tr("JUICE_PROP_ROPE_USED_TOAST", "Rope already used this level"));
             }
         }
 
         public void ModernSetTheme(BoardVisualTheme theme)
         {
-            PlayerPrefs.SetInt(VisualThemePrefKey, (int)theme);
+            // Flower theme hidden -> enforce FruitSwipeArt
+            const BoardVisualTheme enforced = BoardVisualTheme.FruitSwipeArt;
+            PlayerPrefs.SetInt(VisualThemePrefKey, (int)enforced);
             PlayerPrefs.Save();
             if (modernShell != null)
             {
-                modernShell.ApplyTheme(theme);
+                modernShell.ApplyTheme(enforced);
                 modernBoardVersion++;
                 SyncModernShell(true);
             }
@@ -402,16 +870,67 @@ namespace SortStreak
 
         public void ModernToggleTheme()
         {
-            var current = modernShell != null ? modernShell.BoardView.ActiveTheme : BoardVisualTheme.GodotFlower;
-            var next = current == BoardVisualTheme.GodotFlower ? BoardVisualTheme.FruitSwipeArt : BoardVisualTheme.GodotFlower;
-            ModernSetTheme(next);
+            ModernSetTheme(BoardVisualTheme.FruitSwipeArt);
         }
 
         public void ModernOpenRank()
         {
+            if (!RankUnlocked) return;
             EnsureModernRankSeasonReady();
             modernShowingRank = true;
             SyncModernShell(true);
+        }
+
+        public void ModernOpenTower()
+        {
+            if (modernShell == null || modernShell.TowerView == null) return;
+            int lv = verifiedPreview != null ? Mathf.Max(1, CurrentLevelId) : Mathf.Max(1, NextUnifiedLevelIndex() + 1);
+            var st = bloomTowerStore.ActivateOrRefresh(lv, false);
+            if (st == null || st.IsEmpty) return;
+            string pendingIntro = bloomTowerStore.GetPendingIntroPeriod(lv, false);
+            bool showIntro = !string.IsNullOrEmpty(pendingIntro);
+            if (showIntro) bloomTowerStore.MarkIntroShown(pendingIntro);
+            modernShell.TowerView.ShowTower(st, bloomTowerStore.ShouldKeepStageOnBreak, showIntro);
+        }
+
+        private bool ModernClaimTowerReward(string activityId, string rewardId)
+        {
+            return bloomTowerStore.TryClaimManual(activityId, rewardId, GrantTowerTierReward, out _);
+        }
+
+        private void GrantTowerTierReward(BloomTowerTier tier)
+        {
+            if (tier.Coins > 0)
+                PlayerPrefs.SetInt(RewardKey, PlayerPrefs.GetInt(RewardKey, 0) + tier.Coins);
+            if (tier.Hint > 0)
+                PlayerPrefs.SetInt(RewardEconomy.HintStock, Economy.Hints + tier.Hint);
+            if (tier.Undo > 0)
+                PlayerPrefs.SetInt(RewardEconomy.UndoStock, Economy.Undos + tier.Undo);
+            PlayerPrefs.Save();
+            InvalidateProgressCache();
+        }
+
+        private void TryTriggerTowerWinPresentation()
+        {
+            if (bloomTowerWinAppliedForLevel || modernShell == null || modernShell.TowerView == null) return;
+            bloomTowerWinAppliedForLevel = true;
+            int lv = Mathf.Max(1, CurrentLevelId);
+            if (!bloomTowerStore.ApplyWin(lv, false, GrantTowerTierReward, out var after, out _, out bool autoClaimed))
+                return;
+
+            long now = BloomTowerRules.NowLocalSeconds();
+            bloomTowerRound.ConfirmWin(after, now);
+            var receipt = bloomTowerRound.GetCompletion(true, after, now);
+            if (autoClaimed && receipt != null && !bloomTowerPresentationActive)
+            {
+                bloomTowerRound.MarkPresented();
+                bloomTowerPresentationActive = true;
+                modernShell.TowerView.PlayWinPresentation(receipt, bloomTowerStore.ShouldKeepStageOnBreak, () =>
+                {
+                    bloomTowerPresentationActive = false;
+                    SyncModernShell(true);
+                });
+            }
         }
 
         public void ModernOpenStoryAlbum()
@@ -454,11 +973,12 @@ namespace SortStreak
             SyncModernShell(true);
         }
 
-        public void ModernClaimSpecialReward()
+        public void ModernClaimSpecialReward(int multiplier = 1)
         {
+            int safeMult = Mathf.Clamp(multiplier, 1, 2);
             if (ledger != null && !saveFault && ledger.Current.special.phase == SpecialChallenge.Phase.RewardPending)
             {
-                ClaimSpecial(ledger.Current.special.instance, 1);
+                ClaimSpecial(ledger.Current.special.instance, safeMult);
                 InvalidateProgressCache();
                 AudioService.Instance.PlaySfx("prop_reward_arrive");
                 AudioService.Instance.PlaySfx("coin_fly");
@@ -496,12 +1016,19 @@ namespace SortStreak
             }
         }
 
+        private void HandleRankUnlockTimingChanged()
+        {
+            if (!IsModernBackendActive || modernShell == null) return;
+            SyncModernShell(true);
+        }
+
         private void EnsureModernRankSeasonReady()
         {
-            if (PlayerPrefs.GetInt("SortStreak.Rank.Unlocked", 0) == 0)
+            if (!RankUnlocked)
             {
-                PlayerPrefs.SetInt("SortStreak.Rank.Unlocked", 1);
-                PlayerPrefs.Save();
+                season = null;
+                rankColor = -1;
+                return;
             }
             if (EnsureSeason() && season != null)
             {
@@ -526,7 +1053,11 @@ namespace SortStreak
 
         private void EnsureModernRankColorForBoard()
         {
-            if (!InCampaign || verifiedPreview == null || season == null || season.item < 0) return;
+            if (!RankUnlocked || !InCampaign || verifiedPreview == null || season == null || season.item < 0)
+            {
+                rankColor = -1;
+                return;
+            }
             if (rankColor >= 0) return;
             // Fallback if level has duplicate pot colors so player still gets a live seasonal Rank Collectible on every Campaign level!
             for (int i = 0; i < verifiedOrder.Count; i++)
@@ -548,6 +1079,8 @@ namespace SortStreak
         private void NotifyModernMoveFx(MoveFxEvent ev)
         {
             if (!IsModernBackendActive || modernShell == null) return;
+            if (ev.CollectedRankItem)
+                modernRankGiftSlot = Mathf.Max(0, ev.CupsCollected - 1);
             if (ev.ArrivalSlots != null)
             {
                 for (int i = 0; i < ev.ArrivalSlots.Length; i++)
@@ -570,7 +1103,7 @@ namespace SortStreak
             int cleared = Progress.Count > 0 ? Progress.Cleared : MainClears;
             int sceneIdx = StoryProgress.CurrentScene(levels, cleared);
             int unlocked = StoryProgress.Unlocked(levels, cleared, sceneIdx);
-            int streak = PlayerPrefs.GetInt("SortStreak.WinStreak", 0);
+            int streak = Mathf.Max(0, PlayerPrefs.GetInt(WinStreakKey, 0));
 
             // Real Special Challenge state from CampaignLedger
             var sp = ledger != null ? ledger.Current.special : null;
@@ -587,10 +1120,27 @@ namespace SortStreak
                 prizeText = string.Join(", ", parts);
             }
 
+            bool rankUnlocked = RankUnlocked;
+            bool towerUnlocked = bloomTowerStore.IsEnabledForLevel(nextLevelNum, false);
+
+            // The original tower entry starts a three-local-day cycle after level ten.
+            const string towerAnchorKey = "SortStreak.Tower.AnchorDay";
+            int towerDay = PlayerPrefs.GetInt(towerAnchorKey, 0);
+            if (towerUnlocked && towerDay == 0)
+            {
+                towerDay = (int)(DateTime.Today.Ticks / TimeSpan.TicksPerDay);
+                PlayerPrefs.SetInt(towerAnchorKey, towerDay);
+                PlayerPrefs.Save();
+            }
+            if (rankUnlocked)
+                EnsureModernRankSeasonReady();
+            else
+                season = null;
+
             // Real Rank Position matching ModernRankView
             int rankPos = 1;
             string tierName = "Bronze League";
-            if (season != null)
+            if (rankUnlocked && season != null)
             {
                 RefreshScores(RankNow, false);
                 if (rankOrder != null)
@@ -621,7 +1171,14 @@ namespace SortStreak
                 SpecialCompleted = sp != null ? sp.completed : 0,
                 SpecialCanClaimReward = spRewardReady,
                 SpecialPrizeSummary = prizeText,
+                RankUnlocked = rankUnlocked,
+                TowerUnlocked = towerUnlocked,
                 RankPosition = Mathf.Max(1, rankPos),
+                RankTier = season == null ? 1 : Mathf.Clamp(season.tier, 1, 7),
+                RankEndsAtMs = season != null && season.guided ? season.end : 0,
+                RankItem = season != null && season.item >= 0 ? RankIcon : "elk",
+                TowerAnchorDay = towerDay,
+                ProfileCountry = season?.country,
                 RankTierName = tierName,
                 TotalLevels = levels,
                 ClearedLevels = cleared,
@@ -652,7 +1209,8 @@ namespace SortStreak
         private BoardViewSnapshot BuildBoardSnapshot()
         {
             EnsureModernRankColorForBoard();
-            string rkIcon = (InCampaign && season != null && season.item >= 0) ? RankIcon : "";
+            bool rankActive = RankUnlocked && InCampaign && season != null && season.item >= 0;
+            string rkIcon = rankActive ? RankIcon : "";
             var snap = new BoardViewSnapshot
             {
                 BoardVersion = modernBoardVersion,
@@ -662,12 +1220,14 @@ namespace SortStreak
                 CupsGoal = Mathf.Max(1, verifiedPreview.Goal),
                 Moves = verifiedPreview.Moves,
                 Coins = Economy.Balance,
+                WinStreak = Mathf.Max(0, PlayerPrefs.GetInt(WinStreakKey, 0)),
+                RestartStreakAtRisk = StreakAtRisk(),
                 ComboStreak = verifiedComboStreak,
                 IqScore = verifiedRoundScoreIq,
                 IsWon = verifiedPreview.Won,
                 IsDead = !verifiedPreview.Won && verifiedPosition == VerifiedPositionStatus.NoLegalMove,
                 CanUndo = verifiedPreview.CanUndo,
-                CanAddRope = verifiedPreview.AddedRopes < 2,
+                CanAddRope = verifiedPreview.AddedRopes < 1 && verifiedPreview.Count < 10,
                 UndoCount = Economy.Undos,
                 HintCount = Economy.Hints,
                 AddRopeCount = Economy.Vouchers,
@@ -677,14 +1237,18 @@ namespace SortStreak
                 HintCut = modernHintCut,
                 HintToSlot = modernHintTo,
                 HeaderTitle = SpecialPlaying
-                    ? $"Special Challenge #{(ledger != null ? Mathf.Max(1, ledger.Current.special.number) : 1)}"
-                    : $"Level {Mathf.Max(1, CurrentLevelId)}",
+                    ? $"{GodotLocalization.Tr("SPECIAL_CHALLENGE_TITLE", "Special")} #{(ledger != null ? Mathf.Max(1, ledger.Current.special.number) : 1)}"
+                    : GodotLocalization.TrFmt("LEVEL_NUM", Mathf.Max(1, CurrentLevelId)),
                 ToastMessage = Time.unscaledTime < messageUntil ? verifiedMessage : "",
-                RankCollectColor = InCampaign ? rankColor : -1,
+                IsTutorialLevel = modernTutorialActive,
+                TutorialText = GetLevel1TutorialText(),
+                SunColor = sunColor,
+                RankCollectColor = rankActive ? rankColor : -1,
                 RankCollectIcon = rkIcon,
-                RankSeasonScore = season != null ? season.score : 0,
-                RankRoundCollected = modernRankRoundCollected,
-                RankBasePoints = rankBase
+                RankGiftSlotIndex = rankActive ? modernRankGiftSlot : -1,
+                RankSeasonScore = rankActive ? season.score : 0,
+                RankRoundCollected = rankActive ? modernRankRoundCollected : 0,
+                RankBasePoints = rankActive ? rankBase : 0
             };
 
             for (int i = 0; i < verifiedOrder.Count; i++)
@@ -714,7 +1278,7 @@ namespace SortStreak
                     Covered = covered,
                     Ice = ice,
                     IsLocked = rope.Condition != VerifiedBoard.LockCondition.None,
-                    LockRemaining = Mathf.Max(0, rope.Threshold - verifiedPreview.Cups),
+                    LockRemaining = verifiedPreview.RemainingCollectionsForLock(slotId) ?? Mathf.Max(0, rope.Threshold - verifiedPreview.Cups),
                     LockTargetColor = rope.Condition == VerifiedBoard.LockCondition.CollectType ? rope.LockValue : -1,
                     IsFrozenPot = rope.FrozenPot,
                     IsSunPot = rope.SunPot,
@@ -725,14 +1289,183 @@ namespace SortStreak
             return snap;
         }
 
+        private bool modernShowingFinishPreview;
+        private int modernFinishPreviewIndex;
+
+        [ContextMenu("QA: Preview Finish Screen")]
+        public void ModernOpenFinishPreview()
+        {
+            modernShowingFinishPreview = true;
+            ModernRerollFinishPreview();
+        }
+
+        private void ModernRerollFinishPreview()
+        {
+            if (modernShell == null || modernShell.FinishView == null) return;
+            modernShowingFinishPreview = true;
+            modernFinishPreviewIndex++;
+            var snap = BuildFinishPreviewSnapshot(modernFinishPreviewIndex);
+            modernShell.FinishView.Show(snap);
+        }
+
+        private void ModernCloseFinishPreview()
+        {
+            modernShowingFinishPreview = false;
+            if (modernShell != null && modernShell.FinishView != null)
+                modernShell.FinishView.Hide();
+            SyncModernShell(true);
+        }
+
+        private FinishSnapshot BuildFinishPreviewSnapshot(int caseIndex)
+        {
+            int idx = ((caseIndex - 1) % 6 + 6) % 6;
+            int totalCoins = PlayerPrefs.GetInt(RewardKey, 0);
+            int rndSec = UnityEngine.Random.Range(0, 12);
+            int rndMoves = UnityEngine.Random.Range(0, 6);
+
+            switch (idx)
+            {
+                case 0:
+                    return new FinishSnapshot
+                    {
+                        LevelId = 10 + caseIndex,
+                        Difficulty = 0, // Normal (Blue)
+                        TargetBaskets = 8,
+                        TotalCoins = totalCoins,
+                        BaseCoins = 30,
+                        StreakBonusCoins = 30,
+                        Moves = 24 + rndMoves,
+                        Seconds = 38 + rndSec,
+                        StreakCount = 5,
+                        IqScore = 158 + UnityEngine.Random.Range(0, 22), // Triggers IQ GENIUS!
+                        ClearProgressCurrent = 4,
+                        ClearProgressMax = 9,
+                        CanClaimAdReward = true,
+                        IsPreviewMode = true,
+                        ForceRiseBadge = false,
+                        PreviewLabel = "QA 1/6: Normal (Blue) + IQ Genius"
+                    };
+                case 1:
+                    return new FinishSnapshot
+                    {
+                        LevelId = 20 + caseIndex,
+                        Difficulty = 1, // Hard (Red)
+                        TargetBaskets = 10,
+                        TotalCoins = totalCoins,
+                        BaseCoins = 50,
+                        StreakBonusCoins = 50,
+                        Moves = 34 + rndMoves,
+                        Seconds = 74 + rndSec,
+                        StreakCount = 12,
+                        IqScore = 98, // Skips IQ Genius -> shows MOVES card!
+                        ClearProgressCurrent = 7,
+                        ClearProgressMax = 9,
+                        CanClaimAdReward = true,
+                        IsPreviewMode = true,
+                        ForceRiseBadge = true, // Tests animated golden Rise badge!
+                        PreviewLabel = "QA 2/6: Hard (Red) + Moves + Rise"
+                    };
+                case 2:
+                    return new FinishSnapshot
+                    {
+                        LevelId = 30 + caseIndex,
+                        Difficulty = 2, // SuperHard (Purple)
+                        TargetBaskets = 12,
+                        TotalCoins = totalCoins,
+                        BaseCoins = 80,
+                        StreakBonusCoins = 80,
+                        Moves = 46 + rndMoves,
+                        Seconds = 95 + rndSec,
+                        StreakCount = 18,
+                        IqScore = 172, // Triggers IQ GENIUS!
+                        ClearProgressCurrent = 9, // Tests 9/9 Gift Unlock!
+                        ClearProgressMax = 9,
+                        CanClaimAdReward = true,
+                        IsPreviewMode = true,
+                        ForceRiseBadge = true,
+                        PreviewLabel = "QA 3/6: SuperHard + IQ + 9/9 Gift"
+                    };
+                case 3:
+                    return new FinishSnapshot
+                    {
+                        LevelId = 45 + caseIndex,
+                        Difficulty = 0, // Normal
+                        TargetBaskets = 9,
+                        TotalCoins = totalCoins,
+                        BaseCoins = 40,
+                        StreakBonusCoins = 40,
+                        Moves = 28 + rndMoves,
+                        Seconds = 52 + rndSec,
+                        StreakCount = 65 + UnityEngine.Random.Range(0, 34), // 99% Streak!
+                        IqScore = 105, // Shows MOVES card
+                        ClearProgressCurrent = 2,
+                        ClearProgressMax = 9,
+                        CanClaimAdReward = true,
+                        RankAward = 6,
+                        RankBefore = 42,
+                        RankAfter = 35,
+                        RankMultiplier = 2,
+                        RankCollectIcon = season != null ? RankIcon : "elk",
+                        IsPreviewMode = true,
+                        ForceRiseBadge = true,
+                        PreviewLabel = "QA 4/6: High Streak + Rank Award"
+                    };
+                case 4:
+                    return new FinishSnapshot
+                    {
+                        LevelId = 60 + caseIndex,
+                        Difficulty = 1, // Hard
+                        TargetBaskets = 8,
+                        TotalCoins = totalCoins,
+                        BaseCoins = 40,
+                        StreakBonusCoins = 0,
+                        Moves = 19 + rndMoves,
+                        Seconds = 22 + rndSec, // Speedrun S on Time!
+                        StreakCount = 1,
+                        IqScore = 108, // Shows MOVES card
+                        ClearProgressCurrent = 5,
+                        ClearProgressMax = 9,
+                        CanClaimAdReward = true,
+                        IsPreviewMode = true,
+                        ForceRiseBadge = false,
+                        PreviewLabel = "QA 5/6: Hard Speedrun (Time S)"
+                    };
+                default:
+                    return new FinishSnapshot
+                    {
+                        LevelId = 80 + caseIndex,
+                        Difficulty = 2, // SuperHard
+                        TargetBaskets = 10,
+                        TotalCoins = totalCoins,
+                        BaseCoins = 120,
+                        StreakBonusCoins = 60,
+                        Moves = 31 + rndMoves,
+                        Seconds = 61 + rndSec,
+                        StreakCount = 9,
+                        IqScore = 146, // IQ Genius
+                        ClearProgressCurrent = 8,
+                        ClearProgressMax = 9,
+                        CanClaimAdReward = true,
+                        IsCoinBonusLevel = true,
+                        IsPreviewMode = true,
+                        ForceRiseBadge = false,
+                        PreviewLabel = "QA 6/6: Coin Bonus + SuperHard"
+                    };
+            }
+        }
+
         private FinishSnapshot BuildFinishSnapshot()
         {
             int streak = PlayerPrefs.GetInt("SortStreak.WinStreak", 1);
             int baseCoins = Mathf.Max(10, finishCoins);
+            int levelId = Mathf.Max(1, CurrentLevelId);
+            int targetBaskets = verifiedPreview != null && verifiedPreview.Goal > 0 ? verifiedPreview.Goal : 8;
             return new FinishSnapshot
             {
-                LevelId = Mathf.Max(1, CurrentLevelId),
+                LevelId = levelId,
                 Difficulty = PlayingLevel != null ? PlayingLevel.difficulty : 0,
+                TargetBaskets = targetBaskets,
+                TotalCoins = PlayerPrefs.GetInt(RewardKey, 0),
                 BaseCoins = baseCoins,
                 StreakBonusCoins = streak >= 2 ? baseCoins : 0,
                 AdBonusCoins = 20,
@@ -740,14 +1473,16 @@ namespace SortStreak
                 Seconds = Mathf.Max(5, Mathf.RoundToInt(Time.unscaledTime - verifiedStartedAt)),
                 StreakCount = Mathf.Max(1, streak),
                 IqScore = verifiedRoundScoreIq,
+                ClearProgressCurrent = ((levelId - 1) % 9) + 1,
+                ClearProgressMax = 9,
                 CanClaimAdReward = true,
                 AdRewardClaimed = modernAdClaimed,
                 IsCoinBonusLevel = false,
-                RankAward = rankAward,
-                RankBefore = rankBefore > 0 ? rankBefore : 1,
-                RankAfter = rankAfter > 0 ? rankAfter : 1,
-                RankMultiplier = season != null ? Mathf.Max(1, season.multiplier) : 1,
-                RankCollectIcon = season != null ? RankIcon : "elk"
+                RankAward = (RankUnlocked && season != null) ? rankAward : 0,
+                RankBefore = (RankUnlocked && season != null && rankBefore > 0) ? rankBefore : 1,
+                RankAfter = (RankUnlocked && season != null && rankAfter > 0) ? rankAfter : 1,
+                RankMultiplier = (RankUnlocked && season != null) ? Mathf.Max(1, season.multiplier) : 1,
+                RankCollectIcon = (RankUnlocked && season != null) ? RankIcon : "elk"
             };
         }
 
@@ -758,7 +1493,12 @@ namespace SortStreak
             if (season != null && opponents != null && rankOrder != null && rankScores != null)
             {
                 int tIdx = Mathf.Clamp(season.tier - 1, 0, RankTrophies.Length - 1);
-                string tierTitle = char.ToUpperInvariant(RankTrophies[tIdx][0]) + RankTrophies[tIdx].Substring(1) + " League";
+                LegacyNames legacy = null;
+                if (season.profileCodes == null || season.profileCodes.Length == 0)
+                {
+                    var data = Resources.Load<TextAsset>("Rank/Country/legacy");
+                    if (data) legacy = JsonUtility.FromJson<LegacyNames>(data.text);
+                }
                 int playerRank = 1;
                 for (int i = 0; i < rankOrder.Length; i++)
                     if (rankOrder[i] == -1) { playerRank = i + 1; break; }
@@ -766,13 +1506,14 @@ namespace SortStreak
                 bool finished = season.finalPosition > 0 || RankNow >= season.end;
                 var snap = new RankSnapshot
                 {
-                    TierName = tierTitle,
+                    Tier = tIdx + 1,
+                    EndsAtMs = season.end,
                     CollectIcon = RankIcon,
                     PlayerRank = playerRank,
                     PreviousPlayerRank = playerRank,
                     PlayerScore = season.score,
                     SeasonDaysLeft = Mathf.Max(0, (int)System.TimeSpan.FromMilliseconds(System.Math.Max(0, season.end - RankNow)).TotalDays),
-                    CountdownText = finished ? "Season Finished!" : ("Ends in " + RankTime()),
+                    CountdownText = RankTime(),
                     SeasonFinished = finished,
                     CanClaimSeasonReward = !season.claimed && season.finalPosition > 0 && RankNow >= season.end
                 };
@@ -783,7 +1524,14 @@ namespace SortStreak
                 {
                     int member = rankOrder[i];
                     bool isPlayer = member == -1;
-                    string name = isPlayer ? "You" : RankName(member);
+                    string name = isPlayer ? ModernHomeView.ProfileName : RankName(member);
+                    string country = isPlayer ? ModernHomeView.ProfileCountry(season.country) :
+                        member < (season.profileCodes?.Length ?? 0) ? season.profileCodes[member] : "";
+                    if (!isPlayer && string.IsNullOrEmpty(country) && legacy != null)
+                    {
+                        int at = System.Array.IndexOf(legacy.names, name);
+                        if (at >= 0 && at < legacy.codes.Length) country = legacy.codes[at];
+                    }
                     int score = isPlayer ? season.score : rankScores[member];
                     string likeKey = $"SortStreak.Rank.ModernLike.{season.id}.{member}";
                     bool liked = PlayerPrefs.GetInt(likeKey, 0) != 0;
@@ -792,6 +1540,9 @@ namespace SortStreak
                     snap.Rows.Add(new RankRowSnapshot
                     {
                         MemberId = member,
+                        Portrait = isPlayer ? ModernHomeView.Portrait(ModernHomeView.SelectedIndex) : RankPortrait(member),
+                        CountryCode = country,
+                        Online = isPlayer || rankMinutes[member] < 30,
                         Rank = i + 1,
                         Name = name,
                         Score = score,
@@ -806,13 +1557,13 @@ namespace SortStreak
             // Fallback if RankSeason unavailable
             var fallback = new RankSnapshot
             {
-                TierName = "Bronze League",
+                Tier = 1,
                 PlayerRank = 1,
                 PreviousPlayerRank = 1,
                 PlayerScore = PlayerPrefs.GetInt(CupsKey, 0),
                 CountdownText = "48:00:00"
             };
-            fallback.Rows.Add(new RankRowSnapshot { MemberId = -1, Rank = 1, Name = "You", Score = fallback.PlayerScore, IsPlayer = true, Likes = 1 });
+            fallback.Rows.Add(new RankRowSnapshot { MemberId = -1, Portrait = ModernHomeView.Portrait(ModernHomeView.SelectedIndex), Rank = 1, Name = ModernHomeView.ProfileName, CountryCode = ModernHomeView.ProfileCountry(null), Score = fallback.PlayerScore, IsPlayer = true, Likes = 1 });
             return fallback;
         }
     }

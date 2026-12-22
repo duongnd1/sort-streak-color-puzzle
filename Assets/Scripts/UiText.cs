@@ -1,17 +1,19 @@
+using SortStreak.Polish;
 using UnityEngine;
 
 namespace SortStreak
 {
     /// <summary>
-    /// Unified bilingual UI localization for the Fruit Swipe Picnic Saga theme (EN / VI live switch).
+    /// Unified UI localization facade routed through GodotLocalization (44 official Godot locales).
+    /// Preserves all legacy EN/VI helpers so both Modern uGUI and LegacyOnGUI backends stay in sync.
     /// </summary>
     public static class UiText
     {
-        private const string LangKey = "SortStreak.LangVi";
-
 #if UNITY_EDITOR
         public static bool? PreviewVietnamese;
 #endif
+        public static string Locale => GodotLocalization.CurrentLocale;
+
         public static bool IsVi
         {
             get
@@ -19,40 +21,45 @@ namespace SortStreak
 #if UNITY_EDITOR
                 if (PreviewVietnamese.HasValue) return PreviewVietnamese.Value;
 #endif
-                return PlayerPrefs.GetInt(LangKey, 0) != 0;
+                return GodotLocalization.IsVietnamese;
             }
             set
             {
-                PlayerPrefs.SetInt(LangKey, value ? 1 : 0);
-                PlayerPrefs.Save();
+                GodotLocalization.SetLocale(value ? "vi" : "en");
             }
         }
+
+        public static string Tr(string godotKey, string fallback = null) =>
+            GodotLocalization.Tr(godotKey, fallback);
+
+        public static string TrFmt(string godotKey, params object[] args) =>
+            GodotLocalization.TrFmt(godotKey, args);
 
         public static string Pick(string en, string vi)
         {
             return IsVi ? vi : en;
         }
 
-        public static string LangBadge { get { return IsVi ? "VI" : "EN"; } }
-        public static string LanguageLabel { get { return Pick("Language", "Ngôn ngữ"); } }
-        public static string Settings { get { return Pick("Settings", "Cài đặt"); } }
-        public static string Sound { get { return Pick("Sound", "Âm thanh"); } }
-        public static string Music { get { return Pick("Music", "Nhạc nền"); } }
-        public static string Haptics { get { return Pick("Haptics", "Rung"); } }
-        public static string HowToPlay { get { return Pick("How to Play", "Cách chơi"); } }
-        public static string Privacy { get { return Pick("Privacy", "Bảo mật"); } }
-        public static string Done { get { return Pick("Done", "Xong"); } }
-        public static string Home { get { return Pick("Home", "Trang chủ"); } }
-        public static string Chapters { get { return Pick("Chapters", "Chọn màn"); } }
-        public static string Resume { get { return Pick("Resume", "Tiếp tục"); } }
-        public static string Restart { get { return Pick("Restart", "Chơi lại"); } }
-        public static string Undo { get { return Pick("Undo", "Đi lại"); } }
-        public static string Hint { get { return Pick("Hint", "Gợi ý"); } }
-        public static string AddVine { get { return Pick("+1 Ribbon", "+1 Dây"); } }
-        public static string NextLevel { get { return Pick("Next Level", "Màn tiếp"); } }
-        public static string Confirm { get { return Pick("Confirm", "Xác nhận"); } }
-        public static string Cancel { get { return Pick("Cancel", "Hủy"); } }
-        public static string Profile { get { return Pick("Picnic Profile", "Hồ sơ người chơi"); } }
+        public static string LangBadge => GodotLocalization.CurrentLocale.ToUpperInvariant();
+        public static string LanguageLabel => GodotLocalization.LanguageLabel;
+        public static string Settings => Tr("SETTINGS", "Settings");
+        public static string Sound => Tr("SETTINGS_SOUND", "Sound");
+        public static string Music => Tr("SETTINGS_MUSIC", "Music");
+        public static string Haptics => Tr("SETTINGS_VIBRATION", "Vibration");
+        public static string HowToPlay => Pick("How to Play", "Cách chơi");
+        public static string Privacy => Tr("PRIVACY_POLICY", "Privacy Policy");
+        public static string Done => Tr("DAILY_CHECKIN_OK", "OK");
+        public static string Home => Pick("Home", "Trang chủ");
+        public static string Chapters => Pick("Chapters", "Chọn màn");
+        public static string Resume => Pick("Resume", "Tiếp tục");
+        public static string Restart => Tr("JUICE_RESET_BADGE", "Reset");
+        public static string Undo => Tr("JUICE_UNLOCK_UNDO_TITLE", "UNDO");
+        public static string Hint => Tr("JUICE_UNLOCK_HINT_TITLE", "HINT");
+        public static string AddVine => Tr("JUICE_UNLOCK_ROPE_TITLE", "ROPE");
+        public static string NextLevel => Tr("NEXT", "Next");
+        public static string Confirm => Tr("RANK_AVATAR_CONFIRM", "Confirm");
+        public static string Cancel => Tr("COMMON_CANCEL", "Cancel");
+        public static string Profile => Pick("Profile", "Hồ sơ");
 
         public static string RopeSkinLabel(int skinMode)
         {
@@ -65,57 +72,52 @@ namespace SortStreak
 
         public static string LevelTitle(int id)
         {
-            return Pick("Level ", "Màn ") + id;
+            return TrFmt("LEVEL_NUM", id);
         }
 
         public static string ChapterTitle(int ch)
         {
-            return Pick("World ", "Vùng đất ") + ch;
+            return TrFmt("OUTER_LOOP_SCENE", ch);
         }
 
         public static string SceneTitle(int sc)
         {
-            return Pick("World ", "Cảnh ") + sc;
+            return TrFmt("OUTER_LOOP_SCENE", sc);
         }
 
-        public static string RestartConfirmTitle
+        public static string RestartConfirmTitle => Tr("JUICE_RESET_DIALOG_TITLE", "Level Reset");
+
+        public const string RestartArt = "FruitSwipeArt/Sprites/UI/Restart/";
+
+        public static string RestartWarning(int streak)
         {
-            get { return Pick("Restart Level?", "Chơi lại màn này?"); }
+            if (streak > 0)
+                return Tr("JUICE_RESET_DIALOG_BODY_STREAK", "You're on a {N}-win streak. Restarting will end it!")
+                    .Replace("{N}", streak.ToString());
+            return Tr("JUICE_RESET_DIALOG_BODY", "Restarting will reset your level progress. Restart anyway?")
+                .Replace("{N}/{M}.\n", "")
+                .Replace("Level progress: ", "")
+                .Replace("Tiến độ màn chơi: ", "");
         }
 
         public static string RestartConfirmBody(int streak)
         {
-            if (streak > 0)
-                return Pick(
-                    "You have a " + streak + "-win streak! Restarting will reset your streak.",
-                    "Bạn đang có chuỗi " + streak + " trận thắng! Chơi lại sẽ làm mất chuỗi.");
-            return Pick(
-                "Reset all ribbons and start this puzzle from the beginning?",
-                "Đặt lại toàn bộ kệ giỏ và bắt đầu lại từ đầu?");
+            return RestartWarning(streak);
         }
 
-        public static string VictoryTitle
-        {
-            get { return Pick("COMPLETED!", "HOÀN THÀNH!"); }
-        }
+        public static string VictoryTitle => Tr("FINISH_TITLE_PERFECT", "PERFECT");
 
-        public static string VictorySubtitle
-        {
-            get { return Pick("All picnic baskets harvested!", "Toàn bộ giỏ trái cây đã thu hoạch đầy ắp!"); }
-        }
+        public static string VictorySubtitle => Tr("FINISH_ENCOURAGEMENT_NORMAL_1", "Level Complete! Keep pushing!");
 
         public static string OutOfMovesTitle(bool isDeadLoop)
         {
-            return isDeadLoop
-                ? Pick("Closed Loop!", "Vòng lặp bế tắc!")
-                : Pick("Out of Moves!", "Hết nước di chuyển!");
+            return Tr("TIMED_CHALLENGE_DEAD_END", "No Moves Left");
         }
 
         public static string OutOfMovesHint(bool canAddVine)
         {
-            return canAddVine
-                ? Pick("Undo a move, add +1 Ribbon, or Restart", "Đi lại 1 bước, Thêm +1 Dây hoặc Chơi lại")
-                : Pick("Undo a move or Restart to try a new path", "Đi lại bước trước hoặc Chơi lại hướng khác");
+            string raw = Tr("JUICE_DEAD_BOOSTER_HINT", "Use a booster to continue or reset");
+            return raw.Replace("%1", "").Replace("%2", "");
         }
     }
 }

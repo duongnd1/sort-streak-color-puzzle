@@ -710,10 +710,13 @@ namespace SortStreak.Polish
         /// <summary>
         /// 1:1 port of Godot wood_door_lock.gd shatter: plank splinters + dust puff + wood_break SFX.
         /// </summary>
-        public static ParticleSystem SpawnWoodDoorBreak(Transform parent, Vector3 localPos, int sortingOrder = 78)
+        public static ParticleSystem SpawnWoodDoorBreak(Transform parent, Vector3 localPos, int sortingOrder = 78, bool playSfx = true)
         {
-            AudioService.Instance.PlaySfx("wood_break");
-            HapticService.Instance.Trigger(HapticEvent.HexBreak);
+            if (playSfx)
+            {
+                AudioService.Instance.PlaySfx("wood_break");
+                HapticService.Instance.Trigger(HapticEvent.HexBreak);
+            }
 
             var go = new GameObject("Vfx_WoodDoorBreak");
             if (parent != null) go.transform.SetParent(parent, false);
@@ -820,6 +823,156 @@ namespace SortStreak.Polish
 
             if (go != null) UnityEngine.Object.Destroy(go);
             UnityEngine.Object.Destroy(mat);
+        }
+
+        /// <summary>
+        /// 1:1 port of Godot finish_dialog.gd side confetti cannons (Confetti + ConfettiRight, CONFETTI_SIDE_EMIT_DUR = 0.15s).
+        /// Uses glossy confetti/star textures (zero flower petals on Fruit theme).
+        /// </summary>
+        public static void SpawnFinishSideConfetti(Transform parent, bool fromRight, Vector3 localOrigin, int count = 34, int sortingOrder = 111)
+        {
+            var go = new GameObject(fromRight ? "Vfx_FinishConfettiRight" : "Vfx_FinishConfettiLeft");
+            if (parent != null) go.transform.SetParent(parent, false);
+            go.transform.localPosition = localOrigin;
+
+            var ps = CreateStoppedParticleSystem(go);
+            var main = ps.main;
+            main.duration = 2.4f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.3f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.20f, 0.36f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = 0.72f;
+            main.stopAction = ParticleSystemStopAction.Destroy;
+
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(1f, 0.36f, 0.44f), 0f),
+                    new GradientColorKey(new Color(1f, 0.84f, 0.18f), 0.25f),
+                    new GradientColorKey(new Color(0.28f, 0.88f, 0.48f), 0.5f),
+                    new GradientColorKey(new Color(0.26f, 0.82f, 1f), 0.75f),
+                    new GradientColorKey(new Color(0.92f, 0.45f, 1f), 1f)
+                },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+            main.startColor = new ParticleSystem.MinMaxGradient(grad) { mode = ParticleSystemGradientMode.RandomColor };
+
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[]
+            {
+                new ParticleSystem.Burst(0.0f, (short)(count / 2)),
+                new ParticleSystem.Burst(0.08f, (short)(count - count / 2))
+            });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(0.25f, 2.8f, 0.1f);
+
+            float dir = fromRight ? -1f : 1f;
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.x = new ParticleSystem.MinMaxCurve(dir * 2.2f, dir * 5.2f);
+            vel.y = new ParticleSystem.MinMaxCurve(1.4f, 4.4f);
+            vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
+
+            var limit = ps.limitVelocityOverLifetime;
+            limit.enabled = true;
+            limit.dampen = 0.12f;
+            limit.limit = 1.6f;
+
+            var rot = ps.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-5f, 5f);
+
+            var colOverLife = ps.colorOverLifetime;
+            colOverLife.enabled = true;
+            var ag = new Gradient();
+            ag.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.72f), new GradientAlphaKey(0f, 1f) });
+            colOverLife.color = ag;
+
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            pr.sortingOrder = sortingOrder;
+            var tex = LookupTexture("ef_point_002", "et_star_003", "et_point_001");
+            var reg = PolishMaterialRegistry.Instance;
+            Shader flipShader = reg != null ? reg.GetShader("SortStreak/ConfettiFlip") : Shader.Find("SortStreak/ConfettiFlip");
+            if (flipShader != null)
+            {
+                var mat = new Material(flipShader);
+                mat.mainTexture = tex;
+                mat.SetFloat("_HFrames", tex != null && tex.name.Contains("002") ? 3f : 1f);
+                mat.SetFloat("_VFrames", tex != null && tex.name.Contains("002") ? 3f : 1f);
+                mat.SetFloat("_FlipSpeedMin", 1.5f);
+                mat.SetFloat("_FlipSpeedMax", 3.6f);
+                pr.material = mat;
+                pr.SetActiveVertexStreams(new List<ParticleSystemVertexStream>
+                {
+                    ParticleSystemVertexStream.Position,
+                    ParticleSystemVertexStream.Color,
+                    ParticleSystemVertexStream.UV,
+                    ParticleSystemVertexStream.UV2,
+                    ParticleSystemVertexStream.Center,
+                    ParticleSystemVertexStream.StableRandomX
+                });
+            }
+            else
+            {
+                pr.material = CreateParticleMaterial(tex, false);
+            }
+
+            ps.Play();
+        }
+
+        /// <summary>
+        /// 1:1 port of Godot finish_card_burst.gd: crisp golden star burst radiating from a GameData card perimeter on badge impact.
+        /// </summary>
+        public static void SpawnFinishCardBurst(Transform parent, Vector3 localCenter, Color tint, int sortingOrder = 114)
+        {
+            var go = new GameObject("Vfx_FinishCardBurst");
+            if (parent != null) go.transform.SetParent(parent, false);
+            go.transform.localPosition = localCenter;
+
+            var ps = CreateStoppedParticleSystem(go);
+            var main = ps.main;
+            main.duration = 0.85f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.62f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.28f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = 0.15f;
+            main.startColor = new ParticleSystem.MinMaxGradient(tint, Color.white);
+            main.stopAction = ParticleSystemStopAction.Destroy;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 18) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 0.42f;
+
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1.0f, 1f, 0f));
+
+            var colOverLife = ps.colorOverLifetime;
+            colOverLife.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(tint, 0.5f), new GradientColorKey(tint, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.10f), new GradientAlphaKey(0.85f, 0.60f), new GradientAlphaKey(0f, 1f) });
+            colOverLife.color = g;
+
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            pr.sortingOrder = sortingOrder;
+            pr.material = CreateParticleMaterial(LookupTexture("et_star_003", "ef_shine_001", "et_glow_601"), true);
+
+            ps.Play();
         }
     }
 }

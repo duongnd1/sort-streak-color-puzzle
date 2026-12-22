@@ -14,13 +14,19 @@ namespace SortStreak.Modern
     {
         public Canvas uiCanvas;
         public Transform worldFxRoot;
+        private CanvasScaler _canvasScaler;
+        private UiDropShadowEnhancer _shadowEnhancer;
+        private int _lastScreenW;
+        private int _lastScreenH;
 
         public ModernBoardView BoardView { get; private set; }
         public ModernHudView HudView { get; private set; }
         public ModernFinishView FinishView { get; private set; }
         public ModernHomeView HomeView { get; private set; }
         public ModernRankView RankView { get; private set; }
+        public ModernTowerView TowerView { get; private set; }
         public ModernPopupsView PopupsView { get; private set; }
+        public ModernLoadingView LoadingView { get; private set; }
 
         public ModernScreenKind ActiveScreen { get; private set; } = ModernScreenKind.Home;
         public ModernPopupKind ActivePopup { get; private set; } = ModernPopupKind.None;
@@ -63,10 +69,10 @@ namespace SortStreak.Modern
             uiCanvas.sortingOrder = 100;
             GodotSpineHelper.EnsureCanvasSpineChannels(uiCanvas);
 
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.matchWidthOrHeight = 0.5f;
+            _canvasScaler = canvasGo.GetComponent<CanvasScaler>();
+            UiViewportMetrics.ApplyExpandScaler(_canvasScaler);
+            _lastScreenW = Screen.width;
+            _lastScreenH = Screen.height;
 
             // 1. World Board View (SpriteRenderer + 17-pt GPU Rope + Spine)
             var boardGo = new GameObject("ModernBoardView");
@@ -81,15 +87,37 @@ namespace SortStreak.Modern
 
             HudView = gameObject.AddComponent<ModernHudView>();
             HudView.Build(uiCanvas.transform);
+            BoardView.GetRankCollectTargetWorld = HudView.GetRankCollectWorldTarget;
 
             RankView = gameObject.AddComponent<ModernRankView>();
             RankView.Build(uiCanvas.transform);
+
+            TowerView = gameObject.AddComponent<ModernTowerView>();
+            TowerView.Build(uiCanvas.transform, worldFxRoot);
 
             FinishView = gameObject.AddComponent<ModernFinishView>();
             FinishView.Build(uiCanvas.transform, worldFxRoot);
 
             PopupsView = gameObject.AddComponent<ModernPopupsView>();
             PopupsView.Build(uiCanvas.transform);
+
+            // Always last sibling: full-screen Splash Loading & Flash Ad (AOA) Backdrop
+            LoadingView = gameObject.AddComponent<ModernLoadingView>();
+            LoadingView.Build(uiCanvas.transform);
+
+            // Auto drop shadow for all layered UI buttons, icons, badges, cards & pills
+            _shadowEnhancer = uiCanvas.gameObject.AddComponent<UiDropShadowEnhancer>();
+            _shadowEnhancer.ApplyNow();
+        }
+
+        private void Update()
+        {
+            if (_canvasScaler != null && (Screen.width != _lastScreenW || Screen.height != _lastScreenH))
+            {
+                _lastScreenW = Screen.width;
+                _lastScreenH = Screen.height;
+                UiViewportMetrics.ApplyExpandScaler(_canvasScaler);
+            }
         }
 
         public void SetScreen(ModernScreenKind screen, HomeSnapshot home = null, BoardViewSnapshot board = null, FinishSnapshot finish = null, RankSnapshot rank = null, bool forceBoardIntro = false)
@@ -104,8 +132,9 @@ namespace SortStreak.Modern
             HomeView.SetVisible(showHome);
             if (showHome && home != null) HomeView.Sync(home);
 
-            BoardView.SetVisible(showBoard);
-            HudView.SetVisible(showBoard);
+            // Godot FinishDialog overlays directly over the dimmed gameplay Board & HUD!
+            BoardView.SetVisible(showBoard || showFinish);
+            HudView.SetVisible(showBoard || showFinish);
             if (showBoard && board != null)
             {
                 BoardView.SyncSnapshot(board, forceBoardIntro);
@@ -122,11 +151,13 @@ namespace SortStreak.Modern
         public void ApplyTheme(BoardVisualTheme theme)
         {
             GodotThemeCatalog.PrewarmTheme(theme);
+            GodotLocalization.SetTheme(theme);
             if (BoardView != null) BoardView.ActiveTheme = theme;
             if (HomeView != null) HomeView.ApplyTheme(theme);
             if (HudView != null) HudView.ApplyTheme(theme);
             if (FinishView != null) FinishView.ApplyTheme(theme);
             if (RankView != null) RankView.ApplyTheme(theme);
+            if (TowerView != null) TowerView.ApplyTheme(theme);
             if (PopupsView != null) PopupsView.ApplyTheme(theme);
         }
 

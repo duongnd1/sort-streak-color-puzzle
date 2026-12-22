@@ -2159,7 +2159,7 @@ namespace SortStreak
                 messageUntil = Time.unscaledTime + 1.25f;
                 verifiedMessage = result == VerifiedMoveStatus.InvalidConfig
                     ? "Invalid level configuration."
-                    : UiText.Pick("Match the fruit and check the space", "Chọn trái cùng màu và dây còn chỗ");
+                    : UiText.Tr("JUICE_ERROR_CONNECT_SAME_COLOR", "Connect same color.");
                 if (toPosBefore >= 0) ropeSprings.TriggerReject(toPosBefore);
                 if (fromPos >= 0) ropeSprings.TriggerReject(fromPos);
                 PlaySfx(rejectTone, 0.85f);
@@ -2337,11 +2337,7 @@ namespace SortStreak
             ClearVerifiedSelection();
             RefreshVerifiedStateCache();
             verifiedMessage = "";
-            messageUntil = Time.unscaledTime + 1.15f;
-            if (effects.LocksOpened > 0)
-                verifiedMessage = UiText.Pick("Wooden crate unlocked!", "Đã mở khóa thùng gỗ!");
-            else if (effects.FlowerRevealed)
-                verifiedMessage = UiText.Pick("Mystery gift unwrapped!", "Hộp quà bí ẩn đã mở!");
+            messageUntil = 0f;
 
             var srcAfter = verifiedPreview.Get(from);
             bool collectedRankColor = rankColor >= 0 && effects.Collections != null &&

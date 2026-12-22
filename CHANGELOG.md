@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.4.0] - 2026-12-22
+### Added
+- **Bloom Tower (Leo Tháp Quả)** ([BloomTowerCore.cs](Assets/Scripts/Tower/BloomTowerCore.cs), [ModernTowerView.cs](Assets/Scripts/Modern/ModernTowerView.cs)):
+  - Full 1:1 Godot port with 10 reward tiers (threshold 60), 3-day local calendar cycle with clock-rollback immunity, Spine chest idle/open animations, mascot climbing motion, milestone reward popups (custom Hint/Undo/Rope icons), and streak-reset flow.
+  - Strictly gated behind Godot unlock rules: unlocks after clearing Level 10 (from Level 11 onward).
+- **1:1 Godot Finish Screen (Fruit Theme)** ([ModernFinishView.cs](Assets/Scripts/Modern/ModernFinishView.cs), [GodotFruitCartHero.cs](Assets/Scripts/Polish/GodotFruitCartHero.cs), [GodotFinishAdButton.cs](Assets/Scripts/Polish/GodotFinishAdButton.cs), [GodotResultBadgeView.cs](Assets/Scripts/Polish/GodotResultBadgeView.cs), [GodotIqGeniusOverlay.cs](Assets/Scripts/Polish/GodotIqGeniusOverlay.cs)):
+  - Separate pre-finish `IQ GENIUS!` celebration phase before cart roll-in, custom fruit cart hero + orchard grass mound, 3 stat cards with `S`/`A`/`B`/`Rise` stamp animations (`FinishRiseSweep.shader`), `NICE`/`GREAT`/`LUCKY` slot-reel Ad Reward button (`FinishAdBadgeFlash.shader`), fruit-coin icons (`game_coin_icon.png`), and localized `"ĐÃ NHẬN!"` / `"CLAIMED!"` single-line claimed state.
+- **44-Language Godot Localization System** ([GodotLocalization.cs](Assets/Scripts/Polish/GodotLocalization.cs)):
+  - Binary `.translation` (`OptimizedTranslation` FNV-1a + SMAZ) loader supporting all 44 Godot locales (41 verified LTR locales selectable in Settings), system locale auto-detection, live `OnLocaleChanged` refresh across all screens, Fruit-theme vocabulary overrides (EN/VI), and localized country names.
+- **AdMob-Only Ads & Firebase SDK 14.2.0** ([GodotAdManager.cs](Assets/Scripts/Ads/GodotAdManager.cs), [AdsRemoteConfig.cs](Assets/Scripts/Ads/AdsRemoteConfig.cs), [GodotAdPolicy.cs](Assets/Scripts/Ads/GodotAdPolicy.cs), [AdsConfigSetup.cs](Assets/Editor/AdsConfigSetup.cs)):
+  - Implemented all 9 Godot ad placements (`game_end`, `game_restart`, `game_page` banner, `undo`/`hint`/`rope`/`finish_ad_reward`/`special_challenge` rewarded) plus AdMob AOA (launch & resume), Collapsible Banner, and Native fallback (AppLovin MAX skipped).
+  - Integrated `google-services.json` (`com.chp.watersort`), Firebase Analytics, and Firebase Remote Config (including live `rank_unlock_timing` override: `"level_10"` / `"level_15"` / `"old"`).
+- **Custom Splash / Loading Screen & App Icon** ([ModernLoadingView.cs](Assets/Scripts/Modern/ModernLoadingView.cs), [AndroidApkBuilder.cs](Assets/Editor/AndroidApkBuilder.cs)):
+  - Full-bleed loading art (`loading_bg.png`) synced as AOA Flash Ad backdrop, 3D rounded progress bar, localized sleep tip across 44 languages, and `SplashScreen.isFinished` handoff into a smooth 2.50s scripted curve (`8% -> 75% -> 99% -> 100%`).
+  - Generated and applied Android Adaptive, Round, and Legacy 3D fruit app icons; automated APK build pipeline (`SortStreak/Build/Build Android APK`, IL2CPP ARM64, Min SDK 24).
+- **First-Time Level 1 Tutorial & Godot Hint Planner** ([GodotHintPlanner.cs](Assets/Scripts/Polish/GodotHintPlanner.cs), [GodotWoodDoorLock.cs](Assets/Scripts/Polish/GodotWoodDoorLock.cs)):
+  - New players (`Cleared == 0`) enter Level 1 directly behind the loading screen with a 3-step interactive hand + curved dot tutorial and localized guidance banner.
+  - Ported Godot A* hint planner (`juice_solver.gd` parity) with visible-move support on Mystery `?`, Ice, and Locked Crates, plus full 3D wooden shutter door lock + shatter VFX.
+- **UI Polish & Responsive Viewport System** ([UiViewportMetrics.cs](Assets/Scripts/Polish/UiViewportMetrics.cs), [UiDropShadowEnhancer.cs](Assets/Scripts/Polish/UiDropShadowEnhancer.cs)):
+  - Enforced 11% minimum bottom reserve across gameplay/UI views, multi-aspect-ratio layout scaling (`21:9`..`4:3`), automatic layered drop shadows on UI elements, animal-only avatar roster (`avatar_animal_01..12`), and redesigned Settings, World Story Album, Restart Warning, and No Moves Left popups.
+
+### Changed & Fixed
+- **Gameplay HUD & Clean Picnic Background** ([ModernHudView.cs](Assets/Scripts/Modern/ModernHudView.cs), [ModernBoardView.cs](Assets/Scripts/Modern/ModernBoardView.cs)):
+  - Locked game to the Fruit Streak theme (Flower theme hidden) using pure `bg_board_picnic.png` without the wooden bottom dock; removed sub-labels under the 4 booster buttons and centered `AD +1` / `1200` pills cleanly with zero text overlap.
+  - Upgraded 1:1 Godot `RankCollectBar` post-win slide-in/out flow (hidden during play, gift box collects in `QuotaTray`, slides in on win to receive flying collectibles).
+- **Strict Godot Unlock Gates** ([RankConfig.json](Assets/Resources/Rank/RankConfig.json), [RankUnlockConfig.cs](Assets/Scripts/RankUnlockConfig.cs), [GameScreen.Rank.cs](Assets/Scripts/GameScreen.Rank.cs), [GameScreen.ModernBridge.cs](Assets/Scripts/GameScreen.ModernBridge.cs), [ModernHomeView.cs](Assets/Scripts/Modern/ModernHomeView.cs)):
+  - Removed test bypasses for Rank and Bloom Tower; Rank now defaults to unlocking after Level 10 (`rank_unlock_timing = "level_10"`, remotely adjustable via Firebase), and Bloom Tower unlocks from Level 11 onward with dynamic Home icon positioning.
+- Fixed booster stock deduction, extra rope cap parity, Undo button opacity, Finish Ad button `"CLAIMED!"` text wrapping/localization, and Gradle `-Xss8m` desugaring for Firebase 14.2.0 ARM64 APK builds.
+
 ## [Unreleased] Generated Campaign after level 200
 - Home, Next, chapter browsing and save recovery now continue at 201 after all authored levels are cleared. Generated wins share the Campaign transaction and chapter rewards. The Gallery stays at eight Worlds.
 - Added a deterministic two-wave generator backed by 360 solved wave templates. Mixed incoming baskets, parked fruit, locks, Mystery, Frozen and Sunlight are supported. Hard levels occupy slots 5 and 8, Boss slot 10.

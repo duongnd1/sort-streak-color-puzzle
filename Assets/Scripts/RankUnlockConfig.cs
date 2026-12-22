@@ -7,21 +7,37 @@ namespace SortStreak
     internal sealed class RankUnlockConfig
     {
         internal const string OverrideKey = "SortStreak.Rank.UnlockLevel";
-        public string rank_unlock_timing = "old";
+        internal static event Action OnRemoteTimingChanged;
+        public string rank_unlock_timing = "level_10";
         static int localLevel;
         static string remoteTiming;
 
-        // Supply the activated rank_unlock_timing value before Home. Null clears it.
-        internal static void SetRemoteTiming(string value) => remoteTiming = value;
+        // Supply the activated rank_unlock_timing value from Firebase Remote Config ("old" | "level_15" | "level_10").
+        internal static void SetRemoteTiming(string value)
+        {
+            string normalized = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            if (string.Equals(remoteTiming, normalized, StringComparison.Ordinal)) return;
+            remoteTiming = normalized;
+            OnRemoteTimingChanged?.Invoke();
+        }
 
         static int Resolve(string value)
         {
-            switch (value)
+            if (string.IsNullOrWhiteSpace(value)) return 0;
+            switch (value.Trim().ToLowerInvariant())
             {
-                case "old": return 20;
-                case "level_15": return 15;
-                case "level_10": return 10;
-                default: return 0;
+                case "old":
+                case "20":
+                case "level_20":
+                    return 20;
+                case "level_15":
+                case "15":
+                    return 15;
+                case "level_10":
+                case "10":
+                    return 10;
+                default:
+                    return 0;
             }
         }
 
@@ -44,14 +60,14 @@ namespace SortStreak
 
         internal static int ParseLocal(string json)
         {
-            if (string.IsNullOrEmpty(json)) return 20;
+            if (string.IsNullOrEmpty(json)) return 10;
             try
             {
                 var config = JsonUtility.FromJson<RankUnlockConfig>(json);
                 int level = Resolve(config?.rank_unlock_timing);
-                return level == 0 ? 20 : level;
+                return level == 0 ? 10 : level;
             }
-            catch (ArgumentException) { return 20; }
+            catch (ArgumentException) { return 10; }
         }
     }
 }

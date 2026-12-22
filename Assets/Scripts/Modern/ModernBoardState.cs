@@ -60,6 +60,8 @@ namespace SortStreak.Modern
         public int CupsGoal;
         public int Moves;
         public int Coins;
+        public int WinStreak;
+        public int RestartStreakAtRisk;
         public int ComboStreak;
         public int IqScore;
         public bool IsWon;
@@ -76,8 +78,12 @@ namespace SortStreak.Modern
         public int HintToSlot = -1;
         public string HeaderTitle = "";
         public string ToastMessage = "";
+        public bool IsTutorialLevel;
+        public string TutorialText = "";
+        public int SunColor = -1;
         public int RankCollectColor = -1;
         public string RankCollectIcon = "";
+        public int RankGiftSlotIndex = -1;
         public int RankSeasonScore;
         public int RankRoundCollected;
         public int RankBasePoints;
@@ -137,7 +143,14 @@ namespace SortStreak.Modern
         public int SpecialCompleted;
         public bool SpecialCanClaimReward;
         public string SpecialPrizeSummary = "";
+        public bool RankUnlocked;
+        public bool TowerUnlocked;
         public int RankPosition;
+        public int RankTier = 1;
+        public long RankEndsAtMs;
+        public string RankItem = "elk";
+        public int TowerAnchorDay;
+        public string ProfileCountry;
         public string RankTierName = "Bronze League";
         public int TotalLevels;
         public int ClearedLevels;
@@ -151,6 +164,8 @@ namespace SortStreak.Modern
     {
         public int LevelId;
         public int Difficulty;
+        public int TargetBaskets;
+        public int TotalCoins;
         public int BaseCoins;
         public int StreakBonusCoins;
         public int AdBonusCoins;
@@ -168,6 +183,9 @@ namespace SortStreak.Modern
         public int RankAfter;
         public int RankMultiplier = 1;
         public string RankCollectIcon = "";
+        public bool IsPreviewMode;
+        public string PreviewLabel = "";
+        public bool ForceRiseBadge;
     }
 
     public sealed class RankRowSnapshot
@@ -180,11 +198,14 @@ namespace SortStreak.Modern
         public int Likes;
         public bool LikedByPlayer;
         public string CountryCode;
+        public string Portrait;
+        public bool Online;
     }
 
     public sealed class RankSnapshot
     {
-        public string TierName = "Bronze League";
+        public int Tier = 1;
+        public long EndsAtMs;
         public string CollectIcon = "elk";
         public int PlayerRank = 1;
         public int PreviousPlayerRank = 1;
