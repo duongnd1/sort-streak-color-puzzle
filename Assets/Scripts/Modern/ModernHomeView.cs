@@ -14,6 +14,9 @@ namespace SortStreak.Modern
         public event Action OnSpecialClicked;
         public event Action OnStoryAlbumClicked;
         public event Action OnSettingsClicked;
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+        public event Action OnQaPickerClicked;
+#endif
 #pragma warning disable CS0067
         public event Action OnThemeToggleClicked;
 #pragma warning restore CS0067
@@ -139,6 +142,14 @@ namespace SortStreak.Modern
             Click(frame,OpenAvatars);
             Click(Pic(page,"common_nav_round_bg",342,51,85,85,true),()=>OnSettingsClicked?.Invoke());
             Pic(page,"common_setting",360,69,48,48,true);
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+            // QA Test Mode level picker pill tucked cleanly in top bar between Avatar and Settings
+            var qaBtnGo = Box(page, "BtnQaHomeLevel", 142, 62, 168, 56).gameObject;
+            var qaBtnImg = qaBtnGo.AddComponent<Image>();
+            qaBtnImg.color = new Color32(36, 134, 224, 238);
+            Click(qaBtnImg, () => OnQaPickerClicked?.Invoke());
+            Label(qaBtnGo.transform, "QA: CHON LV", 4, 4, 160, 48, 21, Color.white, Blue);
+#endif
             Pic(page,"game_coin_pill",415,52,168,84);
             Pic(page,"game_coin_icon",435,66,53,53,true);
             coins = Label(page,"0",483,67,79,49,31,Ink);

@@ -285,6 +285,13 @@ namespace SortStreak
         public bool CanUndo { get { return undo.Count > 0; } }
         public int Incoming { get { return incoming.Length - state.Next; } }
         public bool Won { get { return Cups >= Goal; } }
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+        public void ForceWinForQa()
+        {
+            if (state != null && state.Cups < Goal)
+                state.Cups = Goal;
+        }
+#endif
         public Rope Get(int index) { return state.Ropes[index]; }
 
         public int? RemainingCollectionsForLock(int index)

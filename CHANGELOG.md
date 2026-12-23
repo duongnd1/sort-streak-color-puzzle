@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.4] - 2026-12-23
+### Added
+- **Per-Fruit Completed Baskets in QuotaTray** ([ModernBoardState.cs](Assets/Scripts/Modern/ModernBoardState.cs), [GameScreen.ModernBridge.cs](Assets/Scripts/GameScreen.ModernBridge.cs), [ModernHudView.cs](Assets/Scripts/Modern/ModernHudView.cs)):
+  - Displays the actual color-specific full fruit basket (`basket_full_*` / Sun / Rank gift) for each completed basket in the top `QuotaTray`, accurately syncing across cascades and Undo.
+- **QA Test Build Mode (`SORTSTREAK_QA_TEST`)** ([ModernQaOverlay.cs](Assets/Scripts/Modern/ModernQaOverlay.cs), [ModernHomeView.cs](Assets/Scripts/Modern/ModernHomeView.cs), [ModernHudView.cs](Assets/Scripts/Modern/ModernHudView.cs), [ModernShellController.cs](Assets/Scripts/Modern/ModernShellController.cs), [VerifiedBoard.cs](Assets/Scripts/VerifiedBoard.cs), [AndroidApkBuilder.cs](Assets/Editor/AndroidApkBuilder.cs)):
+  - Added Editor & Test-APK-only **Level Picker** (`QA: CHON LV` / `LV`, levels `1–999` + 10 milestone shortcuts + sync/keep-save toggle) and 1-tap **`WIN`** auto-win button wired through the real win/Finish/Rank/Tower pipeline.
+  - Added dedicated `SortStreak/Build/Build Android TEST APK (Level Picker + Auto Win)` outputting `Builds/FruitStreak_v1.4.0_TEST.apk` while keeping Production Release builds (`Builds/FruitStreak_v1.4.0_Latest.apk`) 100% free of QA symbols.
+
 ## [1.4.3] - 2026-12-23
 ### Performance, Size Optimization & Security
 - **Android ASTC Compression & Asset Pruning (~54% Smaller APK, ~80% Lower GPU VRAM)**:

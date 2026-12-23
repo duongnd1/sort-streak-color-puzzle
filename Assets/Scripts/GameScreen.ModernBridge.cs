@@ -72,6 +72,13 @@ namespace SortStreak
             modernShell.HomeView.OnSpecialClicked += ModernOpenTower;
             modernShell.HomeView.OnStoryAlbumClicked += ModernOpenStoryAlbum;
             modernShell.HomeView.OnSettingsClicked += () => SetModernPopup(ModernPopupKind.Settings);
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+            modernShell.HomeView.OnQaPickerClicked += () => modernShell.QaOverlay?.Show(Mathf.Max(1, NextUnifiedLevelIndex() + 1));
+            modernShell.HudView.OnQaPickerClicked += () => modernShell.QaOverlay?.Show(Mathf.Max(1, CurrentLevelId));
+            modernShell.HudView.OnQaAutoWinClicked += ModernQaAutoWin;
+            if (modernShell.QaOverlay != null)
+                modernShell.QaOverlay.OnJumpLevelRequested += ModernQaJumpToLevel;
+#endif
 
             // Wire Tower Pass events (1:1 Godot BloomTower)
             modernShell.TowerView.OnCloseClicked += () =>
@@ -516,6 +523,120 @@ namespace SortStreak
             modernBoardVersion++;
             SyncModernShell(true);
         }
+
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+        /// <summary>
+        /// QA Test Mode: instantly wins the active level using the real Campaign/Special/Tower/Rank/Finish win pipeline.
+        /// </summary>
+        public void ModernQaAutoWin()
+        {
+            if (verifiedPreview == null || verifiedPreview.Won) return;
+
+            // Fill remaining quota basket colors visually from active board columns
+            int need = Mathf.Max(0, verifiedPreview.Goal - quotaColors.Count);
+            for (int i = 0; i < need; i++)
+            {
+                int pickColor = i % 6;
+                if (i < verifiedOrder.Count)
+                {
+                    var r = verifiedPreview.Get(verifiedOrder[i]);
+                    if (r != null && r.Target >= 0) pickColor = r.Target;
+                    else if (r != null && r.Count > 0) pickColor = r.At(0);
+                }
+                quotaColors.Add(pickColor);
+            }
+
+            verifiedPreview.ForceWinForQa();
+            if (AllowRewards && mainExpansionIndex >= 0)
+            {
+                string clearKey = MainExpansionClearKey(CurrentLevelId);
+                if (SpecialPlaying)
+                {
+                    FinalizeSpecial();
+                }
+                else if (InCampaign)
+                {
+                    CommitCampaignWin(false);
+                }
+                else
+                {
+                    verifiedLastWinWasFirstClear = CampaignProgress.AwardFirstClear(clearKey, RewardKey,
+                        PlayerPrefs.GetInt, PlayerPrefs.SetInt, PlayerPrefs.Save);
+                    finishCoins = verifiedLastWinWasFirstClear ? 10 : 0;
+                }
+                InvalidateProgressCache();
+            }
+
+            RefreshVerifiedStateCache();
+            AudioService.Instance.PlaySfx("level_complete_rich");
+            modernHintFrom = modernHintCut = modernHintTo = -1;
+            modernBoardVersion++;
+            SyncModernShell(true);
+        }
+
+        /// <summary>
+        /// QA Test Mode: jump directly to any level 1..999 (optionally syncing cleared progress up to targetLevel - 1
+        /// so Rank / Bloom Tower / Story unlock conditions match that level accurately).
+        /// </summary>
+        public void ModernQaJumpToLevel(int targetLevel, bool syncProgress)
+        {
+            int clamped = Mathf.Clamp(targetLevel, 1, 999);
+            EnsureFlow();
+            EnsureUnifiedCampaignLoaded();
+
+            if (syncProgress)
+            {
+                int maxAuthored = mainExpansion != null && mainExpansion.levels != null ? mainExpansion.levels.Length : 200;
+                for (int id = 1; id <= maxAuthored; id++)
+                {
+                    string key = MainExpansionClearKey(id);
+                    if (id < clamped)
+                        PlayerPrefs.SetInt(key, 1);
+                    else
+                        PlayerPrefs.DeleteKey(key);
+                }
+                if (clamped > maxAuthored)
+                    PlayerPrefs.SetInt(CampaignGenerator.Frontier, clamped - 1);
+                else
+                    PlayerPrefs.DeleteKey(CampaignGenerator.Frontier);
+
+                if (clamped - 1 < RankUnlockConfig.Level)
+                {
+                    PlayerPrefs.DeleteKey("SortStreak.Rank.Unlocked");
+                    PlayerPrefs.DeleteKey(SeasonKey);
+                    PlayerPrefs.DeleteKey(RankEverPlayed);
+                    season = null;
+                    rankLoaded = false;
+                }
+                PlayerPrefs.Save();
+                InvalidateProgressCache();
+            }
+
+            EnsureModernRankSeasonReady();
+            specialMode = false;
+            modernShowingRank = false;
+            modernDeadPopupShown = false;
+            modernForceBoardIntro = true;
+            modernAdClaimed = false;
+            modernRankRoundCollected = 0;
+            modernRankGiftSlot = -1;
+            modernHintFrom = modernHintCut = modernHintTo = -1;
+            CancelWinRankCollectSequence();
+            bloomTowerWinAppliedForLevel = false;
+            bloomTowerRound.Reset();
+            SetModernPopup(ModernPopupKind.None);
+
+            flow.OpenMode(Mode.Main);
+            OpenExpansionSource(0);
+            LoadMainExpansion(clamped - 1);
+
+            var twState = bloomTowerStore.ActivateOrRefresh(Mathf.Max(1, CurrentLevelId), false);
+            bloomTowerRound.PrepareWin(twState != null && !twState.IsEmpty, twState);
+            RefreshLevel1TutorialGuide();
+            modernBoardVersion++;
+            SyncModernShell(true);
+        }
+#endif
 
         private bool ShouldAutoEnterFirstLevel()
         {
@@ -1255,7 +1376,8 @@ namespace SortStreak
                 RankGiftSlotIndex = rankActive ? modernRankGiftSlot : -1,
                 RankSeasonScore = rankActive ? season.score : 0,
                 RankRoundCollected = rankActive ? modernRankRoundCollected : 0,
-                RankBasePoints = rankActive ? rankBase : 0
+                RankBasePoints = rankActive ? rankBase : 0,
+                HarvestedBasketColors = quotaColors.Count > 0 ? quotaColors.ToArray() : null
             };
 
             for (int i = 0; i < verifiedOrder.Count; i++)

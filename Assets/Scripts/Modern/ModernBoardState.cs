@@ -87,6 +87,7 @@ namespace SortStreak.Modern
         public int RankSeasonScore;
         public int RankRoundCollected;
         public int RankBasePoints;
+        public int[] HarvestedBasketColors;
         public readonly List<ColumnSnapshot> Columns = new List<ColumnSnapshot>();
     }
 

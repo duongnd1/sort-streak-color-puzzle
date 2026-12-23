@@ -27,6 +27,9 @@ namespace SortStreak.Modern
         public ModernTowerView TowerView { get; private set; }
         public ModernPopupsView PopupsView { get; private set; }
         public ModernLoadingView LoadingView { get; private set; }
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+        public ModernQaOverlay QaOverlay { get; private set; }
+#endif
 
         public ModernScreenKind ActiveScreen { get; private set; } = ModernScreenKind.Home;
         public ModernPopupKind ActivePopup { get; private set; } = ModernPopupKind.None;
@@ -100,6 +103,11 @@ namespace SortStreak.Modern
 
             PopupsView = gameObject.AddComponent<ModernPopupsView>();
             PopupsView.Build(uiCanvas.transform);
+
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+            QaOverlay = gameObject.AddComponent<ModernQaOverlay>();
+            QaOverlay.Build(uiCanvas.transform);
+#endif
 
             // Always last sibling: full-screen Splash Loading & Flash Ad (AOA) Backdrop
             LoadingView = gameObject.AddComponent<ModernLoadingView>();

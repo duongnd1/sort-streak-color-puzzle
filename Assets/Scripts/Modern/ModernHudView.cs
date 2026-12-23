@@ -29,6 +29,10 @@ namespace SortStreak.Modern
         public event Action OnHintClicked;
         public event Action OnAddRopeClicked;
         public event Action OnRestartClicked;
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+        public event Action OnQaAutoWinClicked;
+        public event Action OnQaPickerClicked;
+#endif
 
         private RectTransform _root;
         private RectTransform _topBarRt;
@@ -178,6 +182,21 @@ namespace SortStreak.Modern
             setRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnSettingsClicked?.Invoke());
             setRt.gameObject.AddComponent<CommonButtonMotion>();
             setRt.gameObject.SetActive(false);
+
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+            // QA Test Mode compact buttons tucked cleanly beside Back button (compiled ONLY in Editor & TEST APK!)
+            var qaWinRt = CreateAlignedPanel("BtnQaAutoWin", topBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(160f, -20f), new Vector2(118f, 48f), out var qaWinImg);
+            qaWinImg.color = new Color32(46, 176, 68, 240);
+            qaWinRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnQaAutoWinClicked?.Invoke());
+            qaWinRt.gameObject.AddComponent<CommonButtonMotion>();
+            CreateTmp("QaWinLabel", qaWinRt, Vector2.zero, new Vector2(110f, 42f), "WIN", 26, TextAlignmentOptions.Center, Color.white, true);
+
+            var qaLvRt = CreateAlignedPanel("BtnQaLevelPick", topBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(160f, -76f), new Vector2(118f, 48f), out var qaLvImg);
+            qaLvImg.color = new Color32(36, 134, 224, 240);
+            qaLvRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnQaPickerClicked?.Invoke());
+            qaLvRt.gameObject.AddComponent<CommonButtonMotion>();
+            CreateTmp("QaLvLabel", qaLvRt, Vector2.zero, new Vector2(110f, 42f), "LV", 26, TextAlignmentOptions.Center, Color.white, true);
+#endif
 
             // Top-Center: Bold high-contrast "Level 12" + glowing flame "Streak 0" (pops crisply off the sky!)
             _levelTitle = CreateTmp("LevelTitle", topBar, Vector2.zero, new Vector2(480f, 70f), "Level 1", 62, TextAlignmentOptions.Center, HeaderBrightCream, false);
@@ -537,7 +556,7 @@ namespace SortStreak.Modern
                 ApplyQuotaFillWidth(_displayedQuotaFill);
             }
 
-            SyncBasketRow(collected, goal, snap.RankGiftSlotIndex, snap.RankCollectIcon);
+            SyncBasketRow(collected, goal, snap.RankGiftSlotIndex, snap.RankCollectIcon, snap.HarvestedBasketColors, snap.SunColor);
 
             // 1:1 Godot RankCollectBar: hidden offscreen during gameplay; slides in ONLY during RankCollectFlyStep on win!
             if (_rankCollectBarRt != null && !_rankBarPresenting)
@@ -589,7 +608,7 @@ namespace SortStreak.Modern
                 _tutorialRt.gameObject.SetActive(_tutorialVisible && _toastTimer <= 0.05f);
         }
 
-        private void SyncBasketRow(int collected, int goal, int rankGiftSlotIndex = -1, string rankIcon = "")
+        private void SyncBasketRow(int collected, int goal, int rankGiftSlotIndex = -1, string rankIcon = "", int[] harvestedColors = null, int sunColor = -1)
         {
             if (_basketsRowRt == null) return;
             int slotCount = Mathf.Clamp(goal, 1, 14);
@@ -636,7 +655,27 @@ namespace SortStreak.Modern
                 if (img == null) continue;
                 if (i < filledCount)
                 {
-                    img.sprite = (i == mappedGiftSlot && rankGiftSp != null) ? rankGiftSp : _basketFullSp;
+                    if (i == mappedGiftSlot && rankGiftSp != null)
+                    {
+                        img.sprite = rankGiftSp;
+                    }
+                    else
+                    {
+                        int srcIdx = goal > slotCount && harvestedColors != null && harvestedColors.Length > 0
+                            ? Mathf.Clamp(Mathf.FloorToInt((float)i / slotCount * goal), 0, harvestedColors.Length - 1)
+                            : i;
+                        int colorIdx = harvestedColors != null && srcIdx >= 0 && srcIdx < harvestedColors.Length
+                            ? harvestedColors[srcIdx]
+                            : -1;
+                        Sprite harvestedSp = null;
+                        if (colorIdx >= 0)
+                        {
+                            harvestedSp = (sunColor >= 0 && colorIdx == sunColor)
+                                ? GodotThemeCatalog.GetSunPotSprite()
+                                : GodotThemeCatalog.GetHarvestSprite(colorIdx, _theme);
+                        }
+                        img.sprite = harvestedSp ?? _basketFullSp;
+                    }
                     img.color = Color.white;
                 }
                 else if (i == filledCount)
