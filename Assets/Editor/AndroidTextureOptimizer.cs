@@ -41,7 +41,6 @@ namespace SortStreak.EditorTools
         public static void OptimizeAll()
         {
             int updatedTextures = 0;
-            int updatedAtlases = DisableRedundantSpriteAtlases();
 
             AssetDatabase.StartAssetEditing();
             try
@@ -70,12 +69,12 @@ namespace SortStreak.EditorTools
                 AssetDatabase.StopAssetEditing();
             }
 
-            if (updatedTextures > 0 || updatedAtlases > 0)
+            if (updatedTextures > 0)
             {
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             }
-            Debug.Log($"[AndroidTextureOptimizer] Done: optimized {updatedTextures} textures (ASTC 4x4/6x6) & disabled {updatedAtlases} redundant SpriteAtlases.");
+            Debug.Log($"[AndroidTextureOptimizer] Done: optimized {updatedTextures} textures (ASTC 4x4/6x6).");
         }
 
         public static bool ApplyAndroidAstcSettings(TextureImporter importer, string assetPath)
@@ -224,27 +223,6 @@ namespace SortStreak.EditorTools
             // 8. All remaining crisp UI buttons, cards, popups, headers, logos, Tower/Finish art: ASTC 4x4 @ 1024
             fmt = TextureImporterFormat.ASTC_4x4;
             maxSize = 1024;
-        }
-
-        private static int DisableRedundantSpriteAtlases()
-        {
-            const string atlasRoot = "Assets/GameArt/Atlases";
-            if (!AssetDatabase.IsValidFolder(atlasRoot)) return 0;
-
-            int changed = 0;
-            string[] files = Directory.GetFiles(atlasRoot, "*.spriteatlasv2", SearchOption.AllDirectories);
-            foreach (string full in files)
-            {
-                string assetPath = full.Replace('\\', '/');
-                var imp = AssetImporter.GetAtPath(assetPath) as SpriteAtlasImporter;
-                if (imp != null && imp.includeInBuild)
-                {
-                    imp.includeInBuild = false;
-                    imp.SaveAndReimport();
-                    changed++;
-                }
-            }
-            return changed;
         }
     }
 }
