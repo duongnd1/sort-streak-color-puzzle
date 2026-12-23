@@ -144,8 +144,13 @@ namespace SortStreak.EditorTools
             AdsConfigSetup.EnsureConfigAssetExists();
             PolishRegistryBuilder.RebuildRegistry();
 
-            // 2. Ensure official product name, Android APK target (not AAB) & Min SDK 24 required by Firebase Analytics 24.0.0
+            // 2. Ensure official product name, strict Portrait lock, Android APK target (not AAB) & Min SDK 24 required by Firebase Analytics 24.0.0
             PlayerSettings.productName = "Fruit Streak";
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.allowedAutorotateToPortrait = true;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = false;
+            PlayerSettings.allowedAutorotateToLandscapeRight = false;
             if (PlayerSettings.Android.minSdkVersion < AndroidSdkVersions.AndroidApiLevel24)
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             EditorUserBuildSettings.buildAppBundle = false;

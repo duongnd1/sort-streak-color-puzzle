@@ -91,8 +91,18 @@ namespace SortStreak
             return Resources.Load<AudioClip>("BotanicalArt/Audio/" + botanicalName);
         }
 
+        private static void EnforcePortraitOrientation()
+        {
+            Screen.autorotateToPortrait = true;
+            Screen.autorotateToPortraitUpsideDown = false;
+            Screen.autorotateToLandscapeLeft = false;
+            Screen.autorotateToLandscapeRight = false;
+            Screen.orientation = ScreenOrientation.Portrait;
+        }
+
         private void Start()
         {
+            EnforcePortraitOrientation();
             AdaptiveFrameRate.EnsureInitialized();
             sound = gameObject.AddComponent<AudioSource>();
             music = gameObject.AddComponent<AudioSource>();

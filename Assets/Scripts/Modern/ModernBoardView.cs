@@ -49,6 +49,7 @@ namespace SortStreak.Modern
             public Transform DropHintTransform;
             public Transform PotTransform;
             public SpriteRenderer PotSr;
+            public SpriteRenderer PegSr;
             public SpriteRenderer PotIceSr;
             public Material PotMeltMat;
             public GameObject WoodLockRoot;
@@ -162,6 +163,11 @@ namespace SortStreak.Modern
         // Board backdrop & hanging wooden shelf
         private SpriteRenderer _bgSr;
         private SpriteRenderer _shelfSr;
+        private Sprite _basketPegSp;
+        private float _shelfTargetH = 1.48f;
+        private float _potTargetWorld = 0.94f;
+        private float _beamCenterLocalY = 1.06f;
+        private float _pegSpanWorld = 0.23f;
         private float _lastCameraAspect = -1f;
         private Rect _lastSafeArea;
         private float _bannerOffsetCanvasPx;
@@ -308,10 +314,11 @@ namespace SortStreak.Modern
                     float aspect = boardCamera != null && boardCamera.aspect > 0.25f ? boardCamera.aspect : ((float)Screen.width / Mathf.Max(1f, Screen.height));
                     float camW = camH * aspect;
                     float pitchWorld = _colPitchPx / Mathf.Max(1f, _ppu);
-                    float targetW = Mathf.Min(camW * 0.99f, Mathf.Max(5.2f, _boardSpanWidthWorld + pitchWorld * 0.65f));
-                    float targetH = Mathf.Clamp(pitchWorld * 1.05f, 0.92f, 1.22f);
+                    float targetW = Mathf.Min(camW * 0.96f, Mathf.Max(5.2f, _boardSpanWidthWorld + pitchWorld * 0.72f));
+                    float targetH = _shelfTargetH;
                     var b = shelfSp.bounds.size;
-                    _shelfSr.transform.localPosition = new Vector3(0f, _ropeTopWorldY + targetH * 0.29f, 0.1f);
+                    // Align board.png's opaque horizontal beam center (+0.3251 * targetH) directly to _ropeTopWorldY + _beamCenterLocalY
+                    _shelfSr.transform.localPosition = new Vector3(0f, _ropeTopWorldY + _beamCenterLocalY - 0.3251f * targetH, 0.1f);
                     _shelfSr.transform.localScale = new Vector3(
                         targetW / Mathf.Max(0.1f, b.x),
                         targetH / Mathf.Max(0.1f, b.y),
@@ -417,26 +424,37 @@ namespace SortStreak.Modern
             _lastSafeArea = Screen.safeArea;
 
             float safeWorldW = camW * Mathf.Max(0.75f, (canvasW - leftSafe - rightSafe) / Mathf.Max(1f, canvasW));
-            // Reserve ~3.5% margin on each side so leftmost/rightmost baskets NEVER clip on 20:9 / 21:9 phones
+            // Reserve ~3.5% margin on each side; cap pitchWorld at 1.22 so 4-column levels (Level 1) keep balanced proportions matching 5-6 column levels!
             float maxBoardWidthWorld = Mathf.Min(6.35f, safeWorldW * 0.93f);
-            pitchWorld = Mathf.Min(1.36f, maxBoardWidthWorld / Mathf.Max(count, 1));
+            pitchWorld = Mathf.Min(1.22f, maxBoardWidthWorld / Mathf.Max(count, 1));
             _colPitchPx = pitchWorld * _ppu;
             _boardSpanWidthWorld = count * pitchWorld;
             startX = -((count - 1) * 0.5f) * pitchWorld;
 
+            potTargetWorld = Mathf.Min(1.02f, pitchWorld * 0.88f);
+            _potTargetWorld = potTargetWorld;
+
+            // Compute exact basket handle apex, thicker wooden rail height (+45%), and Option-1 brass hook span above the handle
+            float potH = potTargetWorld * (220f / 190f);
+            float handleApexY = 0.36f + 0.445f * potH;
+            _shelfTargetH = Mathf.Clamp(potTargetWorld * 1.56f, 1.38f, 1.66f);
+            _pegSpanWorld = Mathf.Clamp(potTargetWorld * 0.25f, 0.21f, 0.26f);
+            _beamCenterLocalY = handleApexY + _pegSpanWorld;
+
             // Compute exact play zone between QuotaTray bottom and floating BoosterDock top across ALL aspect ratios (11% bottom reserve, never double-stacked with banner!)
-            float topHudPx = topSafe + 532f;
+            float topHudPx = topSafe + 498f;
             float botHudPx = UiViewportMetrics.ComputeBottomDockPad(null, _bannerOffsetCanvasPx) + 216f;
             float topPlayWorldY = (camH * 0.5f) - (topHudPx / Mathf.Max(1f, canvasH)) * camH;
             float botPlayWorldY = -(camH * 0.5f) + (botHudPx / Mathf.Max(1f, canvasH)) * camH;
 
-            _ropeTopWorldY = topPlayWorldY - Mathf.Clamp(pitchWorld * 0.86f, 0.74f, 0.98f);
-            float availableRopeWorld = Mathf.Clamp((_ropeTopWorldY - botPlayWorldY) - 0.48f, 4.10f, 7.20f);
-            slotStepWorld = Mathf.Min(1.04f, availableRopeWorld / Mathf.Max(maxCap + 0.65f, 4f));
+            // Place wooden beam cleanly below QuotaTray 0/N tab with breathing room
+            float beamTopAboveRope = _beamCenterLocalY + 0.115f * _shelfTargetH + 0.12f;
+            _ropeTopWorldY = topPlayWorldY - beamTopAboveRope;
+            float availableRopeWorld = Mathf.Clamp((_ropeTopWorldY - botPlayWorldY) - 0.44f, 3.85f, 7.00f);
+            slotStepWorld = Mathf.Min(0.95f, availableRopeWorld / Mathf.Max(maxCap + 0.65f, 4.4f));
             _slotStepPx = slotStepWorld * _ppu;
             ropeLengthPx = (maxCap + (ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 0.56f : 0.72f)) * _slotStepPx;
-            _flowerTargetWorld = Mathf.Min(pitchWorld * 0.84f, slotStepWorld * 0.94f);
-            potTargetWorld = pitchWorld * 0.90f;
+            _flowerTargetWorld = Mathf.Min(0.90f, Mathf.Min(pitchWorld * 0.82f, slotStepWorld * 0.94f));
         }
 
         private void ReconcileColumnsInPlace(BoardViewSnapshot snap)
@@ -465,6 +483,7 @@ namespace SortStreak.Modern
                 if (oldBySlot.TryGetValue(colSnap.SlotId, out var existing))
                 {
                     existing.BaseLocalPos = targetPos;
+                    SyncPegTransform(existing, !colSnap.IsSunPot);
                     nextRigs.Add(existing);
                     keptSlots.Add(colSnap.SlotId);
                 }
@@ -586,7 +605,8 @@ namespace SortStreak.Modern
             colGo.transform.SetParent(boardRoot, false);
             colGo.transform.localPosition = baseLocalPos;
 
-            float ropeW = ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 30f : 26f;
+            // Ribbon width reduced by 30% (30 -> 21, 26 -> 18.2) for cleaner, airier visual balance
+            float ropeW = ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 21f : 18.2f;
 
             var rig = new ColumnRig
             {
@@ -638,6 +658,12 @@ namespace SortStreak.Modern
             rig.PotTransform = potGo.transform;
             rig.PotSr = potGo.AddComponent<SpriteRenderer>();
             rig.PotSr.sortingOrder = 32;
+
+            // 2b. Brass Round-Head Nail + J-Hook (Option 1) nailed into the wooden rail & hooking the basket handle
+            var pegGo = new GameObject("BasketPeg");
+            pegGo.transform.SetParent(colGo.transform, false);
+            rig.PegSr = pegGo.AddComponent<SpriteRenderer>();
+            rig.PegSr.sortingOrder = 34;
 
             // 3. Frozen Pot Ice Layer (SunlightIceMelt shader)
             var potIceGo = new GameObject("PotIce");
@@ -780,6 +806,28 @@ namespace SortStreak.Modern
                     }
                 }
             }
+
+            SyncPegTransform(rig, !col.IsSunPot);
+        }
+
+        private void SyncPegTransform(ColumnRig rig, bool allowPeg)
+        {
+            if (rig == null || rig.PegSr == null) return;
+            if (_basketPegSp == null)
+                _basketPegSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/PlayHud/play_basket_peg");
+            bool showPeg = _basketPegSp != null && allowPeg;
+            rig.PegSr.sprite = _basketPegSp;
+            rig.PegSr.enabled = showPeg;
+            if (showPeg)
+            {
+                // Option 1 (102x180): nail head center = +0.233*H, J-hook saddle = -0.356*H -> exact span = 0.589*H.
+                // Scale pegH so nail head sits dead-center on the horizontal wooden beam and J-hook saddle grips the basket handle apex!
+                float pegH = _pegSpanWorld / 0.589f;
+                float pegCenterY = _beamCenterLocalY - 0.233f * pegH;
+                float s = pegH / Mathf.Max(0.1f, _basketPegSp.bounds.size.y);
+                rig.PegSr.transform.localPosition = new Vector3(0f, pegCenterY, 0f);
+                rig.PegSr.transform.localScale = Vector3.one * s;
+            }
         }
 
         private static void ApplyRopeCapSprite(SpriteRenderer sr, Sprite sp, float targetWorldWidth)
@@ -853,7 +901,7 @@ namespace SortStreak.Modern
 
                 bool isRankPot = !col.IsSunPot && IsRankItem(col.TargetColor);
                 if (rig.LastTargetColor != col.TargetColor || rig.LastIsRankPot != isRankPot || rig.LastIsSunPot != col.IsSunPot)
-                    ApplyColumnRopeAndPotVisuals(rig, col, isRankPot, _colPitchPx / _ppu * 0.90f);
+                    ApplyColumnRopeAndPotVisuals(rig, col, isRankPot, _potTargetWorld);
 
                 if (col.IsFrozenPot)
                 {

@@ -173,10 +173,11 @@ namespace SortStreak.Modern
             homeRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnHomeClicked?.Invoke());
             homeRt.gameObject.AddComponent<CommonButtonMotion>();
 
-            // Compact Settings gear right beside Back button (keeps top-right clean for Coin Pill while retaining quick Settings access!)
+            // Settings gear hidden on gameplay HUD per UX request (Settings remains accessible from Home)
             var setRt = CreateAlignedPanel("BtnSettings", topBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(162f, -38f), new Vector2(78f, 78f), out _settingsImg);
             setRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnSettingsClicked?.Invoke());
             setRt.gameObject.AddComponent<CommonButtonMotion>();
+            setRt.gameObject.SetActive(false);
 
             // Top-Center: Bold high-contrast "Level 12" + glowing flame "Streak 0" (pops crisply off the sky!)
             _levelTitle = CreateTmp("LevelTitle", topBar, Vector2.zero, new Vector2(480f, 70f), "Level 1", 62, TextAlignmentOptions.Center, HeaderBrightCream, false);

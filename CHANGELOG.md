@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.2] - 2026-12-23
+### Added & Changed
+- **Strict Portrait Orientation Lock** ([ProjectSettings.asset](ProjectSettings/ProjectSettings.asset), [AndroidApkBuilder.cs](Assets/Editor/AndroidApkBuilder.cs), [GameScreen.Pages.cs](Assets/Scripts/GameScreen.Pages.cs), [GameScreen.Motion.cs](Assets/Scripts/GameScreen.Motion.cs)):
+  - Locked `defaultScreenOrientation` to `Portrait` (`0`), disabled landscape/upside-down autorotation in build settings, and enforced `ScreenOrientation.Portrait` at startup and on `OnApplicationFocus(true)` after video ads.
+- **Calm Low-Detail Home Background** ([common_homepage_bg.png](Assets/Resources/FruitSwipeArt/Sprites/UI/FruitHome/common_homepage_bg.png), [bg_home_sky_meadow.png](Assets/Resources/FruitSwipeArt/Sprites/UI/bg_home_sky_meadow.png)):
+  - Replaced the dense farm/windmill Home artwork with a serene hand-painted pastel sky, soft clouds, and distant sunlit meadow so the logo, hexagon puzzle, and Play button stand out cleanly.
+- **Gameplay Board & HUD Polish** ([ModernBoardView.cs](Assets/Scripts/Modern/ModernBoardView.cs), [ModernHudView.cs](Assets/Scripts/Modern/ModernHudView.cs), [play_basket_peg.png](Assets/Resources/FruitSwipeArt/Sprites/UI/PlayHud/play_basket_peg.png)):
+  - Added a 3D glossy brass round-head nail + J-hook (`play_basket_peg.png`) nailed to the horizontal wooden rail and gripping each basket handle apex, plus increased the wooden rail thickness by ~45%.
+  - Reduced satin ribbon width by 30% (`30px -> 21px`) with matched top/bottom caps and sway geometry.
+  - Balanced 4-column (Level 1) board proportions (`pitchWorld <= 1.22`, `potTargetWorld <= 1.02`, `slotStepWorld <= 0.95`, `_flowerTargetWorld <= 0.90`) to match 5–6 column levels.
+  - Hid the redundant in-game Settings button on the gameplay HUD (Settings remains accessible on Home).
+
 ## [1.4.1] - 2026-12-22
 ### Added & Changed
 - **100% Clean-Room Original Audio Suite (Zero Copyright Risk)** (`Assets/GameArt/Audio/`, `Assets/Resources/Rank/`, [PolishRegistryBuilder.cs](Assets/Editor/PolishRegistryBuilder.cs)):

@@ -57,7 +57,11 @@ namespace SortStreak
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused && verifiedPreview != null)
+            if (focused)
+            {
+                EnforcePortraitOrientation();
+            }
+            else if (verifiedPreview != null)
             {
                 CancelPointer();
                 landingStrength = 0;
