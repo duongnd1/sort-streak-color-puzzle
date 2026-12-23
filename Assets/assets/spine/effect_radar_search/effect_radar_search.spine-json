@@ -1,0 +1,2602 @@
+{
+  "skeleton": {
+    "hash": "613273745907195576",
+    "spine": "4.2.43",
+    "x": -623.0788,
+    "y": -622.51886,
+    "width": 1245.3477,
+    "height": 1245.2777,
+    "fps": 30,
+    "images": "./sucai/"
+  },
+  "bones": [
+    {
+      "name": "root",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "length": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false
+    },
+    {
+      "name": "radar_zong",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "length": 158.03,
+      "scaleX": 1,
+      "scaleY": 1,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "root"
+    },
+    {
+      "name": "radar_zong02",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "length": 206.2,
+      "scaleX": 1,
+      "scaleY": 1,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "root"
+    },
+    {
+      "name": "radar_stars",
+      "x": 0,
+      "y": 0,
+      "rotation": 70,
+      "length": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "root"
+    },
+    {
+      "name": "radar_particle_bone_01",
+      "x": -187.53,
+      "y": -306.93,
+      "rotation": 318.44,
+      "length": 0,
+      "scaleX": 0.221,
+      "scaleY": 0.221,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_02",
+      "x": -305.45,
+      "y": -299.6,
+      "rotation": 308.56,
+      "length": 0,
+      "scaleX": 0.2102,
+      "scaleY": 0.2102,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_03",
+      "x": -420.2,
+      "y": -39.39,
+      "rotation": 328.37,
+      "length": 0,
+      "scaleX": 0.2034,
+      "scaleY": 0.2034,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_04",
+      "x": -311.05,
+      "y": 58.74,
+      "rotation": 160.61,
+      "length": 0,
+      "scaleX": 0.1921,
+      "scaleY": 0.1921,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_05",
+      "x": 317.98,
+      "y": -228.47,
+      "rotation": 121.83,
+      "length": 0,
+      "scaleX": 0.2262,
+      "scaleY": 0.2262,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_06",
+      "x": 199.45,
+      "y": -183.29,
+      "rotation": 11.12,
+      "length": 0,
+      "scaleX": 0.2218,
+      "scaleY": 0.2218,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_07",
+      "x": -250.93,
+      "y": -15.53,
+      "rotation": 255.06,
+      "length": 0,
+      "scaleX": 0.2064,
+      "scaleY": 0.2064,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_08",
+      "x": 175.09,
+      "y": 203.1,
+      "rotation": 332.02,
+      "length": 0,
+      "scaleX": 0.2076,
+      "scaleY": 0.2076,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_09",
+      "x": 126.36,
+      "y": 269.9,
+      "rotation": 217.5,
+      "length": 0,
+      "scaleX": 0.2075,
+      "scaleY": 0.2075,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_10",
+      "x": -184.93,
+      "y": 336.79,
+      "rotation": 262.13,
+      "length": 0,
+      "scaleX": 0.1765,
+      "scaleY": 0.1765,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_11",
+      "x": 105.07,
+      "y": -230.07,
+      "rotation": 131.36,
+      "length": 0,
+      "scaleX": 0.2119,
+      "scaleY": 0.2119,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_12",
+      "x": -280.99,
+      "y": 19.22,
+      "rotation": 68.7,
+      "length": 0,
+      "scaleX": 0.2131,
+      "scaleY": 0.2131,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_13",
+      "x": -274.35,
+      "y": -156.76,
+      "rotation": 4.41,
+      "length": 0,
+      "scaleX": 0.2001,
+      "scaleY": 0.2001,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_14",
+      "x": 141.18,
+      "y": 118.76,
+      "rotation": 349.58,
+      "length": 0,
+      "scaleX": 0.2278,
+      "scaleY": 0.2278,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_15",
+      "x": -64.18,
+      "y": 199.33,
+      "rotation": 21.03,
+      "length": 0,
+      "scaleX": 0.1963,
+      "scaleY": 0.1963,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_16",
+      "x": -142.66,
+      "y": -204.25,
+      "rotation": 338.59,
+      "length": 0,
+      "scaleX": 0.2014,
+      "scaleY": 0.2014,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_17",
+      "x": -165.54,
+      "y": 197.88,
+      "rotation": 294.56,
+      "length": 0,
+      "scaleX": 0.19,
+      "scaleY": 0.19,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_18",
+      "x": 78.49,
+      "y": 340.49,
+      "rotation": 297.11,
+      "length": 0,
+      "scaleX": 0.2363,
+      "scaleY": 0.2363,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_19",
+      "x": -236.46,
+      "y": 22.25,
+      "rotation": 261.9,
+      "length": 0,
+      "scaleX": 0.2192,
+      "scaleY": 0.2192,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_20",
+      "x": -96.49,
+      "y": -118.63,
+      "rotation": 84.11,
+      "length": 0,
+      "scaleX": 0.2288,
+      "scaleY": 0.2288,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    },
+    {
+      "name": "radar_particle_bone_21",
+      "x": -71.11,
+      "y": -338.06,
+      "rotation": 22.64,
+      "length": 0,
+      "scaleX": 0.228,
+      "scaleY": 0.228,
+      "shearX": 0,
+      "shearY": 0,
+      "inherit": "normal",
+      "skin": false,
+      "parent": "radar_stars"
+    }
+  ],
+  "slots": [
+    {
+      "name": "image_radar_05",
+      "bone": "radar_zong02",
+      "color": "ffffffff",
+      "blend": "normal",
+      "attachment": "image_radar_02"
+    },
+    {
+      "name": "image_radar_06",
+      "bone": "radar_zong",
+      "color": "ffffffff",
+      "blend": "normal",
+      "attachment": "image_radar_04"
+    },
+    {
+      "name": "image_radar_07",
+      "bone": "radar_zong",
+      "color": "ffffffff",
+      "blend": "normal",
+      "attachment": "image_radar_04"
+    },
+    {
+      "name": "image_radar_08",
+      "bone": "radar_zong",
+      "color": "ffffffff",
+      "blend": "normal",
+      "attachment": "image_radar_04"
+    },
+    {
+      "name": "image_radar_09",
+      "bone": "radar_zong",
+      "color": "ffffffff",
+      "blend": "normal",
+      "attachment": "image_radar_04"
+    },
+    {
+      "name": "image_radar_010",
+      "bone": "radar_zong",
+      "color": "ffffffff",
+      "blend": "normal",
+      "attachment": "image_radar_04"
+    },
+    {
+      "name": "image_radar_011",
+      "bone": "radar_zong",
+      "color": "ffffffff",
+      "blend": "normal",
+      "attachment": "image_radar_04"
+    },
+    {
+      "name": "image_radar_012",
+      "bone": "radar_zong",
+      "color": "ffffffff",
+      "blend": "normal",
+      "attachment": "image_radar_04"
+    },
+    {
+      "name": "image_radar_013",
+      "bone": "radar_zong",
+      "color": "ffffffff",
+      "blend": "normal",
+      "attachment": "image_radar_04"
+    },
+    {
+      "name": "radar_particle_slot_01",
+      "bone": "radar_particle_bone_01",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_02",
+      "bone": "radar_particle_bone_02",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_03",
+      "bone": "radar_particle_bone_03",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_04",
+      "bone": "radar_particle_bone_04",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_05",
+      "bone": "radar_particle_bone_05",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_06",
+      "bone": "radar_particle_bone_06",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_07",
+      "bone": "radar_particle_bone_07",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_08",
+      "bone": "radar_particle_bone_08",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_09",
+      "bone": "radar_particle_bone_09",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_10",
+      "bone": "radar_particle_bone_10",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_11",
+      "bone": "radar_particle_bone_11",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_12",
+      "bone": "radar_particle_bone_12",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_13",
+      "bone": "radar_particle_bone_13",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_14",
+      "bone": "radar_particle_bone_14",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_15",
+      "bone": "radar_particle_bone_15",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_16",
+      "bone": "radar_particle_bone_16",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_17",
+      "bone": "radar_particle_bone_17",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_18",
+      "bone": "radar_particle_bone_18",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_19",
+      "bone": "radar_particle_bone_19",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_20",
+      "bone": "radar_particle_bone_20",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    },
+    {
+      "name": "radar_particle_slot_21",
+      "bone": "radar_particle_bone_21",
+      "color": "ffffff00",
+      "blend": "normal",
+      "attachment": "image_radar_03"
+    }
+  ],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "image_radar_05": {
+          "image_radar_02": {
+            "name": "image_radar_02",
+            "type": "region",
+            "path": "image_radar_02",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 928,
+            "height": 928,
+            "color": "ffffffff"
+          }
+        },
+        "image_radar_06": {
+          "image_radar_04": {
+            "name": "image_radar_04",
+            "type": "region",
+            "path": "image_radar_04",
+            "x": -183.56,
+            "y": 427.33,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 368,
+            "height": 172,
+            "color": "ffffffff"
+          }
+        },
+        "image_radar_07": {
+          "image_radar_04": {
+            "name": "image_radar_04",
+            "type": "region",
+            "path": "image_radar_04",
+            "x": -432.16,
+            "y": 173.02,
+            "rotation": 45,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 368,
+            "height": 172,
+            "color": "ffffffff"
+          }
+        },
+        "image_radar_08": {
+          "image_radar_04": {
+            "name": "image_radar_04",
+            "type": "region",
+            "path": "image_radar_04",
+            "x": -427.99,
+            "y": -183.56,
+            "rotation": 90,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 368,
+            "height": 172,
+            "color": "ffffffff"
+          }
+        },
+        "image_radar_09": {
+          "image_radar_04": {
+            "name": "image_radar_04",
+            "type": "region",
+            "path": "image_radar_04",
+            "x": -173.22,
+            "y": -431.6,
+            "rotation": 135,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 368,
+            "height": 172,
+            "color": "ffffffff"
+          }
+        },
+        "image_radar_010": {
+          "image_radar_04": {
+            "name": "image_radar_04",
+            "type": "region",
+            "path": "image_radar_04",
+            "x": 183.48,
+            "y": -427.83,
+            "rotation": 180,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 368,
+            "height": 172,
+            "color": "ffffffff"
+          }
+        },
+        "image_radar_011": {
+          "image_radar_04": {
+            "name": "image_radar_04",
+            "type": "region",
+            "path": "image_radar_04",
+            "x": 431.35,
+            "y": -172.6,
+            "rotation": -135,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 368,
+            "height": 172,
+            "color": "ffffffff"
+          }
+        },
+        "image_radar_012": {
+          "image_radar_04": {
+            "name": "image_radar_04",
+            "type": "region",
+            "path": "image_radar_04",
+            "x": 427.9,
+            "y": 183.85,
+            "rotation": -90,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 368,
+            "height": 172,
+            "color": "ffffffff"
+          }
+        },
+        "image_radar_013": {
+          "image_radar_04": {
+            "name": "image_radar_04",
+            "type": "region",
+            "path": "image_radar_04",
+            "x": 172.81,
+            "y": 431.84,
+            "rotation": -45,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 368,
+            "height": 172,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_01": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_02": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_03": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_04": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_05": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_06": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_07": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_08": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_09": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_10": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_11": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_12": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_13": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_14": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_15": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_16": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_17": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_18": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_19": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_20": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        },
+        "radar_particle_slot_21": {
+          "image_radar_03": {
+            "name": "image_radar_03",
+            "type": "region",
+            "path": "image_radar_03",
+            "x": 0,
+            "y": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "width": 128,
+            "height": 128,
+            "color": "ffffffff"
+          }
+        }
+      }
+    }
+  ],
+  "animations": {
+    "animation": {
+      "slots": {
+        "radar_particle_slot_01": {
+          "rgba": [
+            {
+              "time": 0.7713,
+              "color": "ffffff00"
+            },
+            {
+              "time": 0.8413001,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.2379001,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 2.7713,
+              "color": "ffffff00"
+            },
+            {
+              "time": 2.8413,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.2379003,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_02": {
+          "rgba": [
+            {
+              "time": 0.8548,
+              "color": "ffffff00"
+            },
+            {
+              "time": 0.91980004,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.2881001,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 2.8548,
+              "color": "ffffff00"
+            },
+            {
+              "time": 2.9198003,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.2881,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_03": {
+          "rgba": [
+            {
+              "time": 1.0769,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.1369,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.4769001,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.0769002,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.1369,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.4769003,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_04": {
+          "rgba": [
+            {
+              "time": 1.1661001,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.2261,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.5661001,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.1661003,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.2261,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.5661,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_05": {
+          "rgba": [
+            {
+              "time": 0.3,
+              "color": "ffffff00"
+            },
+            {
+              "time": 0.36500004,
+              "color": "ffffffff"
+            },
+            {
+              "time": 0.7334,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 2.3000002,
+              "color": "ffffff00"
+            },
+            {
+              "time": 2.365,
+              "color": "ffffffff"
+            },
+            {
+              "time": 2.7334003,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_06": {
+          "rgba": [
+            {
+              "time": 0.34330004,
+              "color": "ffffff00"
+            },
+            {
+              "time": 0.40330002,
+              "color": "ffffffff"
+            },
+            {
+              "time": 0.7433,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 2.3433003,
+              "color": "ffffff00"
+            },
+            {
+              "time": 2.4033,
+              "color": "ffffffff"
+            },
+            {
+              "time": 2.7433,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_07": {
+          "rgba": [
+            {
+              "time": 1.097,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.1470001,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.4304,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.0970001,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.1470003,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.4304,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_08": {
+          "rgba": [
+            {
+              "time": 0,
+              "color": "ffffffba"
+            },
+            {
+              "time": 0.2898,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 1.8232001,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.8932002,
+              "color": "ffffffff"
+            },
+            {
+              "time": 2.2898002,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.8232002,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.8932002,
+              "color": "ffffffff"
+            },
+            {
+              "time": 4,
+              "color": "ffffffba"
+            }
+          ]
+        },
+        "radar_particle_slot_09": {
+          "rgba": [
+            {
+              "time": 0,
+              "color": "ffffff60"
+            },
+            {
+              "time": 0.11770001,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 1.7511,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.8061,
+              "color": "ffffffff"
+            },
+            {
+              "time": 2.1177,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.7511003,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.8061001,
+              "color": "ffffffff"
+            },
+            {
+              "time": 4,
+              "color": "ffffff60"
+            }
+          ]
+        },
+        "radar_particle_slot_10": {
+          "rgba": [
+            {
+              "time": 1.4419,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.5069,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.8752002,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.4419003,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.5069003,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.6667001,
+              "color": "ffffff90",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.6667001,
+              "color": "ffffff90"
+            },
+            {
+              "time": 3.8752003,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_11": {
+          "rgba": [
+            {
+              "time": 0.48530003,
+              "color": "ffffff00"
+            },
+            {
+              "time": 0.5303,
+              "color": "ffffffff"
+            },
+            {
+              "time": 0.7853,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 2.4853003,
+              "color": "ffffff00"
+            },
+            {
+              "time": 2.5303,
+              "color": "ffffffff"
+            },
+            {
+              "time": 2.7853,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_12": {
+          "rgba": [
+            {
+              "time": 1.1284,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.1884,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.5284,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.1284003,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.1884003,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.5284002,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_13": {
+          "rgba": [
+            {
+              "time": 0.94150007,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.0015,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.3415002,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 2.9415,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.0015001,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.3415003,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_14": {
+          "rgba": [
+            {
+              "time": 0,
+              "color": "ffffffc7"
+            },
+            {
+              "time": 0.19910002,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 1.8991001,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.9441001,
+              "color": "ffffffff"
+            },
+            {
+              "time": 2.1991,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.8991003,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.9441001,
+              "color": "ffffffff"
+            },
+            {
+              "time": 4,
+              "color": "ffffffc7"
+            }
+          ]
+        },
+        "radar_particle_slot_15": {
+          "rgba": [
+            {
+              "time": 1.5126001,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.5676001,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.8792001,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.5126002,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.5676003,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.6667001,
+              "color": "ffffffae",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.6667001,
+              "color": "ffffffae"
+            },
+            {
+              "time": 3.8792002,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_16": {
+          "rgba": [
+            {
+              "time": 0.8008,
+              "color": "ffffff00"
+            },
+            {
+              "time": 0.8608001,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.2008001,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 2.8008003,
+              "color": "ffffff00"
+            },
+            {
+              "time": 2.8608,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.2008002,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_17": {
+          "rgba": [
+            {
+              "time": 1.3699001,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.4449,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.8699001,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.3699002,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.4449003,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.6667001,
+              "color": "ffffff7a",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.6667001,
+              "color": "ffffff7a"
+            },
+            {
+              "time": 3.8699002,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_18": {
+          "rgba": [
+            {
+              "time": 1.6938001,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.7388002,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.9938002,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.6938,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.7388003,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.9938002,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_19": {
+          "rgba": [
+            {
+              "time": 1.1316001,
+              "color": "ffffff00"
+            },
+            {
+              "time": 1.1966001,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.5649002,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 3.1316001,
+              "color": "ffffff00"
+            },
+            {
+              "time": 3.1966,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.5649002,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_20": {
+          "rgba": [
+            {
+              "time": 0.83910006,
+              "color": "ffffff00"
+            },
+            {
+              "time": 0.8841001,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.1391001,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 2.8391001,
+              "color": "ffffff00"
+            },
+            {
+              "time": 2.8841,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.1391003,
+              "color": "ffffff00"
+            }
+          ]
+        },
+        "radar_particle_slot_21": {
+          "rgba": [
+            {
+              "time": 0.6827,
+              "color": "ffffff00"
+            },
+            {
+              "time": 0.7327,
+              "color": "ffffffff"
+            },
+            {
+              "time": 1.0160002,
+              "color": "ffffff00",
+              "curve": "stepped"
+            },
+            {
+              "time": 2.6827,
+              "color": "ffffff00"
+            },
+            {
+              "time": 2.7327003,
+              "color": "ffffffff"
+            },
+            {
+              "time": 3.0160003,
+              "color": "ffffff00"
+            }
+          ]
+        }
+      },
+      "bones": {
+        "radar_particle_bone_01": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.221,
+              "y": 0.221,
+              "curve": "stepped"
+            },
+            {
+              "time": 0.7713,
+              "x": 0.221,
+              "y": 0.221
+            },
+            {
+              "time": 0.8413001,
+              "x": 2.21,
+              "y": 2.21
+            },
+            {
+              "time": 1.2379001,
+              "x": 0.221,
+              "y": 0.221,
+              "curve": "stepped"
+            },
+            {
+              "time": 2.7713,
+              "x": 0.221,
+              "y": 0.221
+            },
+            {
+              "time": 2.8413,
+              "x": 2.21,
+              "y": 2.21
+            },
+            {
+              "time": 3.2379003,
+              "x": 0.221,
+              "y": 0.221
+            }
+          ]
+        },
+        "radar_particle_bone_02": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.21,
+              "y": 0.21,
+              "curve": "stepped"
+            },
+            {
+              "time": 0.8548,
+              "x": 0.21,
+              "y": 0.21
+            },
+            {
+              "time": 0.91980004,
+              "x": 2.102,
+              "y": 2.102
+            },
+            {
+              "time": 1.2881001,
+              "x": 0.21,
+              "y": 0.21,
+              "curve": "stepped"
+            },
+            {
+              "time": 2.8548,
+              "x": 0.21,
+              "y": 0.21
+            },
+            {
+              "time": 2.9198003,
+              "x": 2.102,
+              "y": 2.102
+            },
+            {
+              "time": 3.2881,
+              "x": 0.21,
+              "y": 0.21
+            }
+          ]
+        },
+        "radar_particle_bone_03": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.203,
+              "y": 0.203,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.0769,
+              "x": 0.203,
+              "y": 0.203
+            },
+            {
+              "time": 1.1369,
+              "x": 2.034,
+              "y": 2.034
+            },
+            {
+              "time": 1.4769001,
+              "x": 0.203,
+              "y": 0.203,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.0769002,
+              "x": 0.203,
+              "y": 0.203
+            },
+            {
+              "time": 3.1369,
+              "x": 2.034,
+              "y": 2.034
+            },
+            {
+              "time": 3.4769003,
+              "x": 0.203,
+              "y": 0.203
+            }
+          ]
+        },
+        "radar_particle_bone_04": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.192,
+              "y": 0.192,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.1661001,
+              "x": 0.192,
+              "y": 0.192
+            },
+            {
+              "time": 1.2261,
+              "x": 1.921,
+              "y": 1.921
+            },
+            {
+              "time": 1.5661001,
+              "x": 0.192,
+              "y": 0.192,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.1661003,
+              "x": 0.192,
+              "y": 0.192
+            },
+            {
+              "time": 3.2261,
+              "x": 1.921,
+              "y": 1.921
+            },
+            {
+              "time": 3.5661,
+              "x": 0.192,
+              "y": 0.192
+            }
+          ]
+        },
+        "radar_particle_bone_05": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.226,
+              "y": 0.226,
+              "curve": "stepped"
+            },
+            {
+              "time": 0.3,
+              "x": 0.226,
+              "y": 0.226
+            },
+            {
+              "time": 0.36500004,
+              "x": 2.262,
+              "y": 2.262
+            },
+            {
+              "time": 0.7334,
+              "x": 0.226,
+              "y": 0.226,
+              "curve": "stepped"
+            },
+            {
+              "time": 2.3000002,
+              "x": 0.226,
+              "y": 0.226
+            },
+            {
+              "time": 2.365,
+              "x": 2.262,
+              "y": 2.262
+            },
+            {
+              "time": 2.7334003,
+              "x": 0.226,
+              "y": 0.226
+            }
+          ]
+        },
+        "radar_particle_bone_06": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.222,
+              "y": 0.222,
+              "curve": "stepped"
+            },
+            {
+              "time": 0.34330004,
+              "x": 0.222,
+              "y": 0.222
+            },
+            {
+              "time": 0.40330002,
+              "x": 2.218,
+              "y": 2.218
+            },
+            {
+              "time": 0.7433,
+              "x": 0.222,
+              "y": 0.222,
+              "curve": "stepped"
+            },
+            {
+              "time": 2.3433003,
+              "x": 0.222,
+              "y": 0.222
+            },
+            {
+              "time": 2.4033,
+              "x": 2.218,
+              "y": 2.218
+            },
+            {
+              "time": 2.7433,
+              "x": 0.222,
+              "y": 0.222
+            }
+          ]
+        },
+        "radar_particle_bone_07": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.206,
+              "y": 0.206,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.097,
+              "x": 0.206,
+              "y": 0.206
+            },
+            {
+              "time": 1.1470001,
+              "x": 2.064,
+              "y": 2.064
+            },
+            {
+              "time": 1.4304,
+              "x": 0.206,
+              "y": 0.206,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.0970001,
+              "x": 0.206,
+              "y": 0.206
+            },
+            {
+              "time": 3.1470003,
+              "x": 2.064,
+              "y": 2.064
+            },
+            {
+              "time": 3.4304,
+              "x": 0.206,
+              "y": 0.206
+            }
+          ]
+        },
+        "radar_particle_bone_08": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 2.076,
+              "y": 2.076
+            },
+            {
+              "time": 0.2898,
+              "x": 0.208,
+              "y": 0.208,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.8232001,
+              "x": 0.208,
+              "y": 0.208
+            },
+            {
+              "time": 1.8932002,
+              "x": 2.076,
+              "y": 2.076
+            },
+            {
+              "time": 2.2898002,
+              "x": 0.208,
+              "y": 0.208,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.8232002,
+              "x": 0.208,
+              "y": 0.208
+            },
+            {
+              "time": 3.8932002,
+              "x": 2.076,
+              "y": 2.076
+            }
+          ]
+        },
+        "radar_particle_bone_09": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 2.075,
+              "y": 2.075
+            },
+            {
+              "time": 0.11770001,
+              "x": 0.207,
+              "y": 0.207,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.7511,
+              "x": 0.207,
+              "y": 0.207
+            },
+            {
+              "time": 1.8061,
+              "x": 2.075,
+              "y": 2.075
+            },
+            {
+              "time": 2.1177,
+              "x": 0.207,
+              "y": 0.207,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.7511003,
+              "x": 0.207,
+              "y": 0.207
+            },
+            {
+              "time": 3.8061001,
+              "x": 2.075,
+              "y": 2.075
+            }
+          ]
+        },
+        "radar_particle_bone_10": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.176,
+              "y": 0.176,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.4419,
+              "x": 0.176,
+              "y": 0.176
+            },
+            {
+              "time": 1.5069,
+              "x": 1.765,
+              "y": 1.765
+            },
+            {
+              "time": 1.8752002,
+              "x": 0.176,
+              "y": 0.176,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.4419003,
+              "x": 0.176,
+              "y": 0.176
+            },
+            {
+              "time": 3.5069003,
+              "x": 1.765,
+              "y": 1.765,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.6667001,
+              "x": 1.765,
+              "y": 1.765
+            },
+            {
+              "time": 3.8752003,
+              "x": 0.176,
+              "y": 0.176
+            }
+          ]
+        },
+        "radar_particle_bone_11": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.212,
+              "y": 0.212,
+              "curve": "stepped"
+            },
+            {
+              "time": 0.48530003,
+              "x": 0.212,
+              "y": 0.212
+            },
+            {
+              "time": 0.5303,
+              "x": 2.119,
+              "y": 2.119
+            },
+            {
+              "time": 0.7853,
+              "x": 0.212,
+              "y": 0.212,
+              "curve": "stepped"
+            },
+            {
+              "time": 2.4853003,
+              "x": 0.212,
+              "y": 0.212
+            },
+            {
+              "time": 2.5303,
+              "x": 2.119,
+              "y": 2.119
+            },
+            {
+              "time": 2.7853,
+              "x": 0.212,
+              "y": 0.212
+            }
+          ]
+        },
+        "radar_particle_bone_12": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.213,
+              "y": 0.213,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.1284,
+              "x": 0.213,
+              "y": 0.213
+            },
+            {
+              "time": 1.1884,
+              "x": 2.131,
+              "y": 2.131
+            },
+            {
+              "time": 1.5284,
+              "x": 0.213,
+              "y": 0.213,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.1284003,
+              "x": 0.213,
+              "y": 0.213
+            },
+            {
+              "time": 3.1884003,
+              "x": 2.131,
+              "y": 2.131
+            },
+            {
+              "time": 3.5284002,
+              "x": 0.213,
+              "y": 0.213
+            }
+          ]
+        },
+        "radar_particle_bone_13": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.2,
+              "y": 0.2,
+              "curve": "stepped"
+            },
+            {
+              "time": 0.94150007,
+              "x": 0.2,
+              "y": 0.2
+            },
+            {
+              "time": 1.0015,
+              "x": 2.001,
+              "y": 2.001
+            },
+            {
+              "time": 1.3415002,
+              "x": 0.2,
+              "y": 0.2,
+              "curve": "stepped"
+            },
+            {
+              "time": 2.9415,
+              "x": 0.2,
+              "y": 0.2
+            },
+            {
+              "time": 3.0015001,
+              "x": 2.001,
+              "y": 2.001
+            },
+            {
+              "time": 3.3415003,
+              "x": 0.2,
+              "y": 0.2
+            }
+          ]
+        },
+        "radar_particle_bone_14": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 2.278,
+              "y": 2.278
+            },
+            {
+              "time": 0.19910002,
+              "x": 0.228,
+              "y": 0.228,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.8991001,
+              "x": 0.228,
+              "y": 0.228
+            },
+            {
+              "time": 1.9441001,
+              "x": 2.278,
+              "y": 2.278
+            },
+            {
+              "time": 2.1991,
+              "x": 0.228,
+              "y": 0.228,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.8991003,
+              "x": 0.228,
+              "y": 0.228
+            },
+            {
+              "time": 3.9441001,
+              "x": 2.278,
+              "y": 2.278
+            }
+          ]
+        },
+        "radar_particle_bone_15": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.196,
+              "y": 0.196,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.5126001,
+              "x": 0.196,
+              "y": 0.196
+            },
+            {
+              "time": 1.5676001,
+              "x": 1.963,
+              "y": 1.963
+            },
+            {
+              "time": 1.8792001,
+              "x": 0.196,
+              "y": 0.196,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.5126002,
+              "x": 0.196,
+              "y": 0.196
+            },
+            {
+              "time": 3.5676003,
+              "x": 1.963,
+              "y": 1.963
+            },
+            {
+              "time": 3.6667001,
+              "x": 0.196,
+              "y": 0.196
+            }
+          ]
+        },
+        "radar_particle_bone_16": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.201,
+              "y": 0.201,
+              "curve": "stepped"
+            },
+            {
+              "time": 0.8008,
+              "x": 0.201,
+              "y": 0.201
+            },
+            {
+              "time": 0.8608001,
+              "x": 2.014,
+              "y": 2.014
+            },
+            {
+              "time": 1.2008001,
+              "x": 0.201,
+              "y": 0.201,
+              "curve": "stepped"
+            },
+            {
+              "time": 2.8008003,
+              "x": 0.201,
+              "y": 0.201
+            },
+            {
+              "time": 2.8608,
+              "x": 2.014,
+              "y": 2.014
+            },
+            {
+              "time": 3.2008002,
+              "x": 0.201,
+              "y": 0.201
+            }
+          ]
+        },
+        "radar_particle_bone_17": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.19,
+              "y": 0.19,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.3699001,
+              "x": 0.19,
+              "y": 0.19
+            },
+            {
+              "time": 1.4449,
+              "x": 1.9,
+              "y": 1.9
+            },
+            {
+              "time": 1.8699001,
+              "x": 0.19,
+              "y": 0.19,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.3699002,
+              "x": 0.19,
+              "y": 0.19
+            },
+            {
+              "time": 3.4449003,
+              "x": 1.9,
+              "y": 1.9
+            },
+            {
+              "time": 3.6667001,
+              "x": 0.19,
+              "y": 0.19
+            }
+          ]
+        },
+        "radar_particle_bone_18": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.236,
+              "y": 0.236,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.6938001,
+              "x": 0.236,
+              "y": 0.236
+            },
+            {
+              "time": 1.7388002,
+              "x": 2.363,
+              "y": 2.363
+            },
+            {
+              "time": 1.9938002,
+              "x": 0.236,
+              "y": 0.236,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.6938,
+              "x": 0.236,
+              "y": 0.236
+            },
+            {
+              "time": 3.7388003,
+              "x": 2.363,
+              "y": 2.363
+            },
+            {
+              "time": 3.9938002,
+              "x": 0.236,
+              "y": 0.236
+            }
+          ]
+        },
+        "radar_particle_bone_19": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.219,
+              "y": 0.219,
+              "curve": "stepped"
+            },
+            {
+              "time": 1.1316001,
+              "x": 0.219,
+              "y": 0.219
+            },
+            {
+              "time": 1.1966001,
+              "x": 2.192,
+              "y": 2.192
+            },
+            {
+              "time": 1.5649002,
+              "x": 0.219,
+              "y": 0.219,
+              "curve": "stepped"
+            },
+            {
+              "time": 3.1316001,
+              "x": 0.219,
+              "y": 0.219
+            },
+            {
+              "time": 3.1966,
+              "x": 2.192,
+              "y": 2.192
+            },
+            {
+              "time": 3.5649002,
+              "x": 0.219,
+              "y": 0.219
+            }
+          ]
+        },
+        "radar_particle_bone_20": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.229,
+              "y": 0.229,
+              "curve": "stepped"
+            },
+            {
+              "time": 0.83910006,
+              "x": 0.229,
+              "y": 0.229
+            },
+            {
+              "time": 0.8841001,
+              "x": 2.288,
+              "y": 2.288
+            },
+            {
+              "time": 1.1391001,
+              "x": 0.229,
+              "y": 0.229,
+              "curve": "stepped"
+            },
+            {
+              "time": 2.8391001,
+              "x": 0.229,
+              "y": 0.229
+            },
+            {
+              "time": 2.8841,
+              "x": 2.288,
+              "y": 2.288
+            },
+            {
+              "time": 3.1391003,
+              "x": 0.229,
+              "y": 0.229
+            }
+          ]
+        },
+        "radar_particle_bone_21": {
+          "scale": [
+            {
+              "time": 0,
+              "x": 0.228,
+              "y": 0.228,
+              "curve": "stepped"
+            },
+            {
+              "time": 0.6827,
+              "x": 0.228,
+              "y": 0.228
+            },
+            {
+              "time": 0.7327,
+              "x": 2.28,
+              "y": 2.28
+            },
+            {
+              "time": 1.0160002,
+              "x": 0.228,
+              "y": 0.228,
+              "curve": "stepped"
+            },
+            {
+              "time": 2.6827,
+              "x": 0.228,
+              "y": 0.228
+            },
+            {
+              "time": 2.7327003,
+              "x": 2.28,
+              "y": 2.28
+            },
+            {
+              "time": 3.0160003,
+              "x": 0.228,
+              "y": 0.228
+            }
+          ]
+        },
+        "radar_zong02": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 795
+            },
+            {
+              "time": 1.9666668,
+              "value": 434.5
+            },
+            {
+              "time": 4,
+              "value": 74.5
+            }
+          ]
+        },
+        "radar_zong": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 45
+            },
+            {
+              "time": 1.0666667,
+              "value": 36.649216
+            },
+            {
+              "time": 4,
+              "value": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

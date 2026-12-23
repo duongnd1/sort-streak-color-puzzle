@@ -1,0 +1,1445 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using SortStreak.Ads;
+using SortStreak.Polish;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace SortStreak.Modern
+{
+    /// <summary>
+    /// uGUI Gameplay HUD styled 1:1 from Art Check/play custom asset sheet (PlayHud/):
+    /// - Top-left glossy blue Back button + subtle Settings gear
+    /// - Top-center bold "Level N" + flame "Streak N"
+    /// - Top-right gold-rimmed cream Coin Pill with clover coin icon
+    /// - Wooden IQ Gauge (40 / 90 / IQ badge / 180 + green ProgressBling fill) + Basket Quota Tray
+    ///   with individual full / active / ghost woven baskets & bottom "C/G" tab
+    /// - Full-width curved wooden plank + grass/clovers Bottom Booster Dock with 4 glossy gold-rimmed
+    ///   round buttons (Undo + UndoGuideRipple, Hint, +Rope, Reset) & circular count badges.
+    /// </summary>
+    public sealed class ModernHudView : MonoBehaviour
+    {
+        private const string ArtPrefix = "FruitSwipeArt/Sprites/UI/PlayHud/";
+
+        public event Action OnHomeClicked;
+        public event Action OnSettingsClicked;
+        public event Action OnUndoClicked;
+        public event Action OnHintClicked;
+        public event Action OnAddRopeClicked;
+        public event Action OnRestartClicked;
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+        public event Action OnQaAutoWinClicked;
+        public event Action OnQaPickerClicked;
+#endif
+
+        private RectTransform _root;
+        private RectTransform _topBarRt;
+        private RectTransform _dockRootRt;
+        private Rect _lastSafeArea;
+        private Vector2 _lastScreenSize;
+        private float _bannerHeightCanvasPx;
+        private float _lastBottomPad;
+        private BoardVisualTheme _theme = BoardVisualTheme.FruitSwipeArt;
+
+        // Top HUD elements
+        private Image _homeBgImg;
+        private Image _settingsImg;
+        private Image _flameIconImg;
+        private Image _coinPillImg;
+        private Image _coinIconImg;
+        private Image _iqBadgeImg;
+        private Image _quotaTrayImg;
+        private Image _quotaFill;
+        private float _displayedQuotaFill = 0.25f;
+        private Sprite _slicedIqFillSp;
+        private RectTransform _basketsRowRt;
+        private readonly List<Image> _basketSlots = new List<Image>();
+        private Sprite _basketFullSp;
+        private Sprite _basketActiveSp;
+        private Sprite _basketGhostSp;
+
+        // Bottom Dock elements
+        private RectTransform _toastRt;
+        private Image _toastBgImg;
+        private Sprite _slicedErrorToastSp;
+        private Sprite _slicedInfoToastSp;
+        private float _toastAnimAge;
+
+        // Level 1 Tutorial Banner (sits cleanly above BoosterDock, hides automatically when Toast is active or after Level 1)
+        private RectTransform _tutorialRt;
+        private Image _tutorialBgImg;
+        private TMP_Text _tutorialText;
+        private bool _tutorialVisible;
+
+        // Rank Collect floating right-edge tab (1:1 Godot RankCollectBar: hidden during play, slides in/out on win!)
+        private RectTransform _rankCollectBarRt;
+        private Image _rankCollectBgImg;
+        private Image _rankCollectIconImg;
+        private TMP_Text _rankCollectText;
+        private TMP_Text _rankCollectFloatText;
+        private float _rankBarSlideOffset = 220f;
+        private bool _rankBarPresenting;
+        private float _rankPunchTimer;
+        private float _rankFloatTimer;
+        private int _rankDisplayedScore;
+        private int _rankFloatAccum;
+        private Coroutine _rankImpactRoutine;
+        private Vector2 _rankIconBasePos = new Vector2(-46f, 0f);
+
+        private TMP_Text _levelTitle;
+        private TMP_Text _streakText;
+        private TMP_Text _coinsText;
+        private TMP_Text _quotaText;
+        private TMP_Text _toastText;
+        private CanvasGroup _toastGroup;
+
+        private Material _progressBlingMat;
+        private Image _undoRipple;
+        private Image _undoRipple2;
+        private Material _undoRippleMat;
+        private Material _disabledGrayMat;
+        private float _targetQuotaFill;
+        private float _quotaPunchTimer;
+        private int _lastBasketGoal = -1;
+        private int _lastBasketCollected = -1;
+
+        private Button _undoBtn;
+        private Button _hintBtn;
+        private Button _addRopeBtn;
+        private TMP_Text _undoBadge;
+        private TMP_Text _hintBadge;
+        private TMP_Text _addRopeBadge;
+        private Image _undoIcon;
+        private Image _hintIcon;
+        private Image _addRopeIcon;
+        private Image _restartIcon;
+        private Image _undoBadgeBg;
+        private Image _hintBadgeBg;
+        private Image _addRopeBadgeBg;
+        private struct BoosterPillRefs
+        {
+            public GameObject Root;
+            public Image Bg;
+            public Image Icon;
+            public TMP_Text Label;
+        }
+
+        private BoosterPillRefs _undoPill;
+        private BoosterPillRefs _hintPill;
+        private BoosterPillRefs _addRopePill;
+        private Sprite _coinIconSp;
+        private Sprite _adPlayIconSp;
+        private Sprite _pillOrangeSp;
+        private Sprite _pillGreenSp;
+
+        private float _blingAngle;
+        private float _rippleTime;
+        private bool _showUndoGuide;
+        private float _toastTimer;
+        private bool _lastCanUndo = true;
+        private bool _lastCanAddRope = true;
+
+        private static Material _cachedOutlineMat;
+        private static Material _cachedHeaderOutlineMat;
+        private static readonly Color InkDarkBrown = new Color(0.35f, 0.17f, 0.05f, 1f);
+        private static readonly Color InkDeepCocoa = new Color(0.28f, 0.14f, 0.05f, 1f);
+        private static readonly Color InkWarmStreak = new Color(1f, 0.91f, 0.56f, 1f);
+        private static readonly Color HeaderBrightCream = new Color(1f, 0.99f, 0.93f, 1f);
+
+        public void Build(Transform canvasParent)
+        {
+            if (_root != null) return;
+            var reg = PolishMaterialRegistry.Instance;
+
+            var rootGo = new GameObject("ModernHudView", typeof(RectTransform));
+            rootGo.transform.SetParent(canvasParent, false);
+            _root = rootGo.GetComponent<RectTransform>();
+            Stretch(_root);
+
+            var disSh = reg != null ? reg.GetShader("SortStreak/DisabledGray") : Shader.Find("SortStreak/DisabledGray");
+            if (disSh != null) _disabledGrayMat = new Material(disSh);
+
+            // Cache basket state sprites
+            _basketFullSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_basket_full");
+            _basketActiveSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_basket_active");
+            _basketGhostSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_basket_ghost");
+
+            // =========================================================================
+            // 1. TOP HEADER (exact match to Play reference Image 1 + SafeArea notch clearance)
+            // =========================================================================
+            var topBar = CreateRect("TopHeader", _root, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -520f), Vector2.zero);
+            _topBarRt = topBar;
+
+            // Top-Left: Glossy blue round Back button in golden wooden ring
+            var homeRt = CreateAlignedPanel("BtnHome", topBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -20f), new Vector2(118f, 118f), out _homeBgImg);
+            homeRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnHomeClicked?.Invoke());
+            homeRt.gameObject.AddComponent<CommonButtonMotion>();
+
+            // Settings gear hidden on gameplay HUD per UX request (Settings remains accessible from Home)
+            var setRt = CreateAlignedPanel("BtnSettings", topBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(162f, -38f), new Vector2(78f, 78f), out _settingsImg);
+            setRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnSettingsClicked?.Invoke());
+            setRt.gameObject.AddComponent<CommonButtonMotion>();
+            setRt.gameObject.SetActive(false);
+
+#if UNITY_EDITOR || SORTSTREAK_QA_TEST
+            // QA Test Mode compact buttons tucked cleanly beside Back button (compiled ONLY in Editor & TEST APK!)
+            var qaWinRt = CreateAlignedPanel("BtnQaAutoWin", topBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(160f, -20f), new Vector2(118f, 48f), out var qaWinImg);
+            qaWinImg.color = new Color32(46, 176, 68, 240);
+            qaWinRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnQaAutoWinClicked?.Invoke());
+            qaWinRt.gameObject.AddComponent<CommonButtonMotion>();
+            CreateTmp("QaWinLabel", qaWinRt, Vector2.zero, new Vector2(110f, 42f), "WIN", 26, TextAlignmentOptions.Center, Color.white, true);
+
+            var qaLvRt = CreateAlignedPanel("BtnQaLevelPick", topBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(160f, -76f), new Vector2(118f, 48f), out var qaLvImg);
+            qaLvImg.color = new Color32(36, 134, 224, 240);
+            qaLvRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnQaPickerClicked?.Invoke());
+            qaLvRt.gameObject.AddComponent<CommonButtonMotion>();
+            CreateTmp("QaLvLabel", qaLvRt, Vector2.zero, new Vector2(110f, 42f), "LV", 26, TextAlignmentOptions.Center, Color.white, true);
+#endif
+
+            // Top-Center: Bold high-contrast "Level 12" + glowing flame "Streak 0" (pops crisply off the sky!)
+            _levelTitle = CreateTmp("LevelTitle", topBar, Vector2.zero, new Vector2(480f, 70f), "Level 1", 62, TextAlignmentOptions.Center, HeaderBrightCream, false);
+            ApplyHeaderPopStyle(_levelTitle, HeaderBrightCream);
+            var lvlRt = _levelTitle.rectTransform;
+            lvlRt.anchorMin = new Vector2(0.5f, 1f);
+            lvlRt.anchorMax = new Vector2(0.5f, 1f);
+            lvlRt.pivot = new Vector2(0.5f, 1f);
+            lvlRt.anchoredPosition = new Vector2(0f, -18f);
+
+            var streakRow = CreateRect("StreakRow", topBar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-210f, -132f), new Vector2(210f, -84f));
+            var streakHlg = streakRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            streakHlg.spacing = 6f;
+            streakHlg.childAlignment = TextAnchor.MiddleCenter;
+            streakHlg.childControlWidth = false;
+            streakHlg.childControlHeight = false;
+            streakHlg.childForceExpandWidth = false;
+            streakHlg.childForceExpandHeight = false;
+
+            _flameIconImg = CreateChildIcon("FlameIcon", streakRow, Vector2.zero, new Vector2(40f, 46f));
+            _streakText = CreateTmp("StreakText", streakRow, Vector2.zero, new Vector2(240f, 46f), "Streak 0", 33, TextAlignmentOptions.Left, InkWarmStreak, false);
+            _streakText.enableAutoSizing = true;
+            _streakText.fontSizeMin = 20f;
+            _streakText.fontSizeMax = 33f;
+            var streakCsf = _streakText.gameObject.AddComponent<ContentSizeFitter>();
+            streakCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            ApplyHeaderPopStyle(_streakText, InkWarmStreak);
+
+            // Top-Right: Gold-rimmed cream Coin Pill + Clover Coin + Bold brown balance
+            var coinPill = CreateAlignedPanel("CoinPill", topBar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-26f, -16f), new Vector2(264f, 102f), out _coinPillImg);
+            _coinIconImg = CreateChildIcon("CoinIcon", coinPill, new Vector2(-74f, 2f), new Vector2(68f, 68f));
+            _coinsText = CreateTmp("CoinsText", coinPill, new Vector2(36f, 2f), new Vector2(146f, 58f), "300", 40, TextAlignmentOptions.Center, InkDarkBrown, false);
+
+            // =========================================================================
+            // 2. WOODEN IQ + BASKET QUOTA TRAY (relaxed vertical spacing with airy sky pocket!)
+            // =========================================================================
+            // Native 3D play_quota_tray.png ratio is 947x233 (4.064:1) -> 1004x247 centered cleanly
+            var trayRt = CreateAlignedPanel("QuotaTray", topBar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -238f), new Vector2(1004f, 247f), out _quotaTrayImg);
+            _quotaTrayImg.raycastTarget = false;
+
+            // IQ scale header aligned directly above exact measured 3D trough edges & dividers with generous gap below Streak 0:
+            // trough left=-199, divider1=-65, divider2=+51, trough right=+187
+            var iqScaleRow = CreateRect("IqScaleRow", trayRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-260f, -2f), new Vector2(260f, 54f));
+            CreateTmp("Iq40", iqScaleRow, new Vector2(-182f, -3f), new Vector2(88f, 42f), "40", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
+            CreateTmp("Iq90", iqScaleRow, new Vector2(-62f, -3f), new Vector2(88f, 42f), "90", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
+            _iqBadgeImg = CreateChildIcon("IqBadge", iqScaleRow, new Vector2(52f, 2f), new Vector2(58f, 58f));
+            CreateTmp("Iq180", iqScaleRow, new Vector2(176f, -3f), new Vector2(96f, 42f), "180", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
+
+            // Pixel-exact recessed inner brown IQ trough in 3D play_quota_tray.png (947x233):
+            // Flush-fit to inner brown bevel walls: x=[284..652]/947 => [0.2999..0.6885], y_top=24..y_bot=52 => bottom-up [0.7740..0.8965]
+            var troughGo = new GameObject("IqTrough", typeof(RectTransform), typeof(RectMask2D));
+            troughGo.transform.SetParent(trayRt, false);
+            var troughRt = troughGo.GetComponent<RectTransform>();
+            troughRt.anchorMin = new Vector2(0.2999f, 0.7740f);
+            troughRt.anchorMax = new Vector2(0.6885f, 0.8965f);
+            troughRt.offsetMin = Vector2.zero;
+            troughRt.offsetMax = Vector2.zero;
+
+            // Glossy green rounded capsule fill inside IqTrough (9-sliced runtime sprite so BOTH ends stay round!)
+            var fillGo = new GameObject("QuotaFill", typeof(RectTransform), typeof(Image));
+            fillGo.transform.SetParent(troughRt, false);
+            var fillRt = fillGo.GetComponent<RectTransform>();
+            fillRt.anchorMin = new Vector2(0f, 0f);
+            fillRt.anchorMax = new Vector2(0.25f, 1f);
+            fillRt.offsetMin = Vector2.zero;
+            fillRt.offsetMax = Vector2.zero;
+            _quotaFill = fillGo.GetComponent<Image>();
+            _quotaFill.raycastTarget = false;
+            _quotaFill.color = Color.white;
+            ApplySlicedIqFillSprite();
+            _progressBlingMat = null;
+
+            // Middle Cream Tray holding dynamic horizontal row of woven baskets (full / active / ghost)
+            var rowGo = new GameObject("BasketsRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            rowGo.transform.SetParent(trayRt, false);
+            _basketsRowRt = rowGo.GetComponent<RectTransform>();
+            _basketsRowRt.anchorMin = new Vector2(0.032f, 0.300f);
+            _basketsRowRt.anchorMax = new Vector2(0.968f, 0.715f);
+            _basketsRowRt.offsetMin = Vector2.zero;
+            _basketsRowRt.offsetMax = Vector2.zero;
+            var hlg = rowGo.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6f;
+            hlg.padding = new RectOffset(8, 8, 2, 2);
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = true;
+
+            // Bottom Wooden Tab Counter: "1/10" (norm x=[0.405..0.595], y=[0.072..0.228])
+            _quotaText = CreateTmp("QuotaText", trayRt, Vector2.zero, Vector2.zero, "0/10", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
+            var qrt = _quotaText.rectTransform;
+            qrt.anchorMin = new Vector2(0.405f, 0.072f);
+            qrt.anchorMax = new Vector2(0.595f, 0.228f);
+            qrt.offsetMin = Vector2.zero;
+            qrt.offsetMax = Vector2.zero;
+
+            // Rank Collect Bar tucked cleanly into open sky pocket BELOW CoinPill (-118) and ABOVE QuotaTray right wing (-224)
+            // Zero overlap with BoardWoodenShelf or baskets on 9:16 portrait and all other aspect ratios!
+            _rankCollectBarRt = CreateAlignedPanel("RankCollectBar", _root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, -134f), new Vector2(204f, 62f), out _rankCollectBgImg);
+            GodotThemeCatalog.ApplySprite(_rankCollectBgImg, GodotThemeCatalog.GetRankCollectSprite("rank_collect_bar_bg"), new Color(0.98f, 0.90f, 0.64f, 0.96f), false);
+            _rankCollectIconImg = CreateChildIcon("RankCollectIcon", _rankCollectBarRt, new Vector2(-46f, 0f), new Vector2(46f, 46f));
+            _rankCollectText = CreateTmp("RankCollectScore", _rankCollectBarRt, new Vector2(30f, 0f), new Vector2(108f, 50f), "0", 29, TextAlignmentOptions.Center, InkDeepCocoa, false);
+            _rankCollectFloatText = CreateTmp("RankCollectFloat", _rankCollectBarRt, new Vector2(-8f, -44f), new Vector2(160f, 40f), "", 28, TextAlignmentOptions.Center, new Color(1f, 0.88f, 0.22f, 1f), true);
+            _rankCollectFloatText.gameObject.SetActive(false);
+            _rankCollectBarRt.gameObject.SetActive(false);
+
+            // Toast Banner placed cleanly in the open cream pocket ABOVE the floating Booster Dock & BELOW the ribbons (ZERO overlap with baskets!)
+            _toastRt = CreateAlignedPanel("ToastBanner", _root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 264f), new Vector2(740f, 76f), out _toastBgImg);
+            _toastBgImg.raycastTarget = false;
+            _toastGroup = _toastRt.gameObject.AddComponent<CanvasGroup>();
+            _toastGroup.alpha = 0f;
+            _toastGroup.blocksRaycasts = false;
+            _toastText = CreateTmp("ToastText", _toastRt, Vector2.zero, Vector2.zero, "", 28, TextAlignmentOptions.Center, InkDeepCocoa, false);
+            _toastText.enableAutoSizing = true;
+            _toastText.fontSizeMin = 21f;
+            _toastText.fontSizeMax = 28f;
+            _toastText.rectTransform.anchorMin = Vector2.zero;
+            _toastText.rectTransform.anchorMax = Vector2.one;
+            _toastText.rectTransform.offsetMin = new Vector2(40f, 8f);
+            _toastText.rectTransform.offsetMax = new Vector2(-40f, -8f);
+
+            // Level 1 Tutorial Guide Banner (warm cream pill with dark readable text directly above BoosterDock)
+            _tutorialRt = CreateAlignedPanel("TutorialBanner", _root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 268f), new Vector2(880f, 94f), out _tutorialBgImg);
+            _tutorialBgImg.raycastTarget = false;
+            _tutorialText = CreateTmp("TutorialText", _tutorialRt, Vector2.zero, Vector2.zero, "", 27, TextAlignmentOptions.Center, InkDeepCocoa, false);
+            _tutorialText.enableWordWrapping = true;
+            _tutorialText.enableAutoSizing = true;
+            _tutorialText.fontSizeMin = 19f;
+            _tutorialText.fontSizeMax = 27f;
+            _tutorialText.rectTransform.anchorMin = Vector2.zero;
+            _tutorialText.rectTransform.anchorMax = Vector2.one;
+            _tutorialText.rectTransform.offsetMin = new Vector2(44f, 10f);
+            _tutorialText.rectTransform.offsetMax = new Vector2(-44f, -10f);
+            _tutorialRt.gameObject.SetActive(false);
+
+            // =========================================================================
+            // 3. CLEAN FLOATING BOOSTER DOCK (no wooden plank bg - pure bg_board_picnic.png!)
+            // =========================================================================
+            var dockRoot = CreateRect("BoosterDock", _root, new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 216f));
+            _dockRootRt = dockRoot;
+
+            // 4 Centered glossy gold-rimmed round booster buttons cleanly balanced in the dock zone (no text labels beneath!)
+            float[] btnXs = { -354f, -118f, 118f, 354f };
+            float btnY = 108f;
+
+            // 1. Undo button + dual-ring UndoGuideRipple
+            var undoGo = CreateBoosterButton("BtnUndo", dockRoot, new Vector2(btnXs[0], btnY), "Undo", () => OnUndoClicked?.Invoke(), out _undoBtn, out _undoBadge, out _undoIcon, out _undoBadgeBg);
+            _undoPill = CreateBoosterCoinBadge(undoGo.transform, RewardEconomy.UndoPrice);
+            var ringSp = reg != null ? (reg.GetSprite("ef_ring_001") ?? reg.GetSprite("et_ring_700") ?? reg.GetSprite("et_glow_601")) : null;
+            var ripSh = reg != null ? reg.GetShader("SortStreak/UndoGuideRipple") : Shader.Find("SortStreak/UndoGuideRipple");
+            if (ripSh != null) _undoRippleMat = new Material(ripSh);
+
+            var ripGo = new GameObject("UndoGuideRipple", typeof(RectTransform), typeof(Image));
+            ripGo.transform.SetParent(undoGo.transform, false);
+            ripGo.transform.SetAsFirstSibling();
+            var ripRt = ripGo.GetComponent<RectTransform>();
+            ripRt.anchorMin = new Vector2(0.5f, 0.5f);
+            ripRt.anchorMax = new Vector2(0.5f, 0.5f);
+            ripRt.sizeDelta = new Vector2(226f, 226f);
+            _undoRipple = ripGo.GetComponent<Image>();
+            _undoRipple.raycastTarget = false;
+            _undoRipple.sprite = ringSp;
+            if (_undoRippleMat != null) _undoRipple.material = _undoRippleMat;
+            ripGo.SetActive(false);
+
+            var ripGo2 = new GameObject("UndoGuideRippleEcho", typeof(RectTransform), typeof(Image));
+            ripGo2.transform.SetParent(undoGo.transform, false);
+            ripGo2.transform.SetAsFirstSibling();
+            var ripRt2 = ripGo2.GetComponent<RectTransform>();
+            ripRt2.anchorMin = new Vector2(0.5f, 0.5f);
+            ripRt2.anchorMax = new Vector2(0.5f, 0.5f);
+            ripRt2.sizeDelta = new Vector2(226f, 226f);
+            _undoRipple2 = ripGo2.GetComponent<Image>();
+            _undoRipple2.raycastTarget = false;
+            _undoRipple2.sprite = ringSp;
+            if (_undoRippleMat != null) _undoRipple2.material = _undoRippleMat;
+            ripGo2.SetActive(false);
+
+            // 2. Hint button
+            var hintGo = CreateBoosterButton("BtnHint", dockRoot, new Vector2(btnXs[1], btnY), "Hint", () => OnHintClicked?.Invoke(), out _hintBtn, out _hintBadge, out _hintIcon, out _hintBadgeBg);
+            _hintPill = CreateBoosterCoinBadge(hintGo.transform, RewardEconomy.HintPrice);
+
+            // 3. Add Rope button
+            var ropeGo = CreateBoosterButton("BtnAddRope", dockRoot, new Vector2(btnXs[2], btnY), "+Rope", () => OnAddRopeClicked?.Invoke(), out _addRopeBtn, out _addRopeBadge, out _addRopeIcon, out _addRopeBadgeBg);
+            _addRopePill = CreateBoosterCoinBadge(ropeGo.transform, RewardEconomy.RopePrice);
+
+            // 4. Restart button (no count badge - matching reference Image 2!)
+            CreateBoosterButton("BtnRestart", dockRoot, new Vector2(btnXs[3], btnY), "Reset", () => OnRestartClicked?.Invoke(), out _, out var resetBadge, out _restartIcon, out var resetBadgeBg);
+            if (resetBadgeBg != null) resetBadgeBg.gameObject.SetActive(false);
+            if (resetBadge != null) resetBadge.gameObject.SetActive(false);
+
+            ApplyTheme(_theme);
+            ApplySafeAreaLayout(true);
+            SetVisible(false);
+        }
+
+        public void SetBannerOffset(float bannerHeightCanvasPx)
+        {
+            float clamped = Mathf.Max(0f, bannerHeightCanvasPx);
+            if (Mathf.Abs(clamped - _bannerHeightCanvasPx) < 0.5f) return;
+            _bannerHeightCanvasPx = clamped;
+            ApplySafeAreaLayout(true);
+        }
+
+        private void ApplySafeAreaLayout(bool force = false)
+        {
+            if (_root == null) return;
+            Vector2 curScreen = new Vector2(Screen.width, Screen.height);
+            Rect curSafe = Screen.safeArea;
+            if (!force && curScreen == _lastScreenSize && curSafe == _lastSafeArea) return;
+            _lastScreenSize = curScreen;
+            _lastSafeArea = curSafe;
+
+            UiViewportMetrics.GetSafeInsets(_root, out _, out _, out float topSafe, out _, out _, out _);
+            float bottomPad = UiViewportMetrics.ComputeBottomDockPad(_root, _bannerHeightCanvasPx);
+            _lastBottomPad = bottomPad;
+
+            if (_topBarRt != null)
+            {
+                _topBarRt.offsetMax = new Vector2(0f, -topSafe);
+                _topBarRt.offsetMin = new Vector2(0f, -520f - topSafe);
+            }
+            if (_rankCollectBarRt != null)
+                _rankCollectBarRt.anchoredPosition = new Vector2(_rankBarSlideOffset, -134f - topSafe);
+            if (_dockRootRt != null)
+            {
+                _dockRootRt.offsetMin = new Vector2(0f, bottomPad);
+                _dockRootRt.offsetMax = new Vector2(0f, 216f + bottomPad);
+            }
+            if (_toastRt != null)
+                _toastRt.anchoredPosition = new Vector2(0f, 264f + bottomPad);
+            if (_tutorialRt != null)
+                _tutorialRt.anchoredPosition = new Vector2(0f, 268f + bottomPad);
+        }
+
+        public void ApplyTheme(BoardVisualTheme theme)
+        {
+            _theme = theme;
+            if (_root == null) return;
+
+            // Load custom PlayHud art assets directly (with graceful fallback to existing sprites)
+            GodotThemeCatalog.ApplySprite(_homeBgImg,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_btn_back")
+                ?? GodotThemeCatalog.GetThemeUiSprite(theme, "common_nav_round_bg", "FruitSwipeArt/Sprites/UI/btn_round_blue"),
+                Color.white, true);
+
+            GodotThemeCatalog.ApplySprite(_settingsImg,
+                GodotThemeCatalog.GetThemeUiSprite(theme, "game_nav_settings", "FruitSwipeArt/Sprites/UI/home_settings_btn"),
+                Color.white, true);
+
+            GodotThemeCatalog.ApplySprite(_flameIconImg,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_ic_flame")
+                ?? GodotThemeCatalog.GetGodotSprite("common_btn_fire_yellow"),
+                Color.white, true);
+
+            GodotThemeCatalog.ApplySprite(_coinPillImg,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_coin_pill")
+                ?? GodotThemeCatalog.GetThemeUiSprite(theme, "game_coin_pill_bg", "FruitSwipeArt/Sprites/UI/coin_pill_cream"),
+                Color.white, false);
+
+            GodotThemeCatalog.ApplySprite(_coinIconImg,
+                GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/FruitHome/game_coin_icon")
+                ?? GodotThemeCatalog.GetThemeUiSprite(theme, "game_coin_icon", "FruitSwipeArt/Sprites/UI/coin"),
+                Color.white, true);
+
+            GodotThemeCatalog.ApplySprite(_iqBadgeImg,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_ic_iq")
+                ?? GodotThemeCatalog.GetGodotSprite("game_iq_badge"),
+                Color.white, true);
+
+            GodotThemeCatalog.ApplySprite(_quotaTrayImg,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_quota_tray"),
+                new Color(0.96f, 0.88f, 0.72f, 1f), false);
+
+            ApplySlicedIqFillSprite();
+
+            EnsureSlicedToastSprites();
+            ApplyToastStyle(false);
+            if (_tutorialBgImg != null)
+            {
+                if (_slicedInfoToastSp != null)
+                {
+                    _tutorialBgImg.sprite = _slicedInfoToastSp;
+                    _tutorialBgImg.type = Image.Type.Sliced;
+                    _tutorialBgImg.fillCenter = true;
+                    _tutorialBgImg.pixelsPerUnitMultiplier = _slicedInfoToastSp.rect.height / 94f;
+                    _tutorialBgImg.color = Color.white;
+                }
+                else
+                {
+                    _tutorialBgImg.color = new Color(1.00f, 0.96f, 0.86f, 0.96f);
+                }
+            }
+
+            RefreshBoosterSprites();
+
+            GodotThemeCatalog.ApplySprite(_undoBadgeBg,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_badge_blue") ?? GodotThemeCatalog.GetGodotSprite("prop_btn_badge_bg_blue"),
+                Color.white, true);
+            GodotThemeCatalog.ApplySprite(_hintBadgeBg,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_badge_orange") ?? GodotThemeCatalog.GetGodotSprite("prop_btn_badge_bg_orange"),
+                Color.white, true);
+            GodotThemeCatalog.ApplySprite(_addRopeBadgeBg,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_badge_green") ?? GodotThemeCatalog.GetGodotSprite("prop_btn_badge_bg_green"),
+                Color.white, true);
+        }
+
+        private void RefreshBoosterSprites()
+        {
+            GodotThemeCatalog.ApplySprite(_undoIcon,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_btn_undo")
+                ?? GodotThemeCatalog.GetThemeUiSprite(_theme, "prop_btn_undo", "FruitSwipeArt/Sprites/UI/booster_undo"),
+                Color.white, true);
+
+            GodotThemeCatalog.ApplySprite(_hintIcon,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_btn_hint")
+                ?? GodotThemeCatalog.GetThemeUiSprite(_theme, "prop_btn_hint", "FruitSwipeArt/Sprites/UI/booster_hint"),
+                Color.white, true);
+
+            GodotThemeCatalog.ApplySprite(_addRopeIcon,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_btn_rope")
+                ?? GodotThemeCatalog.GetThemeUiSprite(_theme, "prop_btn_rope", "FruitSwipeArt/Sprites/UI/booster_rope"),
+                Color.white, true);
+
+            GodotThemeCatalog.ApplySprite(_restartIcon,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_btn_reset")
+                ?? GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/booster_restart"),
+                Color.white, true);
+        }
+
+        public void SetVisible(bool visible)
+        {
+            if (_root != null) _root.gameObject.SetActive(visible);
+        }
+
+        public void Sync(BoardViewSnapshot snap)
+        {
+            if (_root == null || snap == null) return;
+            ApplySafeAreaLayout();
+
+            _levelTitle.text = string.IsNullOrEmpty(snap.HeaderTitle) ? GodotLocalization.TrFmt("LEVEL_NUM", snap.LevelId) : snap.HeaderTitle;
+            if (_streakText != null) _streakText.text = GodotLocalization.TrFmt("RANK_OPPONENT_STREAK", snap.WinStreak);
+            _coinsText.text = snap.Coins.ToString();
+
+            int goal = Mathf.Max(1, snap.CupsGoal);
+            int collected = Mathf.Clamp(snap.CupsCollected, 0, goal);
+            _quotaText.text = $"{collected}/{goal}";
+
+            // IQ progress bar smoothly reflects both progress & live IQ (matches 40..90..180 scale!)
+            float iqRatio = Mathf.Clamp01((snap.IqScore - 40f) / 140f);
+            float cupRatio = (float)collected / goal;
+            _targetQuotaFill = Mathf.Clamp01(Mathf.Lerp(Mathf.Max(0.16f, iqRatio * 0.45f), 1.0f, cupRatio));
+            if (snap.Moves == 0 || _targetQuotaFill < _displayedQuotaFill)
+            {
+                _displayedQuotaFill = _targetQuotaFill;
+                ApplyQuotaFillWidth(_displayedQuotaFill);
+            }
+
+            SyncBasketRow(collected, goal, snap.RankGiftSlotIndex, snap.RankCollectIcon, snap.HarvestedBasketColors, snap.SunColor);
+
+            // 1:1 Godot RankCollectBar: hidden offscreen during gameplay; slides in ONLY during RankCollectFlyStep on win!
+            if (_rankCollectBarRt != null && !_rankBarPresenting)
+            {
+                if (!string.IsNullOrEmpty(snap.RankCollectIcon))
+                    GodotThemeCatalog.ApplySprite(_rankCollectIconImg, GodotThemeCatalog.GetRankCollectSprite(snap.RankCollectIcon), Color.white, true);
+                _rankDisplayedScore = snap.RankSeasonScore;
+                if (_rankCollectText != null) _rankCollectText.text = _rankDisplayedScore.ToString();
+                _rankBarSlideOffset = _rankCollectBarRt.sizeDelta.x + 16f;
+                _rankCollectBarRt.gameObject.SetActive(false);
+            }
+
+            var adCfg = GodotAdManager.Instance.Config;
+            int undoAdGrant = adCfg != null ? adCfg.undo_ad_grant : 3;
+            int hintAdGrant = adCfg != null ? adCfg.hint_ad_grant : 3;
+            int ropeAdGrant = adCfg != null ? adCfg.rope_ad_grant : 1;
+
+            SyncBoosterBadge(_undoBadgeBg, _undoBadge, _undoPill, snap.UndoCount, RewardEconomy.UndoPrice, snap.Coins, undoAdGrant);
+            SyncBoosterBadge(_hintBadgeBg, _hintBadge, _hintPill, snap.HintCount, RewardEconomy.HintPrice, snap.Coins, hintAdGrant);
+            SyncBoosterBadge(_addRopeBadgeBg, _addRopeBadge, _addRopePill, snap.AddRopeCount, RewardEconomy.RopePrice, snap.Coins, ropeAdGrant);
+
+            bool stateChanged = _lastCanUndo != snap.CanUndo || _lastCanAddRope != snap.CanAddRope;
+            _lastCanUndo = snap.CanUndo;
+            _lastCanAddRope = snap.CanAddRope;
+            if (stateChanged) RefreshBoosterSprites();
+
+            if (_undoBtn != null) _undoBtn.interactable = snap.CanUndo;
+            if (_undoIcon != null) _undoIcon.material = null;
+
+            if (_addRopeBtn != null) _addRopeBtn.interactable = snap.CanAddRope;
+            if (_addRopeIcon != null) _addRopeIcon.material = null;
+
+            _showUndoGuide = snap.IsDead && snap.CanUndo;
+            if (_undoRipple != null) _undoRipple.gameObject.SetActive(_showUndoGuide);
+            if (_undoRipple2 != null) _undoRipple2.gameObject.SetActive(_showUndoGuide);
+            if (!_showUndoGuide && _undoIcon != null)
+            {
+                _undoIcon.rectTransform.localScale = Vector3.one;
+                _undoIcon.rectTransform.localRotation = Quaternion.identity;
+            }
+
+            if (!string.IsNullOrEmpty(snap.ToastMessage))
+                ShowToast(snap.ToastMessage);
+
+            _tutorialVisible = snap.IsTutorialLevel && !string.IsNullOrEmpty(snap.TutorialText);
+            if (_tutorialText != null && _tutorialVisible)
+                _tutorialText.text = snap.TutorialText;
+            if (_tutorialRt != null)
+                _tutorialRt.gameObject.SetActive(_tutorialVisible && _toastTimer <= 0.05f);
+        }
+
+        private void SyncBasketRow(int collected, int goal, int rankGiftSlotIndex = -1, string rankIcon = "", int[] harvestedColors = null, int sunColor = -1)
+        {
+            if (_basketsRowRt == null) return;
+            int slotCount = Mathf.Clamp(goal, 1, 14);
+
+            if (_lastBasketGoal != slotCount)
+            {
+                _lastBasketGoal = slotCount;
+                for (int i = _basketsRowRt.childCount - 1; i >= 0; i--)
+                    Destroy(_basketsRowRt.GetChild(i).gameObject);
+                _basketSlots.Clear();
+
+                var hlg = _basketsRowRt.GetComponent<HorizontalLayoutGroup>();
+                if (hlg != null) hlg.spacing = slotCount >= 12 ? 2f : (slotCount >= 9 ? 5f : 10f);
+
+                for (int i = 0; i < slotCount; i++)
+                {
+                    var bGo = new GameObject($"BasketSlot_{i}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                    bGo.transform.SetParent(_basketsRowRt, false);
+                    var le = bGo.GetComponent<LayoutElement>();
+                    le.flexibleWidth = 1f;
+                    le.preferredHeight = 82f;
+                    var img = bGo.GetComponent<Image>();
+                    img.preserveAspect = true;
+                    img.raycastTarget = false;
+                    _basketSlots.Add(img);
+                }
+            }
+
+            int filledCount = goal > slotCount
+                ? Mathf.RoundToInt((float)collected / goal * slotCount)
+                : collected;
+            int mappedGiftSlot = -1;
+            if (rankGiftSlotIndex >= 0 && !string.IsNullOrEmpty(rankIcon))
+            {
+                mappedGiftSlot = goal > slotCount
+                    ? Mathf.Clamp(Mathf.FloorToInt((float)rankGiftSlotIndex / goal * slotCount), 0, slotCount - 1)
+                    : Mathf.Clamp(rankGiftSlotIndex, 0, slotCount - 1);
+            }
+            Sprite rankGiftSp = mappedGiftSlot >= 0 ? GodotThemeCatalog.GetRankGiftSprite(rankIcon) : null;
+
+            for (int i = 0; i < _basketSlots.Count; i++)
+            {
+                var img = _basketSlots[i];
+                if (img == null) continue;
+                if (i < filledCount)
+                {
+                    if (i == mappedGiftSlot && rankGiftSp != null)
+                    {
+                        img.sprite = rankGiftSp;
+                    }
+                    else
+                    {
+                        int srcIdx = goal > slotCount && harvestedColors != null && harvestedColors.Length > 0
+                            ? Mathf.Clamp(Mathf.FloorToInt((float)i / slotCount * goal), 0, harvestedColors.Length - 1)
+                            : i;
+                        int colorIdx = harvestedColors != null && srcIdx >= 0 && srcIdx < harvestedColors.Length
+                            ? harvestedColors[srcIdx]
+                            : -1;
+                        Sprite harvestedSp = null;
+                        if (colorIdx >= 0)
+                        {
+                            harvestedSp = (sunColor >= 0 && colorIdx == sunColor)
+                                ? GodotThemeCatalog.GetSunPotSprite()
+                                : GodotThemeCatalog.GetHarvestSprite(colorIdx, _theme);
+                        }
+                        img.sprite = harvestedSp ?? _basketFullSp;
+                    }
+                    img.color = Color.white;
+                }
+                else if (i == filledCount)
+                {
+                    img.sprite = _basketActiveSp ?? _basketGhostSp;
+                    img.color = Color.white;
+                }
+                else
+                {
+                    img.sprite = _basketGhostSp ?? _basketActiveSp;
+                    img.color = new Color(1f, 1f, 1f, 0.92f);
+                }
+            }
+            _lastBasketCollected = filledCount;
+        }
+
+        public Vector3 GetRankGiftSlotWorldPos(int slotIndex)
+        {
+            if (_basketSlots.Count > 0)
+            {
+                int idx = slotIndex >= 0
+                    ? Mathf.Clamp(slotIndex, 0, _basketSlots.Count - 1)
+                    : Mathf.Clamp(_lastBasketCollected - 1, 0, _basketSlots.Count - 1);
+                var img = _basketSlots[idx];
+                if (img != null)
+                {
+                    Vector3 wp = img.rectTransform.position;
+                    return new Vector3(wp.x, wp.y, 0f);
+                }
+            }
+            if (_basketsRowRt != null)
+            {
+                Vector3 wp = _basketsRowRt.position;
+                return new Vector3(wp.x, wp.y, 0f);
+            }
+            return new Vector3(0f, 4.95f, 0f);
+        }
+
+        public Vector3 GetRankCollectWorldTarget()
+        {
+            if (_rankCollectIconImg != null && _rankCollectBarRt != null)
+            {
+                // Always return icon center at its fully-slid-in position (slideOffset == 0)
+                Vector2 saved = _rankCollectBarRt.anchoredPosition;
+                UiViewportMetrics.GetSafeInsets(_root, out _, out _, out float topSafe, out _, out _, out _);
+                _rankCollectBarRt.anchoredPosition = new Vector2(0f, -134f - topSafe);
+                Vector3 wp = _rankCollectIconImg.rectTransform.position;
+                _rankCollectBarRt.anchoredPosition = saved;
+                return new Vector3(wp.x, wp.y, 0f);
+            }
+            return new Vector3(2.85f, 5.28f, 0f);
+        }
+
+        /// <summary>
+        /// Exact 1:1 Godot RankCollectBar.show_bar(0.30s Cubic Out): slides in from right screen edge.
+        /// </summary>
+        public IEnumerator ShowRankBarSlideIn(string iconName, int scoreBefore, float duration = 0.30f)
+        {
+            if (_rankCollectBarRt == null) yield break;
+            _rankBarPresenting = true;
+            if (!string.IsNullOrEmpty(iconName))
+                GodotThemeCatalog.ApplySprite(_rankCollectIconImg, GodotThemeCatalog.GetRankCollectSprite(iconName), Color.white, true);
+
+            _rankDisplayedScore = Mathf.Max(0, scoreBefore);
+            if (_rankCollectText != null) _rankCollectText.text = _rankDisplayedScore.ToString();
+            if (_rankCollectFloatText != null) _rankCollectFloatText.gameObject.SetActive(false);
+            if (_rankCollectIconImg != null)
+            {
+                _rankCollectIconImg.rectTransform.anchoredPosition = _rankIconBasePos;
+                _rankCollectIconImg.rectTransform.localScale = Vector3.one;
+            }
+
+            float offX = _rankCollectBarRt.sizeDelta.x + 16f;
+            _rankBarSlideOffset = offX;
+            _rankCollectBarRt.gameObject.SetActive(true);
+            ApplyRankBarSlidePos();
+
+            float dur = Mathf.Max(0.05f, duration);
+            float t = 0f;
+            while (t < dur)
+            {
+                t += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(t / dur);
+                float eased = 1f - Mathf.Pow(1f - u, 3f); // Cubic Out
+                _rankBarSlideOffset = Mathf.Lerp(offX, 0f, eased);
+                ApplyRankBarSlidePos();
+                yield return null;
+            }
+            _rankBarSlideOffset = 0f;
+            ApplyRankBarSlidePos();
+        }
+
+        /// <summary>
+        /// Exact 1:1 Godot RankCollectBar.punch_icon() + RankCollectImpact.play():
+        /// press (+5px, 1.07x0.92, 0.025s) -> rebound (-4px, 0.98x1.06, 0.045s) -> settle (0.09s) + label 1.16x punch.
+        /// </summary>
+        public void ImpactRankCollect(int newDisplayedScore)
+        {
+            _rankDisplayedScore = Mathf.Max(0, newDisplayedScore);
+            if (_rankCollectText != null) _rankCollectText.text = _rankDisplayedScore.ToString();
+            if (_rankImpactRoutine != null) StopCoroutine(_rankImpactRoutine);
+            if (isActiveAndEnabled && _rankCollectBarRt != null && _rankCollectBarRt.gameObject.activeInHierarchy)
+                _rankImpactRoutine = StartCoroutine(PlayGodotRankImpactRoutine());
+        }
+
+        private IEnumerator PlayGodotRankImpactRoutine()
+        {
+            if (_rankCollectIconImg == null) yield break;
+            var irt = _rankCollectIconImg.rectTransform;
+            var lrt = _rankCollectText != null ? _rankCollectText.rectTransform : null;
+
+            // Phase 1: Press (0.025s)
+            float t = 0f;
+            while (t < 0.025f)
+            {
+                t += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(t / 0.025f);
+                irt.anchoredPosition = Vector2.Lerp(_rankIconBasePos, _rankIconBasePos + new Vector2(0f, -5f), u);
+                irt.localScale = Vector3.Lerp(Vector3.one, new Vector3(1.07f, 0.92f, 1f), u);
+                if (lrt != null) lrt.localScale = Vector3.Lerp(Vector3.one, Vector3.one * 1.16f, u);
+                yield return null;
+            }
+            // Phase 2: Rebound (0.045s)
+            t = 0f;
+            while (t < 0.045f)
+            {
+                t += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(t / 0.045f);
+                irt.anchoredPosition = Vector2.Lerp(_rankIconBasePos + new Vector2(0f, -5f), _rankIconBasePos + new Vector2(0f, 4f), u);
+                irt.localScale = Vector3.Lerp(new Vector3(1.07f, 0.92f, 1f), new Vector3(0.98f, 1.06f, 1f), u);
+                if (lrt != null) lrt.localScale = Vector3.Lerp(Vector3.one * 1.16f, Vector3.one * 1.12f, u);
+                yield return null;
+            }
+            // Phase 3: Settle (0.09s)
+            t = 0f;
+            while (t < 0.09f)
+            {
+                t += Time.unscaledDeltaTime;
+                float u = (1f - Mathf.Cos(Mathf.Clamp01(t / 0.09f) * Mathf.PI)) * 0.5f;
+                irt.anchoredPosition = Vector2.Lerp(_rankIconBasePos + new Vector2(0f, 4f), _rankIconBasePos, u);
+                irt.localScale = Vector3.Lerp(new Vector3(0.98f, 1.06f, 1f), Vector3.one, u);
+                if (lrt != null) lrt.localScale = Vector3.Lerp(Vector3.one * 1.12f, Vector3.one, u);
+                yield return null;
+            }
+            irt.anchoredPosition = _rankIconBasePos;
+            irt.localScale = Vector3.one;
+            if (lrt != null) lrt.localScale = Vector3.one;
+            _rankImpactRoutine = null;
+        }
+
+        /// <summary>
+        /// Exact 1:1 Godot RankCollectBar.float_delta(0.65s Quad Out) + hide_bar(0.30s Cubic In):
+        /// floats +N upward & fades out, then slides the Rank bar smoothly back offscreen to the right.
+        /// </summary>
+        public IEnumerator FloatDeltaAndHideRankBar(int totalDelta)
+        {
+            if (_rankCollectBarRt == null) yield break;
+
+            if (totalDelta > 0 && _rankCollectFloatText != null)
+            {
+                _rankCollectFloatText.gameObject.SetActive(true);
+                _rankCollectFloatText.text = $"+{totalDelta}";
+                _rankCollectFloatText.alpha = 1f;
+                var frt = _rankCollectFloatText.rectTransform;
+                Vector2 startPos = new Vector2(22f, 20f);
+                Vector2 endPos = new Vector2(22f, 76f);
+                frt.anchoredPosition = startPos;
+
+                const float floatDur = 0.65f;
+                float t = 0f;
+                while (t < floatDur)
+                {
+                    t += Time.unscaledDeltaTime;
+                    float u = Mathf.Clamp01(t / floatDur);
+                    float quadOut = 1f - (1f - u) * (1f - u);
+                    frt.anchoredPosition = Vector2.Lerp(startPos, endPos, quadOut);
+                    _rankCollectFloatText.alpha = u < 0.5f ? 1f : (1f - Mathf.Clamp01((u - 0.5f) / 0.5f));
+                    yield return null;
+                }
+                _rankCollectFloatText.gameObject.SetActive(false);
+            }
+
+            // Slide back offscreen to right edge (0.30s Cubic In)
+            float offX = _rankCollectBarRt.sizeDelta.x + 16f;
+            const float hideDur = 0.30f;
+            float ht = 0f;
+            while (ht < hideDur)
+            {
+                ht += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(ht / hideDur);
+                float cubicIn = u * u * u;
+                _rankBarSlideOffset = Mathf.Lerp(0f, offX, cubicIn);
+                ApplyRankBarSlidePos();
+                yield return null;
+            }
+            HideRankBarImmediate();
+        }
+
+        public void HideRankBarImmediate()
+        {
+            _rankBarPresenting = false;
+            if (_rankImpactRoutine != null) { StopCoroutine(_rankImpactRoutine); _rankImpactRoutine = null; }
+            if (_rankCollectFloatText != null) _rankCollectFloatText.gameObject.SetActive(false);
+            if (_rankCollectBarRt != null)
+            {
+                _rankBarSlideOffset = _rankCollectBarRt.sizeDelta.x + 16f;
+                ApplyRankBarSlidePos();
+                _rankCollectBarRt.gameObject.SetActive(false);
+            }
+        }
+
+        private void ApplyRankBarSlidePos()
+        {
+            if (_rankCollectBarRt == null || _root == null) return;
+            UiViewportMetrics.GetSafeInsets(_root, out _, out _, out float topSafe, out _, out _, out _);
+            _rankCollectBarRt.anchoredPosition = new Vector2(_rankBarSlideOffset, -134f - topSafe);
+        }
+
+        private void ApplySlicedIqFillSprite()
+        {
+            if (_quotaFill == null) return;
+            if (_slicedIqFillSp == null)
+            {
+                var tex = GodotThemeCatalog.LoadResourceTexture(ArtPrefix + "play_iq_fill");
+                if (tex != null)
+                {
+                    float cap = Mathf.Min(tex.height * 0.49f, tex.width * 0.30f);
+                    _slicedIqFillSp = Sprite.Create(
+                        tex,
+                        new Rect(0f, 0f, tex.width, tex.height),
+                        new Vector2(0.5f, 0.5f),
+                        100f,
+                        0u,
+                        SpriteMeshType.FullRect,
+                        new Vector4(cap, 0f, cap, 0f));
+                }
+            }
+            if (_slicedIqFillSp != null)
+            {
+                _quotaFill.sprite = _slicedIqFillSp;
+                _quotaFill.type = Image.Type.Sliced;
+                _quotaFill.fillCenter = true;
+                // Match 9-slice end-cap curvature 1:1 to trough height (247 * 0.1225 = 30.25 UI px) so ends are true semi-circles, never pointy!
+                float troughHeightPx = 247f * (0.8965f - 0.7740f);
+                _quotaFill.pixelsPerUnitMultiplier = _slicedIqFillSp.rect.height / Mathf.Max(12f, troughHeightPx);
+                _quotaFill.color = Color.white;
+            }
+            else
+            {
+                var fallback = GodotThemeCatalog.GetThemeUiSprite(_theme, "clear_progress_fill", "FruitSwipeArt/Sprites/UI/iq_bar_full");
+                if (fallback != null)
+                {
+                    _quotaFill.sprite = fallback;
+                    _quotaFill.type = Image.Type.Simple;
+                    _quotaFill.color = Color.white;
+                }
+            }
+            ApplyQuotaFillWidth(_displayedQuotaFill);
+        }
+
+        private void ApplyQuotaFillWidth(float fill01)
+        {
+            if (_quotaFill == null) return;
+            var rt = _quotaFill.rectTransform;
+            float clamped = Mathf.Clamp01(fill01);
+            bool visible = clamped > 0.005f;
+            _quotaFill.enabled = visible;
+            if (!visible) return;
+            // Minimum width keeps left+right rounded capsule caps clean without squashing
+            float w = Mathf.Lerp(0.08f, 1.0f, clamped);
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(w, 1f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        public void PulseQuotaHarvest()
+        {
+            _quotaPunchTimer = 0.28f;
+        }
+
+        public void PulseRankCollect(int addedCount)
+        {
+            if (_rankCollectBarRt == null || !_rankCollectBarRt.gameObject.activeSelf) return;
+            _rankDisplayedScore += Mathf.Max(1, addedCount);
+            if (_rankCollectText != null) _rankCollectText.text = _rankDisplayedScore.ToString();
+            _rankPunchTimer = 0.22f;
+            if (_rankFloatTimer <= 0f) _rankFloatAccum = 0;
+            _rankFloatAccum += Mathf.Max(1, addedCount);
+            _rankFloatTimer = 0.85f;
+            if (_rankCollectFloatText != null)
+            {
+                _rankCollectFloatText.gameObject.SetActive(true);
+                _rankCollectFloatText.text = $"+{_rankFloatAccum}";
+                _rankCollectFloatText.rectTransform.anchoredPosition = new Vector2(-8f, -44f);
+            }
+        }
+
+        public void ShowToast(string msg, float seconds = 1.6f)
+        {
+            if (_toastText == null || string.IsNullOrEmpty(msg)) return;
+            bool isSame = _toastTimer > 0.1f && _toastText.text == msg;
+            _toastText.text = msg;
+            _toastTimer = seconds;
+            if (!isSame) _toastAnimAge = 0f;
+            ApplyToastStyle(IsWarningToast(msg));
+            if (_toastGroup != null) _toastGroup.alpha = 1f;
+        }
+
+        private static bool IsWarningToast(string msg)
+        {
+            if (string.IsNullOrEmpty(msg)) return false;
+            if (msg == GodotLocalization.Tr("JUICE_ERROR_CONNECT_SAME_COLOR", "")
+                || msg == GodotLocalization.Tr("JUICE_ERROR_NOT_ENOUGH_SPACE", "")
+                || msg == GodotLocalization.Tr("JUICE_PROP_COINS_INSUFFICIENT_TOAST", "")
+                || msg == GodotLocalization.Tr("JUICE_PROP_HINT_EMPTY_TOAST", "")
+                || msg == GodotLocalization.Tr("JUICE_PROP_ROPE_USED_TOAST", "")
+                || msg == GodotLocalization.Tr("JUICE_PROP_UNDO_EMPTY_TOAST", "")
+                || msg == GodotLocalization.Tr("JUICE_TOAST_ROPE_FULL", "")
+                || msg == GodotLocalization.Tr("JUICE_TOAST_LOCKED_DROP", "")
+                || msg == GodotLocalization.Tr("JUICE_TOAST_LOCKED_GRAB", ""))
+                return true;
+            return msg.IndexOf("Match", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("No ", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("Maximum", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("costs", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("Invalid", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("unavailable", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("already", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("Undo", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("Chưa", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("Chọn", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("Cần", StringComparison.OrdinalIgnoreCase) >= 0
+                || msg.IndexOf("Màn này", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private void EnsureSlicedToastSprites()
+        {
+            if (_slicedErrorToastSp == null)
+            {
+                var errSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_toast_error");
+                if (errSp != null && errSp.texture != null && !errSp.packed)
+                {
+                    var t = errSp.texture;
+                    _slicedErrorToastSp = Sprite.Create(t, new Rect(0f, 0f, t.width, t.height), new Vector2(0.5f, 0.5f), 100f, 0u,
+                        SpriteMeshType.FullRect, new Vector4(74f, 58f, 74f, 58f));
+                }
+                else
+                {
+                    _slicedErrorToastSp = errSp;
+                }
+            }
+            if (_slicedInfoToastSp == null)
+            {
+                var infoSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_coin_pill");
+                if (infoSp != null && infoSp.texture != null && !infoSp.packed)
+                {
+                    var t = infoSp.texture;
+                    _slicedInfoToastSp = Sprite.Create(t, new Rect(0f, 0f, t.width, t.height), new Vector2(0.5f, 0.5f), 100f, 0u,
+                        SpriteMeshType.FullRect, new Vector4(68f, 40f, 68f, 40f));
+                }
+                else
+                {
+                    _slicedInfoToastSp = infoSp;
+                }
+            }
+        }
+
+        private void ApplyToastStyle(bool isWarning)
+        {
+            if (_toastBgImg == null) return;
+            EnsureSlicedToastSprites();
+            var sp = isWarning ? (_slicedErrorToastSp ?? _slicedInfoToastSp) : (_slicedInfoToastSp ?? _slicedErrorToastSp);
+            if (sp != null)
+            {
+                _toastBgImg.sprite = sp;
+                _toastBgImg.type = Image.Type.Sliced;
+                _toastBgImg.fillCenter = true;
+                _toastBgImg.pixelsPerUnitMultiplier = sp.rect.height / 76f;
+                _toastBgImg.color = Color.white;
+            }
+            else
+            {
+                _toastBgImg.color = isWarning ? new Color(0.98f, 0.92f, 0.90f, 0.96f) : new Color(0.99f, 0.96f, 0.88f, 0.96f);
+            }
+            if (_toastText != null)
+                _toastText.color = isWarning ? new Color32(156, 40, 26, 255) : InkDeepCocoa;
+        }
+
+        private void Update()
+        {
+            if (_root == null || !_root.gameObject.activeInHierarchy) return;
+            ApplySafeAreaLayout();
+            float dt = Time.unscaledDeltaTime;
+
+            if (_progressBlingMat != null)
+            {
+                _blingAngle += dt * 1.4f;
+                _progressBlingMat.SetFloat("_Angle", _blingAngle);
+            }
+
+            if (_quotaFill != null)
+            {
+                float next = Mathf.MoveTowards(_displayedQuotaFill, _targetQuotaFill, dt * 1.45f);
+                if (!Mathf.Approximately(next, _displayedQuotaFill))
+                {
+                    _displayedQuotaFill = next;
+                    ApplyQuotaFillWidth(_displayedQuotaFill);
+                }
+            }
+
+            // Bounce the newly filled basket slot in the wooden tray when a pot lands!
+            if (_quotaPunchTimer > 0f)
+            {
+                _quotaPunchTimer = Mathf.Max(0f, _quotaPunchTimer - dt);
+                float u = 1f - _quotaPunchTimer / 0.28f;
+                float s = 1f + 0.30f * Mathf.Sin(u * Mathf.PI);
+                int idx = Mathf.Clamp(_lastBasketCollected - 1, 0, _basketSlots.Count - 1);
+                if (idx >= 0 && idx < _basketSlots.Count && _basketSlots[idx] != null)
+                    _basketSlots[idx].rectTransform.localScale = Vector3.one * (_quotaPunchTimer > 0f ? s : 1f);
+            }
+
+            // Godot undo_guide_motion.gd: 2.0s cycle (icon grow/shake +-13 deg + dual expanding ripple rings)
+            if (_showUndoGuide && _undoRipple != null)
+            {
+                _rippleTime = Mathf.Repeat(_rippleTime + dt, 2.0f);
+                ApplyUndoRing(_undoRipple, _rippleTime - 0.18f, 1.0f);
+                if (_undoRipple2 != null)
+                    ApplyUndoRing(_undoRipple2, _rippleTime - 0.44f, 0.65f);
+
+                if (_undoIcon != null)
+                {
+                    float sc = 1f;
+                    float rotDeg = 0f;
+                    if (_rippleTime < 0.20f)
+                        sc = Mathf.Lerp(1f, 1.24f, _rippleTime / 0.20f);
+                    else if (_rippleTime < 0.48f)
+                    {
+                        sc = 1.24f;
+                        rotDeg = Mathf.Sin(((_rippleTime - 0.20f) / 0.28f) * Mathf.PI * 2f) * 13f;
+                    }
+                    else if (_rippleTime < 0.62f)
+                        sc = Mathf.Lerp(1.24f, 1f, (_rippleTime - 0.48f) / 0.14f);
+
+                    _undoIcon.rectTransform.localScale = Vector3.one * sc;
+                    _undoIcon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, rotDeg);
+                }
+            }
+
+            if (_toastTimer > 0f && _toastGroup != null)
+            {
+                _toastTimer -= dt;
+                _toastAnimAge += dt;
+                float enterU = Mathf.Clamp01(_toastAnimAge / 0.14f);
+                float enterEase = 1f - (1f - enterU) * (1f - enterU);
+                float fadeOut = Mathf.Clamp01(_toastTimer * 2.8f);
+                _toastGroup.alpha = enterEase * fadeOut;
+                if (_toastRt != null)
+                    _toastRt.anchoredPosition = new Vector2(0f, Mathf.Lerp(246f, 264f, enterEase) + _lastBottomPad);
+            }
+
+            if (_tutorialRt != null)
+            {
+                bool showTut = _tutorialVisible && _toastTimer <= 0.05f;
+                if (_tutorialRt.gameObject.activeSelf != showTut)
+                    _tutorialRt.gameObject.SetActive(showTut);
+                if (showTut)
+                {
+                    float pulse = 1f + 0.015f * Mathf.Sin(Time.unscaledTime * 3.0f);
+                    _tutorialRt.localScale = Vector3.one * pulse;
+                }
+            }
+
+            if (_rankPunchTimer > 0f && _rankCollectIconImg != null)
+            {
+                _rankPunchTimer = Mathf.Max(0f, _rankPunchTimer - dt);
+                float u = 1f - _rankPunchTimer / 0.22f;
+                float s = 1f + 0.26f * Mathf.Sin(u * Mathf.PI);
+                _rankCollectIconImg.rectTransform.localScale = Vector3.one * s;
+            }
+            if (_rankFloatTimer > 0f && _rankCollectFloatText != null)
+            {
+                _rankFloatTimer = Mathf.Max(0f, _rankFloatTimer - dt);
+                float u = 1f - _rankFloatTimer / 0.85f;
+                _rankCollectFloatText.rectTransform.anchoredPosition = new Vector2(-8f, -44f - u * 34f);
+                _rankCollectFloatText.alpha = 1f - Mathf.Clamp01((u - 0.5f) * 2f);
+                if (_rankFloatTimer <= 0f)
+                {
+                    _rankCollectFloatText.gameObject.SetActive(false);
+                    _rankFloatAccum = 0;
+                }
+            }
+        }
+
+        private static void ApplyUndoRing(Image ring, float age, float strength)
+        {
+            if (age < 0f || age > 0.65f)
+            {
+                ring.color = new Color(1f, 0.96f, 0.65f, 0f);
+                return;
+            }
+            float u = age / 0.65f;
+            float fadeIn = Mathf.Clamp01(age / 0.045f);
+            float fadeOut = 1f - Mathf.Clamp01((age - 0.12f) / 0.53f);
+            ring.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.90f, 1.50f, u);
+            ring.color = new Color(1f, 0.96f, 0.68f, fadeIn * fadeOut * 0.92f * strength);
+        }
+
+        private static RectTransform CreateRect(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = aMin;
+            rt.anchorMax = aMax;
+            rt.offsetMin = oMin;
+            rt.offsetMax = oMax;
+            return rt;
+        }
+
+        private static RectTransform CreateAlignedPanel(string name, Transform parent, Vector2 anchor, Vector2 pivot, Vector2 anchoredPos, Vector2 size, out Image img)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = anchor;
+            rt.anchorMax = anchor;
+            rt.pivot = pivot;
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+            img = go.GetComponent<Image>();
+            return rt;
+        }
+
+        private static void ApplyHeaderPopStyle(TMP_Text tmp, Color textColor)
+        {
+            if (tmp == null) return;
+            tmp.color = textColor;
+            if (_cachedHeaderOutlineMat == null && tmp.font != null && tmp.font.material != null)
+            {
+                _cachedHeaderOutlineMat = new Material(tmp.font.material);
+                _cachedHeaderOutlineMat.EnableKeyword("OUTLINE_ON");
+                _cachedHeaderOutlineMat.EnableKeyword("UNDERLAY_ON");
+                _cachedHeaderOutlineMat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.28f);
+                _cachedHeaderOutlineMat.SetColor(ShaderUtilities.ID_OutlineColor, new Color32(78, 34, 8, 255));
+                _cachedHeaderOutlineMat.SetFloat(ShaderUtilities.ID_FaceDilate, 0.08f);
+                _cachedHeaderOutlineMat.SetColor(ShaderUtilities.ID_UnderlayColor, new Color32(48, 20, 4, 155));
+                _cachedHeaderOutlineMat.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.0f);
+                _cachedHeaderOutlineMat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.55f);
+                _cachedHeaderOutlineMat.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.25f);
+                _cachedHeaderOutlineMat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.35f);
+            }
+            if (_cachedHeaderOutlineMat != null)
+                tmp.fontSharedMaterial = _cachedHeaderOutlineMat;
+        }
+
+        private static void ApplyTextContrast(TMP_Text tmp, Color textColor, bool outlined)
+        {
+            if (tmp == null) return;
+            tmp.color = textColor;
+            if (outlined)
+            {
+                if (_cachedOutlineMat == null && tmp.font != null && tmp.font.material != null)
+                {
+                    _cachedOutlineMat = new Material(tmp.font.material);
+                    _cachedOutlineMat.EnableKeyword("OUTLINE_ON");
+                    _cachedOutlineMat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.24f);
+                    _cachedOutlineMat.SetColor(ShaderUtilities.ID_OutlineColor, new Color32(62, 30, 10, 245));
+                    _cachedOutlineMat.SetFloat(ShaderUtilities.ID_FaceDilate, 0.06f);
+                }
+                if (_cachedOutlineMat != null)
+                    tmp.fontSharedMaterial = _cachedOutlineMat;
+            }
+            else if (tmp.font != null && tmp.font.material != null)
+            {
+                tmp.fontSharedMaterial = tmp.font.material;
+            }
+        }
+
+        private static Image CreateChildIcon(string name, RectTransform parent, Vector2 offset, Vector2 size)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = offset;
+            rt.sizeDelta = size;
+            var img = go.GetComponent<Image>();
+            img.raycastTarget = false;
+            img.preserveAspect = true;
+            return img;
+        }
+
+        /// <summary>
+        /// Exact 1:1 Godot prop_btn.gd 3-state badge:
+        /// 1. stock > 0 -> circular count badge
+        /// 2. stock == 0 && coins >= price -> golden coin price pill
+        /// 3. stock == 0 && coins < price -> green Video AD badge (+3 / +1)
+        /// </summary>
+        private void SyncBoosterBadge(Image countBg, TMP_Text countTxt, BoosterPillRefs pill, int stock, int coinPrice, int playerCoins, int adGrantAmount)
+        {
+            bool hasStock = stock > 0;
+            if (countBg != null) countBg.gameObject.SetActive(hasStock);
+            if (countTxt != null && hasStock) countTxt.text = stock.ToString();
+            if (pill.Root != null) pill.Root.SetActive(!hasStock);
+            if (hasStock || pill.Bg == null) return;
+
+            if (_pillOrangeSp == null)
+                _pillOrangeSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_pill_orange")
+                    ?? GodotThemeCatalog.GetGodotSprite("prop_btn_badge_bg_orange");
+            if (_pillGreenSp == null)
+                _pillGreenSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_pill_green")
+                    ?? GodotThemeCatalog.GetGodotSprite("prop_btn_badge_bg_green");
+
+            bool affordable = playerCoins >= coinPrice;
+            if (affordable)
+            {
+                if (_pillOrangeSp != null)
+                {
+                    pill.Bg.sprite = _pillOrangeSp;
+                    pill.Bg.type = _pillOrangeSp.border.sqrMagnitude > 0.1f ? Image.Type.Sliced : Image.Type.Simple;
+                    pill.Bg.color = Color.white;
+                }
+                else
+                {
+                    pill.Bg.color = new Color(0.99f, 0.48f, 0.12f, 1f);
+                }
+                if (pill.Icon != null && _coinIconSp != null) pill.Icon.sprite = _coinIconSp;
+                if (pill.Label != null) pill.Label.text = coinPrice.ToString();
+            }
+            else
+            {
+                if (_pillGreenSp != null)
+                {
+                    pill.Bg.sprite = _pillGreenSp;
+                    pill.Bg.type = _pillGreenSp.border.sqrMagnitude > 0.1f ? Image.Type.Sliced : Image.Type.Simple;
+                    pill.Bg.color = Color.white;
+                }
+                else
+                {
+                    pill.Bg.color = new Color(0.18f, 0.78f, 0.28f, 1f);
+                }
+                if (pill.Icon != null)
+                {
+                    if (_adPlayIconSp == null)
+                        _adPlayIconSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_ic_ad_video")
+                            ?? GodotThemeCatalog.GetGodotSprite("finishpage_ad_icon", "finish_ad_play_icon")
+                            ?? _coinIconSp;
+                    if (_adPlayIconSp != null) pill.Icon.sprite = _adPlayIconSp;
+                }
+                if (pill.Label != null) pill.Label.text = $"AD +{Mathf.Max(1, adGrantAmount)}";
+            }
+        }
+
+        private BoosterPillRefs CreateBoosterCoinBadge(Transform btnParent, int price)
+        {
+            var go = new GameObject("CoinBadge", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(btnParent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(0f, 10f);
+            rt.sizeDelta = new Vector2(158f, 56f);
+            var bgImg = go.GetComponent<Image>();
+            if (_pillOrangeSp == null)
+                _pillOrangeSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_pill_orange")
+                    ?? GodotThemeCatalog.GetGodotSprite("prop_btn_badge_bg_orange");
+            if (_pillOrangeSp != null)
+            {
+                bgImg.sprite = _pillOrangeSp;
+                bgImg.type = _pillOrangeSp.border.sqrMagnitude > 0.1f ? Image.Type.Sliced : Image.Type.Simple;
+                bgImg.fillCenter = true;
+                bgImg.color = Color.white;
+            }
+            else
+            {
+                bgImg.color = new Color(0.99f, 0.48f, 0.12f, 1f);
+            }
+            bgImg.raycastTarget = false;
+
+            if (_coinIconSp == null)
+            {
+                _coinIconSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/FruitHome/game_coin_icon")
+                    ?? GodotThemeCatalog.GetGodotSprite("game_coin_icon");
+            }
+            var ic = CreateChildIcon("CoinIcon", rt, new Vector2(-47f, 0f), new Vector2(38f, 38f));
+            GodotThemeCatalog.ApplySprite(ic, _coinIconSp, Color.white, true);
+
+            var num = CreateTmp("Price", rt, new Vector2(20f, 1f), new Vector2(102f, 46f), price.ToString(), 28, TextAlignmentOptions.Center, Color.white, true);
+            num.enableAutoSizing = true;
+            num.fontSizeMin = 19f;
+            num.fontSizeMax = 28f;
+            go.SetActive(false);
+            return new BoosterPillRefs { Root = go, Bg = bgImg, Icon = ic, Label = num };
+        }
+
+        private static GameObject CreateBoosterButton(string name, Transform parent, Vector2 centerBottomPos, string label, Action onClick, out Button btn, out TMP_Text badge, out Image iconImg, out Image badgeBgImg)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = centerBottomPos;
+            rt.sizeDelta = new Vector2(174f, 174f);
+            iconImg = go.GetComponent<Image>();
+            iconImg.preserveAspect = true;
+            btn = go.GetComponent<Button>();
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = Color.white;
+            cb.pressedColor = new Color(0.92f, 0.92f, 0.92f, 1f);
+            cb.selectedColor = Color.white;
+            cb.disabledColor = new Color(0.84f, 0.88f, 0.93f, 1f); // 100% opaque - never transparent over grass!
+            btn.colors = cb;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            // Clean icon-only booster button (no SubLabel underneath so AD / coin price pills stay crisp & unobstructed!)
+
+            // Circular colored count badge overlapping top-right rim of the round button
+            var badgeBg = new GameObject("Badge", typeof(RectTransform), typeof(Image));
+            badgeBg.transform.SetParent(go.transform, false);
+            var brt = badgeBg.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(1f, 1f);
+            brt.anchorMax = new Vector2(1f, 1f);
+            brt.pivot = new Vector2(0.5f, 0.5f);
+            brt.anchoredPosition = new Vector2(-18f, -18f);
+            brt.sizeDelta = new Vector2(62f, 62f);
+            badgeBgImg = badgeBg.GetComponent<Image>();
+            badgeBgImg.preserveAspect = true;
+            badgeBgImg.raycastTarget = false;
+            badge = CreateTmp("Count", brt, new Vector2(0f, 1f), new Vector2(58f, 52f), "3", 28, TextAlignmentOptions.Center, Color.white, true);
+            return go;
+        }
+
+        private static TMP_Text CreateTmp(string name, Transform parent, Vector2 pos, Vector2 size, string text, float fontSize, TextAlignmentOptions align, Color color, bool outlined = false)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            var tmp = go.GetComponent<TextMeshProUGUI>();
+            var reg = PolishMaterialRegistry.Instance;
+            if (reg != null && reg.primaryFont != null) tmp.font = reg.primaryFont;
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = align;
+            tmp.color = color;
+            tmp.raycastTarget = false;
+            ApplyTextContrast(tmp, color, outlined);
+            return tmp;
+        }
+
+        private static void Stretch(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+    }
+}

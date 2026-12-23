@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a6b194f808b1af6499c93410e504af42, type: 3}
+  m_Name: Box_kk_merged_Atlas
+  m_EditorClassIdentifier: 
+  textureLoadingMode: 0
+  onDemandTextureLoader: {fileID: 0}
+  atlasFile: {fileID: 4900000, guid: ee003543d1f0b1f49bb14951f6396172, type: 3}
+  materials:
+  - {fileID: 2100000, guid: 14ac5afcbb6a42047bcd8630de00242c, type: 2}
+  - {fileID: 2100000, guid: 6cba069d03f5c6d4c9ecbf04d7623a5d, type: 2}
+  - {fileID: 2100000, guid: f9fd1eb9c083ab048ab8210b0218a483, type: 2}
+  - {fileID: 2100000, guid: df055ace03ac5244c8545dd0ac7ff18a, type: 2}

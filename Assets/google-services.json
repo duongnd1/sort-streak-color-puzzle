@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "561945871646",
+    "project_id": "chpwatersort",
+    "storage_bucket": "chpwatersort.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:561945871646:android:daeb12d2b2a4025a86f50f",
+        "android_client_info": {
+          "package_name": "com.chp.watersort"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD81YPZ28trKS933kqrpFmsVkQXtcq5VOw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

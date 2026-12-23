@@ -1,0 +1,1170 @@
+{
+  "total_sprites": 233,
+  "sprites": [
+    {
+      "path": "Fruits/fruit_0_red.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "path": "Fruits/fruit_1_yellow.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "path": "Fruits/fruit_2_blue.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "path": "Fruits/fruit_3_green.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "path": "Fruits/fruit_4_purple.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "path": "Fruits/fruit_5_orange.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "path": "Fruits/fruit_6_cyan.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "path": "Fruits/fruit_7_pink.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "path": "Fruits/fruit_8_lavender.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "path": "Fruits/fruit_9_cream.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "path": "Fruits/critter_0_peach.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "Fruits/critter_1_strawberry.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "Fruits/critter_2_lemon.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "Fruits/critter_3_orange.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "Fruits/critter_4_apple.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "Fruits/critter_5_blueberry.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "Fruits/critter_6_plum.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_0_red.png",
+      "width": 190,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_1_yellow.png",
+      "width": 190,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_2_blue.png",
+      "width": 189,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_3_green.png",
+      "width": 189,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_4_purple.png",
+      "width": 189,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_5_orange.png",
+      "width": 189,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_6_cyan.png",
+      "width": 189,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_7_pink.png",
+      "width": 190,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_8_lavender.png",
+      "width": 189,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_9_cream.png",
+      "width": 189,
+      "height": 220
+    },
+    {
+      "path": "Baskets/basket_park.png",
+      "width": 190,
+      "height": 220
+    },
+    {
+      "path": "Baskets/quota_basket_empty.png",
+      "width": 115,
+      "height": 128
+    },
+    {
+      "path": "Baskets/basket_full_0_red.png",
+      "width": 225,
+      "height": 260
+    },
+    {
+      "path": "Baskets/basket_full_1_yellow.png",
+      "width": 225,
+      "height": 260
+    },
+    {
+      "path": "Baskets/basket_full_2_blue.png",
+      "width": 222,
+      "height": 260
+    },
+    {
+      "path": "Baskets/basket_full_3_green.png",
+      "width": 224,
+      "height": 260
+    },
+    {
+      "path": "Baskets/basket_full_4_purple.png",
+      "width": 225,
+      "height": 260
+    },
+    {
+      "path": "Baskets/basket_full_5_orange.png",
+      "width": 225,
+      "height": 260
+    },
+    {
+      "path": "Baskets/basket_full_6_cyan.png",
+      "width": 225,
+      "height": 260
+    },
+    {
+      "path": "Baskets/basket_full_7_pink.png",
+      "width": 225,
+      "height": 260
+    },
+    {
+      "path": "Baskets/basket_full_8_lavender.png",
+      "width": 223,
+      "height": 260
+    },
+    {
+      "path": "Baskets/basket_full_9_cream.png",
+      "width": 225,
+      "height": 260
+    },
+    {
+      "path": "Ropes/shelf_board_with_bunny.png",
+      "width": 1250,
+      "height": 292
+    },
+    {
+      "path": "Ropes/shelf_board.png",
+      "width": 1252,
+      "height": 112
+    },
+    {
+      "path": "Ropes/ribbon_red_top.png",
+      "width": 97,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_red_mid.png",
+      "width": 87,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_red_bottom.png",
+      "width": 89,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_red_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_red_top.png",
+      "width": 71,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_red_mid.png",
+      "width": 34,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_red_bottom.png",
+      "width": 61,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_red.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_yellow_top.png",
+      "width": 96,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_yellow_mid.png",
+      "width": 87,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_yellow_bottom.png",
+      "width": 89,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_yellow_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_yellow_top.png",
+      "width": 71,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_yellow_mid.png",
+      "width": 35,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_yellow_bottom.png",
+      "width": 61,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_yellow.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_blue_top.png",
+      "width": 96,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_blue_mid.png",
+      "width": 87,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_blue_bottom.png",
+      "width": 89,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_blue_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_blue_top.png",
+      "width": 71,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_blue_mid.png",
+      "width": 34,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_blue_bottom.png",
+      "width": 61,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_blue.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_green_top.png",
+      "width": 97,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_green_mid.png",
+      "width": 87,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_green_bottom.png",
+      "width": 89,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_green_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_green_top.png",
+      "width": 72,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_green_mid.png",
+      "width": 34,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_green_bottom.png",
+      "width": 61,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_green.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_purple_top.png",
+      "width": 96,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_purple_mid.png",
+      "width": 87,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_purple_bottom.png",
+      "width": 89,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_purple_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_purple_top.png",
+      "width": 72,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_purple_mid.png",
+      "width": 34,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_purple_bottom.png",
+      "width": 61,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_purple.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_orange_top.png",
+      "width": 96,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_orange_mid.png",
+      "width": 87,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_orange_bottom.png",
+      "width": 88,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_orange_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_orange_top.png",
+      "width": 72,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_orange_mid.png",
+      "width": 34,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_orange_bottom.png",
+      "width": 62,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_orange.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_cyan_top.png",
+      "width": 96,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_cyan_mid.png",
+      "width": 88,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_cyan_bottom.png",
+      "width": 88,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_cyan_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_cyan_top.png",
+      "width": 72,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_cyan_mid.png",
+      "width": 34,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_cyan_bottom.png",
+      "width": 62,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_cyan.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_pink_top.png",
+      "width": 96,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_pink_mid.png",
+      "width": 88,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_pink_bottom.png",
+      "width": 89,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_pink_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_pink_top.png",
+      "width": 72,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_pink_mid.png",
+      "width": 34,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_pink_bottom.png",
+      "width": 61,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_pink.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_lavender_top.png",
+      "width": 96,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_lavender_mid.png",
+      "width": 88,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_lavender_bottom.png",
+      "width": 89,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_lavender_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_lavender_top.png",
+      "width": 71,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_lavender_mid.png",
+      "width": 34,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_lavender_bottom.png",
+      "width": 61,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_lavender.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_cream_top.png",
+      "width": 97,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_cream_mid.png",
+      "width": 87,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_cream_bottom.png",
+      "width": 89,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_cream_full.png",
+      "width": 101,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_cream_top.png",
+      "width": 71,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_cream_mid.png",
+      "width": 34,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_cream_bottom.png",
+      "width": 61,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_cream.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_park_top.png",
+      "width": 96,
+      "height": 108
+    },
+    {
+      "path": "Ropes/ribbon_park_mid.png",
+      "width": 88,
+      "height": 118
+    },
+    {
+      "path": "Ropes/ribbon_park_bottom.png",
+      "width": 89,
+      "height": 84
+    },
+    {
+      "path": "Ropes/ribbon_park_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "Ropes/rope_park_top.png",
+      "width": 72,
+      "height": 86
+    },
+    {
+      "path": "Ropes/rope_park_mid.png",
+      "width": 35,
+      "height": 103
+    },
+    {
+      "path": "Ropes/rope_park_bottom.png",
+      "width": 62,
+      "height": 90
+    },
+    {
+      "path": "Ropes/knot_park.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "Ropes/ribbon_event_top.png",
+      "width": 97,
+      "height": 110
+    },
+    {
+      "path": "Ropes/ribbon_event_mid.png",
+      "width": 87,
+      "height": 120
+    },
+    {
+      "path": "Ropes/ribbon_event_bottom.png",
+      "width": 90,
+      "height": 111
+    },
+    {
+      "path": "Ropes/ribbon_event_full.png",
+      "width": 100,
+      "height": 255
+    },
+    {
+      "path": "EventGift/gift_box_open.png",
+      "width": 184,
+      "height": 256
+    },
+    {
+      "path": "EventGift/gift_box_closed_0_red.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "path": "EventGift/gift_box_closed_1_green.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "path": "EventGift/gift_box_closed_2_yellow.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "path": "EventGift/gift_box_closed_3_blue.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "path": "EventGift/gift_box_closed_4_orange.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "path": "EventGift/event_sweet_0_strawberry_cake.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "EventGift/event_sweet_1_swirl_lollipop.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "EventGift/event_sweet_2_rainbow_pop.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "EventGift/event_sweet_3_star_candy.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "EventGift/event_sweet_4_sprinkle_ball.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "Mechanics/ice_block_overlay.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "path": "Mechanics/basket_frozen.png",
+      "width": 211,
+      "height": 240
+    },
+    {
+      "path": "Mechanics/mystery_gift_pink.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "path": "Mechanics/mystery_gift_yellow.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "path": "Mechanics/mystery_gift_purple.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "path": "Mechanics/wood_crate_lock.png",
+      "width": 199,
+      "height": 320
+    },
+    {
+      "path": "UI/btn_pill_red.png",
+      "width": 420,
+      "height": 187
+    },
+    {
+      "path": "UI/btn_pill_pink.png",
+      "width": 420,
+      "height": 186
+    },
+    {
+      "path": "UI/btn_pill_yellow.png",
+      "width": 420,
+      "height": 186
+    },
+    {
+      "path": "UI/btn_pill_orange.png",
+      "width": 420,
+      "height": 187
+    },
+    {
+      "path": "UI/btn_pill_green.png",
+      "width": 420,
+      "height": 186
+    },
+    {
+      "path": "UI/btn_pill_blue.png",
+      "width": 420,
+      "height": 187
+    },
+    {
+      "path": "UI/btn_pill_purple.png",
+      "width": 420,
+      "height": 187
+    },
+    {
+      "path": "UI/btn_pill_grey.png",
+      "width": 420,
+      "height": 186
+    },
+    {
+      "path": "UI/ic_music.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_sound.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_restart.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_play.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_menu.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_plus.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_gear.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_pause.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_close.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_swap.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_star.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/ic_heart.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "path": "UI/picnic_basket_icon.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "UI/coin.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "UI/coin_stack.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "UI/star_gold.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "UI/star_silver.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "UI/heart_red.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "UI/hand_pointer.png",
+      "width": 220,
+      "height": 220
+    },
+    {
+      "path": "UI/toggle_on.png",
+      "width": 129,
+      "height": 75
+    },
+    {
+      "path": "UI/toggle_off.png",
+      "width": 129,
+      "height": 75
+    },
+    {
+      "path": "UI/ic_warning_wood.png",
+      "width": 120,
+      "height": 120
+    },
+    {
+      "path": "UI/pedestal_cleared_blue.png",
+      "width": 206,
+      "height": 104
+    },
+    {
+      "path": "UI/pedestal_current_pink.png",
+      "width": 205,
+      "height": 129
+    },
+    {
+      "path": "UI/pedestal_hard_gold.png",
+      "width": 205,
+      "height": 135
+    },
+    {
+      "path": "UI/popup_combined_ref.png",
+      "width": 580,
+      "height": 339
+    },
+    {
+      "path": "UI/popup_header_ribbon.png",
+      "width": 580,
+      "height": 154
+    },
+    {
+      "path": "UI/popup_card_cream_lime.png",
+      "width": 435,
+      "height": 280
+    },
+    {
+      "path": "UI/soft_radial_shadow.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "path": "UI/hex_scene_0_beach.png",
+      "width": 162,
+      "height": 183
+    },
+    {
+      "path": "UI/hex_scene_1_meadow.png",
+      "width": 162,
+      "height": 182
+    },
+    {
+      "path": "UI/hex_scene_2_candyland.png",
+      "width": 162,
+      "height": 182
+    },
+    {
+      "path": "UI/hex_scene_3_snow.png",
+      "width": 162,
+      "height": 182
+    },
+    {
+      "path": "UI/hex_scene_4_lagoon.png",
+      "width": 162,
+      "height": 183
+    },
+    {
+      "path": "UI/hex_scene_5_crystal.png",
+      "width": 162,
+      "height": 183
+    },
+    {
+      "path": "UI/iq_genius_gauge.png",
+      "width": 620,
+      "height": 302
+    },
+    {
+      "path": "UI/iq_bar_empty.png",
+      "width": 222,
+      "height": 56
+    },
+    {
+      "path": "UI/iq_bar_half.png",
+      "width": 222,
+      "height": 57
+    },
+    {
+      "path": "UI/iq_bar_full.png",
+      "width": 240,
+      "height": 78
+    },
+    {
+      "path": "UI/victory_three_stars.png",
+      "width": 380,
+      "height": 190
+    },
+    {
+      "path": "UI/victory_picnic_cart.png",
+      "width": 484,
+      "height": 560
+    },
+    {
+      "path": "Mascots/hot_air_balloon.png",
+      "width": 361,
+      "height": 540
+    },
+    {
+      "path": "Mascots/bunny_peek_happy.png",
+      "width": 340,
+      "height": 294
+    },
+    {
+      "path": "Mascots/bunny_peek_surprised.png",
+      "width": 340,
+      "height": 290
+    },
+    {
+      "path": "Mascots/girl_wave.png",
+      "width": 332,
+      "height": 360
+    },
+    {
+      "path": "Mascots/girl_cry.png",
+      "width": 282,
+      "height": 360
+    },
+    {
+      "path": "Mascots/girl_smile.png",
+      "width": 300,
+      "height": 360
+    },
+    {
+      "path": "Mascots/girl_shocked.png",
+      "width": 280,
+      "height": 360
+    },
+    {
+      "path": "Mascots/girl_cheer.png",
+      "width": 353,
+      "height": 360
+    },
+    {
+      "path": "Mascots/girl_and_bunny_victory.png",
+      "width": 398,
+      "height": 400
+    },
+    {
+      "path": "VFX/praise_nice.png",
+      "width": 440,
+      "height": 183
+    },
+    {
+      "path": "VFX/praise_great.png",
+      "width": 460,
+      "height": 183
+    },
+    {
+      "path": "VFX/praise_amazing.png",
+      "width": 460,
+      "height": 166
+    },
+    {
+      "path": "VFX/praise_excellent.png",
+      "width": 460,
+      "height": 218
+    },
+    {
+      "path": "VFX/praise_incredible.png",
+      "width": 460,
+      "height": 202
+    },
+    {
+      "path": "VFX/praise_legendary.png",
+      "width": 460,
+      "height": 195
+    },
+    {
+      "path": "VFX/praise_unstoppable.png",
+      "width": 460,
+      "height": 197
+    },
+    {
+      "path": "VFX/praise_smart_move.png",
+      "width": 460,
+      "height": 148
+    },
+    {
+      "path": "VFX/praise_perfect_match.png",
+      "width": 460,
+      "height": 138
+    },
+    {
+      "path": "VFX/praise_perfect_stack.png",
+      "width": 228,
+      "height": 109
+    },
+    {
+      "path": "VFX/praise_smart_stack.png",
+      "width": 245,
+      "height": 109
+    },
+    {
+      "path": "VFX/confetti_strip.png",
+      "width": 420,
+      "height": 144
+    },
+    {
+      "path": "VFX/gold_stars_burst.png",
+      "width": 186,
+      "height": 184
+    },
+    {
+      "path": "VFX/sparkles_cluster.png",
+      "width": 240,
+      "height": 128
+    },
+    {
+      "path": "VFX/green_leaves.png",
+      "width": 166,
+      "height": 171
+    },
+    {
+      "path": "VFX/mini_fruits_vfx.png",
+      "width": 184,
+      "height": 178
+    },
+    {
+      "path": "VFX/selection_ring.png",
+      "width": 184,
+      "height": 188
+    },
+    {
+      "path": "VFX/starburst_ring.png",
+      "width": 186,
+      "height": 187
+    },
+    {
+      "path": "VFX/radial_confetti.png",
+      "width": 161,
+      "height": 152
+    },
+    {
+      "path": "VFX/part_ribbon_blue.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "path": "VFX/part_ribbon_orange.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "path": "VFX/part_confetti_pink.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "path": "VFX/part_confetti_gold.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "path": "VFX/part_star_3d.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "path": "VFX/part_sparkle_4pt.png",
+      "width": 96,
+      "height": 96
+    }
+  ]
+}

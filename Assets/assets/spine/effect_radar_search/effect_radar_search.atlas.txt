@@ -1,0 +1,14 @@
+effect_radar_search.png
+size:1024,1024
+filter:Linear,Linear
+pma:true
+scale:0.92
+image_radar_02
+bounds:2,156,848,848
+offsets:3,3,854,854
+image_radar_03
+bounds:852,918,84,86
+offsets:16,15,118,118
+image_radar_04
+bounds:2,2,333,152
+offsets:6,4,339,158

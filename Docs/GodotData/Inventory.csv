@@ -1,0 +1,140 @@
+﻿source,phase,review,ab_key,declared_default,timing,version,functions,external_ref_files,sample_references
+abtest/_selftest_content_level_experiment.gd,P1,test,,,,,9,0,
+abtest/ab_configs/avatar_new/avatar_new_config.gd,P5,related,avatar_new,VALUE_UNRESOLVED,AVATAR_DISPLAY,1.0.11,9,5,main/dialogs/avatar_select/avatar_select_dialog.gd:142; main/pages/home/home_page.gd:863; gameplay/rank/rank_manager.gd:349
+abtest/ab_configs/banner_unlock_level/banner_unlock_level_config.gd,P6,review,banner_unlock_level,FALLBACK_UNLOCK_LEVEL,APP_START,1.0.10,13,2,main/pages/game/juice_game_page.gd:3201; frame/abtest/ab_manager.gd:49
+abtest/ab_configs/bgm_test/bgm_test_config.gd,P7,review,bgm_test,VALUE_NO,BGM_SCENE,1.0.10,5,3,main/dialogs/settings/settings_dialog.gd:189; main/launcher/bgm_scene_controller.gd:31; frame/abtest/ab_manager.gd:51
+abtest/ab_configs/bonus_level_2/bonus_level_2_config.gd,P3,review,bonus_level2.0,VALUE_CONTROL,BONUS_LEVEL,1.0.8,4,1,frame/abtest/ab_manager.gd:54
+abtest/ab_configs/christmas_theme/christmas_theme_config.gd,P7,review,christmas_theme,VALUE_CURRENT,APP_START,1.0.10,4,3,main/pages/game/juice_game_page.gd:2788; main/pages/splash/splash_page.gd:162; frame/abtest/ab_manager.gd:55
+abtest/ab_configs/clear_progress_reward/clear_progress_reward_config.gd,P3,review,clear_progress_reward,VALUE_DEFAULT,CLEAR_PROGRESS_REWARD,1.0.11,10,2,gameplay/clear_progress_reward/clear_progress_reward_round.gd:24; frame/abtest/ab_manager.gd:56
+abtest/ab_configs/coin_bonus_level_rule/coin_bonus_level_rule_config.gd,P3,review,coin_bonus_level_rule,0,COIN_BONUS_LEVEL,1.0.10,12,3,main/pages/game/bonus_level_entry.gd:22; main/pages/game/coin_bonus_level_entry.gd:50; frame/abtest/ab_manager.gd:58
+abtest/ab_configs/cold_start_optimization/cold_start_optimization_config.gd,P1,review,cold_start_optimization,VALUE_NO,APP_START,1.0.10,7,2,main/launcher/flow/launcher_flow.gd:12; frame/abtest/ab_manager.gd:61
+abtest/ab_configs/combo_flower_clear_fx/combo_flower_clear_fx_config.gd,P7,review,combo_flower_clear_fx,VALUE_UNRESOLVED,COMBO_FLOWER_CLEAR_FX,1.0.11,9,2,main/pages/game/juice_game_page.gd:1334; frame/abtest/ab_manager.gd:62
+abtest/ab_configs/combo_fullscreen_fx/combo_fullscreen_fx_config.gd,P7,review,combo_fullscreen_fx,VALUE_ORIGINAL,COMBO_HAPTIC,1.0.10,4,2,main/pages/game/juice_game_page.gd:6537; frame/abtest/ab_manager.gd:66
+abtest/ab_configs/combo_sfx_style/combo_sfx_style_config.gd,P7,review,combo_sfx_style,VALUE_ORIGINAL,COMBO_SFX_STYLE,1.0.10,4,2,main/pages/game/juice_game_page.gd:12582; frame/abtest/ab_manager.gd:68
+abtest/ab_configs/complete_sfx_style/complete_sfx_style_config.gd,P7,review,complete_sfx_style,VALUE_UNRESOLVED,COMPLETE_SFX_STYLE,1.0.10,6,2,main/pages/game/juice_game_page.gd:13445; frame/abtest/ab_manager.gd:71
+abtest/ab_configs/daily_first_round_downgrade/daily_first_round_downgrade_config.gd,P2,review,daily_first_round_downgrade,VALUE_NO,DAILY_FIRST_ROUND,1.0.4,4,1,frame/abtest/ab_manager.gd:73
+abtest/ab_configs/daily_first_win_checkin/daily_first_win_checkin_config.gd,P3,review,daily_first_win_checkin,VALUE_DISABLED,DAILY_FIRST_WIN_CHECKIN,1.0.8,7,2,gameplay/daily_checkin/daily_checkin_round.gd:28; frame/abtest/ab_manager.gd:74
+abtest/ab_configs/daily_first_win_praise/daily_first_win_praise_config.gd,P3,review,daily_first_win_praise,VALUE_UNRESOLVED,DAILY_FIRST_WIN_PRAISE,1.0.11,6,2,main/pages/game/juice_game_page.gd:8861; frame/abtest/ab_manager.gd:75
+abtest/ab_configs/dead_level_cold_start_mode/dead_level_cold_start_mode_config.gd,P2,review,dead_level_cold_start_mode,VALUE_UNRESOLVED,DEAD_LEVEL_COLD_START,1.0.11,8,2,main/pages/game/juice_game_page.gd:4722; frame/abtest/ab_manager.gd:80
+abtest/ab_configs/dead_streak/dead_streak_config.gd,P2,review,dead_streak,VALUE_UNRESOLVED,DEAD_STREAK,1.0.11,8,2,main/pages/game/juice_game_page.gd:2653; frame/abtest/ab_manager.gd:82
+abtest/ab_configs/dead_tip/dead_tip_config.gd,P2,review,dead_tip,VALUE_CONTROL,DEAD_TIP,1.0.11,9,2,main/pages/game/juice_game_page.gd:9223; frame/abtest/ab_manager.gd:77
+abtest/ab_configs/error_animation/error_animation_config.gd,P7,related,error_animation,VALUE_OLD,ERROR_ANIMATION,1.0.7,5,2,main/pages/game/juice_game_page.gd:8200; frame/abtest/ab_manager.gd:84
+abtest/ab_configs/error_notify/error_notify_config.gd,P7,review,error_notify,VALUE_UNRESOLVED,ERROR_NOTIFY,1.0.11,6,2,main/pages/game/juice_game_page.gd:8236; frame/abtest/ab_manager.gd:85
+abtest/ab_configs/finish_ad_reward/finish_ad_reward_config.gd,P3,review,finish_ad_reward2.0,VALUE_CONTROL,FINISH_AD_REWARD,1.0.7,4,2,main/pages/game/juice_game_page.gd:5976; frame/abtest/ab_manager.gd:87
+abtest/ab_configs/first_link_fx/first_link_fx_config.gd,P7,review,first_link_fx,VALUE_NO,FIRST_LINK_FX,1.0.11,8,2,main/pages/game/juice_game_page.gd:6450; frame/abtest/ab_manager.gd:88
+abtest/ab_configs/flower_drag_offset/flower_drag_offset_config.gd,P7,related,flower_drag_offset,VALUE_UNRESOLVED,FLOWER_DRAG_OFFSET,1.0.11,20,2,main/pages/game/juice_game_page.gd:6268; frame/abtest/ab_manager.gd:90
+abtest/ab_configs/flower_drop_hint_style/flower_drop_hint_style_config.gd,P7,related,flower_drop_hint_style,VALUE_UNRESOLVED,FLOWER_DROP_HINT_STYLE,1.0.11,9,2,main/pages/game/juice_game_page.gd:13497; frame/abtest/ab_manager.gd:92
+abtest/ab_configs/flower_gap/flower_gap_config.gd,P7,review,flower_gap,VALUE_UNRESOLVED,FLOWER_GAP,1.0.11,7,2,main/pages/game/juice_game_page.gd:4137; frame/abtest/ab_manager.gd:94
+abtest/ab_configs/flower_pickup_rope_fx/flower_pickup_rope_fx_config.gd,P7,review,flower_pickup_rope_fx,VALUE_UNRESOLVED,FLOWER_PICKUP_ROPE_FX,1.0.10,6,2,main/pages/game/juice_game_page.gd:6277; frame/abtest/ab_manager.gd:96
+abtest/ab_configs/flower_pickup_target_mode/flower_pickup_target_mode_config.gd,P7,review,flower_pickup_target_mode,VALUE_ORIGINAL,FLOWER_PICKUP_TARGET_MODE,1.0.11,9,2,main/pages/game/juice_game_page.gd:6244; frame/abtest/ab_manager.gd:98
+abtest/ab_configs/frozen_gameplay/frozen_gameplay_config.gd,P4,related,frozen_gameplay,0,FROZEN_GAMEPLAY,1.0.11,5,2,main/pages/game/juice_game_page.gd:4617; frame/abtest/ab_manager.gd:100
+abtest/ab_configs/full_diverse_column/full_diverse_column_config.gd,P4,review,full_diverse_column,VALUE_UNRESOLVED,FULL_DIVERSE_COLUMN,1.0.11,6,2,main/pages/game/juice_game_page.gd:12527; frame/abtest/ab_manager.gd:102
+abtest/ab_configs/game_data_2_0/game_data_2_0_config.gd,P1,review,game_data2.0,VALUE_NO,GAME_DATA,1.0.9,4,2,main/pages/game/juice_game_page.gd:6042; frame/abtest/ab_manager.gd:104
+abtest/ab_configs/game_enter_haptic/game_enter_haptic_config.gd,P7,review,game_enter_haptic,VALUE_UNRESOLVED,GAME_ENTER_HAPTIC,1.0.10,5,2,main/pages/game/juice_game_page.gd:13530; frame/abtest/ab_manager.gd:105
+abtest/ab_configs/hard_level_intro_sfx/hard_level_intro_sfx_config.gd,P7,review,hard_level_intro_sfx,VALUE_UNRESOLVED,HARD_LEVEL_INTRO_SFX,1.0.11,6,2,main/pages/game/juice_game_page.gd:11798; frame/abtest/ab_manager.gd:107
+abtest/ab_configs/hard_up/hard_up_config.gd,P2,review,hard_up,VALUE_NO,HARD_UP,1.0.11,6,1,frame/abtest/ab_manager.gd:110
+abtest/ab_configs/home_layout_style/home_layout_style_config.gd,P7,related,home_layout_style,VALUE_UNRESOLVED,HOME_LAYOUT_STYLE,1.0.11,7,2,main/pages/home/home_page.gd:198; frame/abtest/ab_manager.gd:112
+abtest/ab_configs/inter_cd_by_day/inter_cd_by_day_config.gd,P6,review,inter_cd_by_day,FALLBACK_VALUE,APP_START,1.0.10,15,1,frame/abtest/ab_manager.gd:113
+abtest/ab_configs/inter_protect_by_day/inter_protect_by_day_config.gd,P6,review,inter_protect_by_day,FALLBACK_VALUE,APP_START,1.0.10,16,3,main/pages/game/flow/game_end/interstitial_gate_step.gd:31; main/pages/game/juice_game_page.gd:2667; frame/abtest/ab_manager.gd:114
+abtest/ab_configs/inter_unlock_level/inter_unlock_level_config.gd,P6,review,inter_unlock_level,FALLBACK_UNLOCK_LEVEL,APP_START,1.0.10,13,3,main/pages/game/flow/game_end/interstitial_gate_step.gd:26; main/pages/game/juice_game_page.gd:2664; frame/abtest/ab_manager.gd:115
+abtest/ab_configs/iq_data/iq_data_config.gd,P3,related,IQ_data,VALUE_NO,IQ_DATA,1.0.10,6,2,main/pages/game/juice_game_page.gd:6047; frame/abtest/ab_manager.gd:116
+abtest/ab_configs/last_pot_complete_fx/last_pot_complete_fx_config.gd,P7,review,last_pot_complete_fx,VALUE_UNRESOLVED,LAST_POT_COMPLETE_FX,1.0.11,5,2,main/pages/game/juice_game_page.gd:6772; frame/abtest/ab_manager.gd:118
+abtest/ab_configs/level_start_animation_style/level_start_animation_style_config.gd,P7,review,level_start_animation_style,VALUE_UNRESOLVED,LEVEL_START_ANIMATION_STYLE,1.0.11,9,2,main/pages/game/juice_game_page.gd:2338; frame/abtest/ab_manager.gd:120
+abtest/ab_configs/link_sfx/link_sfx_config.gd,P7,review,link_sfx,VALUE_UNRESOLVED,LINK_SFX,1.0.11,5,2,main/pages/game/juice_game_page.gd:6342; frame/abtest/ab_manager.gd:122
+abtest/ab_configs/location_judge/location_judge_config.gd,P6,review,location_judge,0,LOCATION_JUDGE,1.0.7,5,2,main/pages/game/juice_game_page.gd:6287; frame/abtest/ab_manager.gd:79
+abtest/ab_configs/logo_design/logo_design_config.gd,P7,related,logo_design,VALUE_ORIGINAL,LOGO_DESIGN,1.0.10,4,2,main/pages/splash/splash_page.gd:517; frame/abtest/ab_manager.gd:124
+abtest/ab_configs/long_link/long_link_config.gd,P4,review,long_link,VALUE_NO,LONG_LINK,1.0.8,4,2,main/pages/game/juice_game_page.gd:2543; frame/abtest/ab_manager.gd:126
+abtest/ab_configs/main_btn/main_btn_config.gd,P7,related,main_btn,VALUE_OLD_EFFECT,ENTER_HOME,1.0.7,4,2,main/pages/home/home_page.gd:665; frame/abtest/ab_manager.gd:128
+abtest/ab_configs/move_after_die/move_after_die_config.gd,P2,review,move_after_die,VALUE_BLOCK_AFTER_DEAD,MOVE_AFTER_DIE,1.0.11,9,2,main/pages/game/juice_game_page.gd:8490; frame/abtest/ab_manager.gd:129
+abtest/ab_configs/mystery_auto_unlock/mystery_auto_unlock_config.gd,P4,review,mystery_auto_unlock,VALUE_MANUAL,MYSTERY_AUTO_UNLOCK,1.0.10,4,2,main/pages/game/juice_game_page.gd:6397; frame/abtest/ab_manager.gd:131
+abtest/ab_configs/mystery_material/mystery_material_config.gd,P4,review,mystery_material,VALUE_UNRESOLVED,MYSTERY_MATERIAL,1.0.11,13,2,main/pages/game/juice_game_page.gd:13356; frame/abtest/ab_manager.gd:133
+abtest/ab_configs/new_background/new_background_config.gd,P7,review,new_background,VALUE_UNRESOLVED,NEW_BACKGROUND,1.0.11,10,2,main/pages/game/juice_game_page.gd:11471; frame/abtest/ab_manager.gd:135
+abtest/ab_configs/new_guide/new_guide_config.gd,P7,related,new_guide,VALUE_CONTROL,NEW_GUIDE,1.0.10,14,2,main/pages/game/juice_game_page.gd:2783; frame/abtest/ab_manager.gd:137
+abtest/ab_configs/pot_appear/pot_appear_config.gd,P7,review,pot_appear,VALUE_UNRESOLVED,POT_APPEAR,1.0.11,4,2,main/pages/game/juice_game_page.gd:6695; frame/abtest/ab_manager.gd:142
+abtest/ab_configs/pot_style/pot_style_config.gd,P7,review,pot_style,VALUE_UNRESOLVED,POT_STYLE,1.0.11,6,2,main/pages/game/juice_game_page.gd:4144; frame/abtest/ab_manager.gd:140
+abtest/ab_configs/prop_coin_price_double/prop_coin_price_double_config.gd,P3,related,rope_price,VALUE_UNRESOLVED,ROPE_PRICE,1.0.11,12,2,main/pages/game/juice_game_page.gd:10585; frame/abtest/ab_manager.gd:144
+abtest/ab_configs/prop_replace/prop_replace_config.gd,P3,review,prop_replace,VALUE_CONTROL,PROP_REPLACE,1.0.11,10,2,main/pages/game/juice_game_page.gd:1635; frame/abtest/ab_manager.gd:146
+abtest/ab_configs/prop_replace/prop_replace_reward.gd,P3,module,,,,,4,10,main/dialogs/finish/model/finish_ad_reward_table.gd:41; main/dialogs/finish/view/clear_progress_reward_view.gd:133; main/dialogs/rank_change/rank_change_dialog.gd:150
+abtest/ab_configs/prop_unlock/prop_unlock_config.gd,P3,related,prop_unlock,VALUE_CONTROL,PROP_UNLOCK,1.0.11,12,2,main/pages/game/juice_game_page.gd:1675; frame/abtest/ab_manager.gd:149
+abtest/ab_configs/ques_sw/ques_sw_config.gd,P6,review,ques_sw,VALUE_ORIGINAL,QUES_SW,1.0.11,18,2,main/pages/game/juice_game_page.gd:6315; frame/abtest/ab_manager.gd:152
+abtest/ab_configs/rank_collectible_fx/rank_collectible_fx_config.gd,P5,related,rank_collectible_fx,VALUE_ORIGINAL,RANK_COLLECTIBLE_ACTIVITY,1.0.10,9,2,gameplay/rank/rank_manager.gd:876; frame/abtest/ab_manager.gd:154
+abtest/ab_configs/rank_confetti/rank_confetti_config.gd,P5,related,rank_confetti,VALUE_UNRESOLVED,RANK_CONFETTI,1.0.11,8,2,gameplay/rank/flow/rank_round_finish_step.gd:48; frame/abtest/ab_manager.gd:156
+abtest/ab_configs/rank_country_display/rank_country_display_config.gd,P5,related,rank_country_display,VALUE_UNRESOLVED,RANK_COUNTRY_EXPOSURE,1.0.11,19,2,gameplay/rank/rank_manager.gd:493; frame/abtest/ab_manager.gd:157
+abtest/ab_configs/rank_like/rank_like_config.gd,P5,related,rank_like,VALUE_UNRESOLVED,RANK_LIKE,1.0.11,9,2,main/pages/rank_game_finish/rank_game_finish_page.gd:445; frame/abtest/ab_manager.gd:158
+abtest/ab_configs/rank_match/rank_match_config.gd,P5,related,rank_match,VALUE_UNRESOLVED,RANK_MATCH_START,1.0.11,10,2,gameplay/rank/flow/rank_new_season_dialog_step.gd:17; frame/abtest/ab_manager.gd:159
+abtest/ab_configs/rank_settlement_animation_mode/rank_settlement_animation_mode_config.gd,P5,related,rank_settlement_animation_mode,VALUE_UNRESOLVED,RANK_SETTLEMENT_ANIMATION,1.0.11,13,2,main/pages/game/rank_round_tracker.gd:109; frame/abtest/ab_manager.gd:162
+abtest/ab_configs/rank_streak/rank_streak_config.gd,P5,related,rank_streak,VALUE_UNRESOLVED,RANK_STREAK,1.0.11,9,3,gameplay/rank/rank_manager.gd:121; gameplay/rank/view/rank_list_view.gd:341; frame/abtest/ab_manager.gd:163
+abtest/ab_configs/rank_streak_break_mode/rank_streak_break_mode_config.gd,P5,related,rank_streak_break_mode,VALUE_UNRESOLVED,RANK_STREAK_BREAK_MODE,1.0.11,13,3,gameplay/rank/core/rank_streak_rule.gd:24; gameplay/rank/rank_manager.gd:1052; frame/abtest/ab_manager.gd:160
+abtest/ab_configs/rank_tip/rank_tip_config.gd,P5,review,rank_tip,VALUE_UNRESOLVED,RANK_TIP,1.0.11,14,2,main/pages/rank_game_finish/rank_game_finish_page.gd:570; frame/abtest/ab_manager.gd:164
+abtest/ab_configs/rank_top3/rank_top3_config.gd,P5,review,rank_top3,VALUE_UNRESOLVED,RANK_TOP3,1.0.11,8,2,main/pages/rank_game_finish/rank_game_finish_page.gd:247; frame/abtest/ab_manager.gd:165
+abtest/ab_configs/rank_unlock_timing/rank_unlock_timing_config.gd,P5,related,rank_unlock_timing,VALUE_OLD,ENTER_HOME,1.0.10,9,2,gameplay/rank/rank_manager.gd:255; frame/abtest/ab_manager.gd:166
+abtest/ab_configs/refill_inplace/refill_inplace_config.gd,P3,review,refill_inplace,VALUE_NO,REFILL_INPLACE,1.0.11,9,2,main/pages/game/juice_game_page.gd:6687; frame/abtest/ab_manager.gd:167
+abtest/ab_configs/revive_prompt_style/revive_prompt_style_config.gd,P2,review,revive_prompt_style,VALUE_DEFAULT,DEAD_REVIVE_PROMPT,1.0.10,4,2,main/pages/game/juice_game_page.gd:8550; frame/abtest/ab_manager.gd:169
+abtest/ab_configs/rope_capacity/rope_capacity_config.gd,P4,related,rope_capacity,VALUE_UNRESOLVED,ROPE_CAPACITY,1.0.11,8,2,main/pages/game/juice_game_page.gd:4086; frame/abtest/ab_manager.gd:170
+abtest/ab_configs/rope_icon/rope_icon_config.gd,P7,review,rope_icon,VALUE_ORIGINAL,ROPE_ICON,1.0.11,10,5,main/dialogs/finish/view/finish_ad_button.gd:142; main/dialogs/prop_unlock/prop_unlock_dialog.gd:155; main/dialogs/special_challenge_reward/special_challenge_reward_dialog.gd:849
+abtest/ab_configs/rope_style/rope_style_config.gd,P7,review,rope_style,VALUE_UNRESOLVED,ENTER_GAME,1.0.11,6,2,main/pages/game/juice_game_page.gd:1311; frame/abtest/ab_manager.gd:174
+abtest/ab_configs/rope_with_konts/rope_with_konts_config.gd,P4,review,rope_with_konts,VALUE_UNRESOLVED,ENTER_GAME,1.0.11,6,2,main/pages/game/juice_game_page.gd:1310; frame/abtest/ab_manager.gd:175
+abtest/ab_configs/same_color_flower_merge_sfx/same_color_flower_merge_sfx_config.gd,P7,review,same_color_flower_merge_sfx,VALUE_ORIGINAL,SAME_COLOR_FLOWER_MERGE_SFX,1.0.10,5,2,main/pages/game/juice_game_page.gd:12564; frame/abtest/ab_manager.gd:176
+abtest/ab_configs/same_color_highlight/same_color_highlight_config.gd,P7,related,same_color_highlight,VALUE_NO,SAME_COLOR_HIGHLIGHT,1.0.9,4,2,main/pages/game/juice_game_page.gd:6299; frame/abtest/ab_manager.gd:178
+abtest/ab_configs/shake_v2/shake_v2_config.gd,P7,review,shake_v2,VALUE_UNRESOLVED,SHAKE_V2,1.0.10,7,2,main/pages/game/juice_game_page.gd:13470; frame/abtest/ab_manager.gd:179
+abtest/ab_configs/sort_dead_return_to_safe_state/sort_dead_return_to_safe_state_config.gd,P2,review,sort_dead_return_to_safe_state,VALUE_SINGLE_STEP,DEAD_RETURN_TO_SAFE,1.0.5,4,2,main/pages/game/juice_game_page.gd:10079; frame/abtest/ab_manager.gd:181
+abtest/ab_configs/sort_reveal_memory/sort_reveal_memory_config.gd,P2,review,sort_reveal_memory,VALUE_NO,REVEAL_MEMORY,1.0.4,4,2,main/pages/game/juice_game_page.gd:2794; frame/abtest/ab_manager.gd:182
+abtest/ab_configs/sort_rope_capacity_knots/sort_rope_capacity_knots_config.gd,P4,review,sort_rope_capacity_knots,VALUE_HIDE,ENTER_GAME,1.0.4,5,2,main/pages/game/juice_game_page.gd:2795; frame/abtest/ab_manager.gd:183
+abtest/ab_configs/special_level2.0/special_level2.0_config.gd,P4,review,special_level2.0,VALUE_OLD_BANK,SPECIAL_LEVEL,1.0.9,4,1,frame/abtest/ab_manager.gd:184
+abtest/ab_configs/special_reward/special_reward_config.gd,P4,review,special_reward,VALUE_OLD,SPECIAL_REWARD,1.0.12,8,1,frame/abtest/ab_manager.gd:185
+abtest/ab_configs/special_theme/special_theme_config.gd,P4,review,special_theme,VALUE_DEFAULT,SPECIAL_THEME,1.0.10,5,3,main/pages/game/game_skin_preparer.gd:104; main/pages/game/juice_game_page.gd:13211; frame/abtest/ab_manager.gd:187
+abtest/ab_configs/special_timing/special_timing_config.gd,P4,review,special_timing,-1,SPECIAL_TIMING,1.0.11,12,1,frame/abtest/ab_manager.gd:189
+abtest/ab_configs/splash/splash_config.gd,P7,review,splash,VALUE_ORIGINAL,SPLASH_ENTER,1.0.10,4,2,main/pages/splash/splash_page.gd:161; frame/abtest/ab_manager.gd:190
+abtest/ab_configs/splash_min_display_seconds/splash_min_display_seconds_config.gd,P7,review,splash_min_display_seconds,FALLBACK_DISPLAY_MSEC,ENTER_SPLASH,1.0.10,6,2,main/launcher/flow/wait_splash_complete_step.gd:32; frame/abtest/ab_manager.gd:192
+abtest/ab_configs/start_petals/start_petals_config.gd,P7,review,start_petals,VALUE_CURRENT,START_PETALS,1.0.11,4,2,main/pages/game/juice_game_page.gd:13938; frame/abtest/ab_manager.gd:194
+abtest/ab_configs/streak_banner/streak_banner_config.gd,P7,related,streak_banner,VALUE_ORIGINAL,STREAK_BANNER,1.0.10,7,2,main/pages/game/juice_game_page.gd:9418; frame/abtest/ab_manager.gd:197
+abtest/ab_configs/stuck_praise_style/stuck_praise_style_config.gd,P7,review,stuck_praise_style,VALUE_UNRESOLVED,STUCK_PRAISE,1.0.11,7,2,main/pages/game/juice_game_page.gd:11045; frame/abtest/ab_manager.gd:199
+abtest/ab_configs/stuck_rope/stuck_rope_config.gd,P2,review,stuck_rope,VALUE_ORIGINAL,STUCK_ROPE,1.0.11,10,2,main/pages/game/juice_game_page.gd:11217; frame/abtest/ab_manager.gd:201
+abtest/ab_configs/sunlight_gameplay/sunlight_gameplay_config.gd,P4,review,sunlight_gameplay,0,SUNLIGHT_GAMEPLAY,1.0.9,5,2,main/pages/game/juice_game_page.gd:4565; frame/abtest/ab_manager.gd:203
+abtest/ab_configs/tool_reminder_cfg/tool_reminder_cfg_config.gd,P3,review,tool_reminder_cfg,GROUP_UNRESOLVED,ENTER_GAME,1.0.11,8,2,main/pages/game/juice_game_page.gd:2779; frame/abtest/ab_manager.gd:205
+abtest/ab_configs/win_streak_tower/win_streak_tower_config.gd,P4,review,win_streak_tower,VALUE_NO,WIN_STREAK_TOWER,1.0.11,9,4,main/dialogs/bloom_tower_introduction/bloom_tower_introduction_dialog.gd:170; main/pages/game/juice_game_page.gd:4845; gameplay/bloom_tower/bloom_tower_activity.gd:7
+abtest/content_level_experiment_resolver.gd,P1,module,,,,,11,0,
+ads/ad_baseline_diagnostics.gd,P6,module,,,,,12,0,
+ads/ad_manager.gd,P6,module,,,,,45,9,main/dialogs/finish/finish_dialog.gd:122; main/dialogs/finish/flow/show_reward_ad_step.gd:9; main/dialogs/special_challenge_reward/flow/special_challenge_claim_flow.gd:8
+ads/editor_ads.gd,P6,module,,,,,26,0,
+auth/auth_manager.gd,P6,module,,,,,45,6,main/dialogs/privacy/privacy_dialog.gd:274; main/dialogs/settings/settings_dialog.gd:208; main/launcher/flow/initialize_unikit_step.gd:50
+auth/editor_auth.gd,P6,module,,,,,26,0,
+coin_bonus_level/_selftest_coin_bonus_level_rules.gd,P3,test,,,,,5,0,
+coin_bonus_level/coin_bonus_level_rules.gd,P3,module,,,,,6,1,main/pages/game/coin_bonus_level_entry.gd:38
+grt/editor_grt.gd,P6,module,,,,,1,0,
+grt/grt_evaluator.gd,P6,module,,,,,3,0,
+grt/grt_event_definition.gd,P6,module,,,,,2,0,
+grt/grt_event_table.gd,P6,module,,,,,0,0,
+grt/grt_manager.gd,P6,module,,,,,26,2,main/launcher/flow/init_grt_anchor_step.gd:20; main/pages/game/juice_game_page.gd:3747
+level_data/_selftest_hard_level_up.gd,P2,test,,,,,6,0,
+level_data/_selftest_level_experiment_overlay.gd,P1,test,,,,,30,0,
+level_data/_selftest_repeat_fail_downgrade.gd,P2,test,,,,,6,0,
+level_data/aes_decryptor.gd,P1,module,,,,,2,0,
+level_data/chapter_model.gd,P1,module,,,,,2,0,
+level_data/juice_frozen_level_bank.gd,P4,module,,,,,2,0,
+level_data/juice_sunlight_level_bank.gd,P4,module,,,,,4,0,
+level_data/juice_sunlight_pot_recipe_bank.gd,P4,module,,,,,2,0,
+level_data/level_downloader.gd,P1,module,,,,,57,0,
+level_data/level_entity.gd,P1,module,,,,,5,0,
+level_data/level_index.gd,P1,module,,,,,5,6,main/launcher/flow/resolve_initial_route_step.gd:26; main/pages/game/flow/game_start/load_level_data_step.gd:58; main/pages/game/flow/game_start/start_round_step.gd:34
+level_data/level_manager.gd,P1,module,,,,,106,19,main/launcher/flow/init_data_step.gd:26; main/launcher/flow/load_startup_levels_step.gd:19; main/launcher/flow/resolve_initial_route_step.gd:17
+level_data/level_model.gd,P1,module,,,,,11,8,main/launcher/flow/warm_first_entry_render_step.gd:68; main/pages/game/coin_bonus_level_entry.gd:27; main/pages/game/flow/game_start/game_start_context.gd:16
+level_data/level_parser.gd,P1,module,,,,,7,1,gameplay/juice_sort/core/juice_level_parser.gd:1
+level_data/level_provider.gd,P1,module,,,,,7,0,
+level_data/level_saver.gd,P1,module,,,,,14,0,
+level_data/level_source.gd,P1,module,,,,,64,0,
+level_data/timed_endless_rules.gd,P4,module,,,,,3,2,main/pages/game/juice_game_page.gd:13557; main/pages/game/mainline_timed_endless_entry.gd:7
+mock_unikit/mock_unikit_config.gd,P6,module,,,,,20,0,
+rank_country/rank_country_catalog.gd,P5,module,,,,,10,5,main/dialogs/avatar_select/avatar_select_dialog.gd:299; gameplay/rank/core/rank_country_roster.gd:8; gameplay/rank/rank_manager.gd:519
+special_challenge/special_challenge_bank.gd,P4,module,,,,,4,0,
+special_challenge/special_challenge_rules.gd,P4,module,,,,,8,0,
+special_challenge/special_challenge_saver.gd,P4,module,,,,,6,0,
+unikit/editor_unikit.gd,P6,module,,,,,19,0,
+unikit/unikit_manager.gd,P6,module,,,,,20,3,main/launcher/flow/initialize_unikit_step.gd:44; capability/helpshift/helpshift_manager.gd:57; frame/abtest/ab_manager.gd:870
+user_level/_selftest_user_level_ladder.gd,P2,test,,,,,11,0,
+user_level/user_level_ladder.gd,P2,module,,,,,5,0,
+user_level/user_level_tag.gd,P2,module,,,,,4,2,main/launcher/flow/reassert_user_level_tag_step.gd:17; main/pages/game/juice_game_page.gd:9210
+user_state/user_state.gd,P0,module,,,,,255,44,main/dialogs/avatar_select/avatar_select_dialog.gd:120; main/dialogs/finish/flow/grant_reward_step.gd:17; main/dialogs/finish/model/finish_ad_reward_table.gd:34
+ztime/_selftest_ztime_calc.gd,P2,test,,,,,7,0,
+ztime/ztime_calc.gd,P2,module,,,,,3,0,
+ztime/ztime_tag.gd,P2,module,,,,,2,1,main/pages/game/juice_game_page.gd:9216

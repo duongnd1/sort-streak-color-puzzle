@@ -1,0 +1,438 @@
+{
+  "count": 42,
+  "folders": [
+    {
+      "folder": "banner_hard",
+      "rigs": [
+        "banner_hard/banner_hard.skel.bytes"
+      ],
+      "atlases": [
+        "banner_hard/banner_hard.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "banner_super_hard",
+      "rigs": [
+        "banner_super_hard/banner_super_hard.skel.bytes"
+      ],
+      "atlases": [
+        "banner_super_hard/banner_super_hard.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "bonus_hammer",
+      "rigs": [
+        "bonus_hammer/hammer.json"
+      ],
+      "atlases": [
+        "bonus_hammer/hammer.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "combo",
+      "rigs": [
+        "combo/Combo_title03.skel.bytes"
+      ],
+      "atlases": [
+        "combo/Combo_title03.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "combo_fullscreen",
+      "rigs": [
+        "combo_fullscreen/Combo_confetti5.skel.bytes"
+      ],
+      "atlases": [
+        "combo_fullscreen/Combo_confetti5.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "daily_checkin",
+      "rigs": [
+        "daily_checkin/coin/effect_coin_clover.skel.bytes",
+        "daily_checkin/gift/gift_box.skel.bytes",
+        "daily_checkin/party/Celebrate.json",
+        "daily_checkin/party/Celebrate_confetti.skel.bytes",
+        "daily_checkin/party/Celebrate_hero.skel.bytes",
+        "daily_checkin/party/celebration_confetti_only.skel.bytes",
+        "daily_checkin/party/celebration_hero_only.skel.bytes",
+        "daily_checkin/party/celebration_wait_fixed.skel.bytes",
+        "daily_checkin/proud/smug_flower_idle_sweep_fixed.skel.bytes",
+        "daily_checkin/proud/Sunglasses.skel.bytes",
+        "daily_checkin/smile/smiling_flower_idle.skel.bytes"
+      ],
+      "atlases": [
+        "daily_checkin/coin/effect_coin_clover.atlas.txt",
+        "daily_checkin/gift/gift_box.atlas.txt",
+        "daily_checkin/party/Celebrate.atlas.txt",
+        "daily_checkin/party/celebration.atlas.txt",
+        "daily_checkin/proud/smug_flower_idle.atlas.txt",
+        "daily_checkin/proud/Sunglasses.atlas.txt",
+        "daily_checkin/smile/smiling_flower_idle.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_bird_container",
+      "rigs": [
+        "effect_bird_container/effect_bird_container.json"
+      ],
+      "atlases": [
+        "effect_bird_container/effect_bird_container.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_butterfly_bigoringe",
+      "rigs": [
+        "effect_butterfly_bigoringe/effect_butterfly_bigoringe.skel.bytes"
+      ],
+      "atlases": [
+        "effect_butterfly_bigoringe/effect_butterfly_bigoringe.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_butterfly_caise",
+      "rigs": [
+        "effect_butterfly_caise/effect_butterfly_caise.skel.bytes"
+      ],
+      "atlases": [
+        "effect_butterfly_caise/effect_butterfly_caise.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_butterfly_green",
+      "rigs": [
+        "effect_butterfly_green/effect_butterfly_green.skel.bytes"
+      ],
+      "atlases": [
+        "effect_butterfly_green/effect_butterfly_green.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_butterfly_oringe",
+      "rigs": [
+        "effect_butterfly_oringe/effect_butterfly_oringe.skel.bytes"
+      ],
+      "atlases": [
+        "effect_butterfly_oringe/effect_butterfly_oringe.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_butterfly_red",
+      "rigs": [
+        "effect_butterfly_red/effect_butterfly_red.skel.bytes"
+      ],
+      "atlases": [
+        "effect_butterfly_red/effect_butterfly_red.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_cat_container",
+      "rigs": [
+        "effect_cat_container/effect_cat_container.json"
+      ],
+      "atlases": [
+        "effect_cat_container/effect_cat_container.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_coin",
+      "rigs": [
+        "effect_coin/effect_coin.skel.bytes"
+      ],
+      "atlases": [
+        "effect_coin/effect_coin.atlas.txt"
+      ],
+      "pma": true
+    },
+    {
+      "folder": "effect_coin_clover",
+      "rigs": [
+        "effect_coin_clover/effect_coin_clover.skel.bytes"
+      ],
+      "atlases": [
+        "effect_coin_clover/effect_coin_clover.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_coin_clover_preview",
+      "rigs": [],
+      "atlases": [],
+      "pma": false
+    },
+    {
+      "folder": "effect_combo_flower_clear",
+      "rigs": [
+        "effect_combo_flower_clear/effect_combo_flower_clear.skel.bytes"
+      ],
+      "atlases": [
+        "effect_combo_flower_clear/effect_combo_flower_clear.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_firstwin_01",
+      "rigs": [
+        "effect_firstwin_01/effect_firstwin_01.skel.bytes"
+      ],
+      "atlases": [
+        "effect_firstwin_01/effect_firstwin_01.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_flower_unlock",
+      "rigs": [
+        "effect_flower_unlock/effect_flower_unlock.skel.bytes"
+      ],
+      "atlases": [
+        "effect_flower_unlock/effect_flower_unlock.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_flowerpot_big",
+      "rigs": [
+        "effect_flowerpot_big/effect_flowerpot_big.skel.bytes"
+      ],
+      "atlases": [
+        "effect_flowerpot_big/effect_flowerpot_big.atlas.txt",
+        "effect_flowerpot_big/effect_flowerpot_big_color_only.atlas.txt"
+      ],
+      "pma": true
+    },
+    {
+      "folder": "effect_game_logo",
+      "rigs": [
+        "effect_game_logo/effect_game_logo.skel.bytes"
+      ],
+      "atlases": [
+        "effect_game_logo/effect_game_logo.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_good_luck",
+      "rigs": [
+        "effect_good_luck/effect_good_luck.skel.bytes"
+      ],
+      "atlases": [
+        "effect_good_luck/effect_good_luck.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_like",
+      "rigs": [
+        "effect_like/effect_like.skel.bytes"
+      ],
+      "atlases": [
+        "effect_like/effect_like.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_radar_search",
+      "rigs": [
+        "effect_radar_search/effect_radar_search.json"
+      ],
+      "atlases": [
+        "effect_radar_search/effect_radar_search.atlas.txt"
+      ],
+      "pma": true
+    },
+    {
+      "folder": "effect_smart_move",
+      "rigs": [
+        "effect_smart_move/effect_smart_move.skel.bytes"
+      ],
+      "atlases": [
+        "effect_smart_move/effect_smart_move.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_splash_birdie01",
+      "rigs": [
+        "effect_splash_birdie01/effect_splash_birdie01.skel.bytes"
+      ],
+      "atlases": [
+        "effect_splash_birdie01/effect_splash_birdie01.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "effect_win_streak",
+      "rigs": [
+        "effect_win_streak/effect_win_streak.skel.bytes"
+      ],
+      "atlases": [
+        "effect_win_streak/effect_win_streak.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "empty_col_feedback",
+      "rigs": [
+        "empty_col_feedback/empty_col_feedback.json"
+      ],
+      "atlases": [
+        "empty_col_feedback/empty_col_feedback.atlas.txt"
+      ],
+      "pma": true
+    },
+    {
+      "folder": "finish_flower_cart",
+      "rigs": [
+        "finish_flower_cart/SortParad.json"
+      ],
+      "atlases": [
+        "finish_flower_cart/SortParad.atlas.txt"
+      ],
+      "pma": true
+    },
+    {
+      "folder": "guide_hand01",
+      "rigs": [
+        "guide_hand01/guide_hand01.skel.bytes"
+      ],
+      "atlases": [
+        "guide_hand01/guide_hand01.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "guide_hand02",
+      "rigs": [
+        "guide_hand02/guide_hand02.skel.bytes"
+      ],
+      "atlases": [
+        "guide_hand02/guide_hand02.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "ice_shatter",
+      "rigs": [
+        "ice_shatter/ice_shatter.skel.bytes"
+      ],
+      "atlases": [
+        "ice_shatter/ice_shatter.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "iq_genius",
+      "rigs": [
+        "iq_genius/iq_genius.skel.bytes"
+      ],
+      "atlases": [
+        "iq_genius/iq_genius.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "long_link_horn_flag",
+      "rigs": [
+        "long_link_horn_flag/Horn_Flag.skel.bytes"
+      ],
+      "atlases": [
+        "long_link_horn_flag/Horn_Flag.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "long_link_rainbow",
+      "rigs": [
+        "long_link_rainbow/Rainbow.skel.bytes"
+      ],
+      "atlases": [
+        "long_link_rainbow/Rainbow.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "long_link_seed",
+      "rigs": [
+        "long_link_seed/Seed.skel.bytes"
+      ],
+      "atlases": [
+        "long_link_seed/Seed.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "rank_completion",
+      "rigs": [
+        "rank_completion/rank_completion.skel.bytes"
+      ],
+      "atlases": [
+        "rank_completion/rank_completion.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "rank_encourage",
+      "rigs": [
+        "rank_encourage/ranking_titles.skel.bytes"
+      ],
+      "atlases": [
+        "rank_encourage/ranking_titles.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "rank_new_season",
+      "rigs": [
+        "rank_new_season/rank_new_season.skel.bytes"
+      ],
+      "atlases": [
+        "rank_new_season/rank_new_season.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "special_challenge_reward",
+      "rigs": [
+        "special_challenge_reward/Box_kk_merged.skel.bytes"
+      ],
+      "atlases": [
+        "special_challenge_reward/Box_kk_merged.atlas.txt"
+      ],
+      "pma": false
+    },
+    {
+      "folder": "tower_bird",
+      "rigs": [
+        "tower_bird/tower_bird.skel.bytes"
+      ],
+      "atlases": [
+        "tower_bird/tower_bird.atlas.txt"
+      ],
+      "pma": true
+    },
+    {
+      "folder": "tower_treasure_box",
+      "rigs": [
+        "tower_treasure_box/tower_treasure_box.skel.bytes"
+      ],
+      "atlases": [
+        "tower_treasure_box/tower_treasure_box.atlas.txt"
+      ],
+      "pma": false
+    }
+  ]
+}
