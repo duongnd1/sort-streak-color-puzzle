@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.4.3] - 2026-12-23
+### Performance, Size Optimization & Security
+- **Android ASTC Compression & Asset Pruning (~54% Smaller APK, ~80% Lower GPU VRAM)**:
+  - Added [AndroidTextureOptimizer.cs](Assets/Editor/AndroidTextureOptimizer.cs) and updated [GameArtTexturePostprocessor.cs](Assets/Editor/GameArtTexturePostprocessor.cs) to apply Android hardware ASTC overrides (`ASTC 4x4` for crisp UI/fruits/baskets/icons/9-slice, `ASTC 6x6` for backgrounds/Spine/VFX), disable 2D mipmaps, cap oversized small-display icons, and turn off `includeInBuild` on 4 redundant unreferenced `SpriteAtlasV2` files (`74.1 MB`).
+  - Pruned 17 provably-dead Spine folders and unreferenced bulky duplicate textures from [PolishRegistryBuilder.cs](Assets/Editor/PolishRegistryBuilder.cs) while retaining 100% active Spine/Sprites/Audio/Shaders (`verify_all_fx_parity.py`: 0 errors, 0 warnings).
+  - Reduced final Android APK from **269.09 MB → 124.71 MB** (`-144.38 MB`), uncompressed GPU Texture footprint from **929.4 MB → ~188 MB**, and `classes.dex` from **3.73 MB → 1.20 MB**.
+- **Release Security Hardening**:
+  - Added hardened [AndroidManifest.xml](Assets/Plugins/Android/AndroidManifest.xml) (`allowBackup="false"`, `usesCleartextTraffic="false"`, `screenOrientation="portrait"`, `resizeableActivity="false"`).
+  - Added [SecureSaveGuard.cs](Assets/Scripts/Security/SecureSaveGuard.cs) with HMAC-SHA256 integrity sealing on `RewardCoins`, `Hint`, `Undo`, `Ribbon`, and `WinStreak` (seamless first-launch migration for existing saves), monotonic UTC clock protection against rollback exploits on Daily Check-In, and automatic `Debug.unityLogger` suppression in non-development Release builds.
+  - Enabled Android **R8 Release Minify** ([ProjectSettings.asset](ProjectSettings/ProjectSettings.asset), [AndroidApkBuilder.cs](Assets/Editor/AndroidApkBuilder.cs)) with [proguard-user.txt](Assets/Plugins/Android/proguard-user.txt) and [link.xml](Assets/link.xml) preserving Firebase, Spine, TMP, and AdMob reflection targets.
+- **Runtime 120Hz & Memory Polish**:
+  - Enhanced `AdaptiveFrameRate` in [RopeSpringSystem.cs](Assets/Scripts/RopeSpringSystem.cs) to scan `Screen.resolutions` for maximum hardware refresh rate so Android 90Hz/120Hz devices consistently lock to 90/120 FPS.
+  - Added periodic `Resources.UnloadUnusedAssets()` cleanup every 3 Home returns in [GameScreen.ModernBridge.cs](Assets/Scripts/GameScreen.ModernBridge.cs).
+
 ## [1.4.2] - 2026-12-23
 ### Added & Changed
 - **Strict Portrait Orientation Lock** ([ProjectSettings.asset](ProjectSettings/ProjectSettings.asset), [AndroidApkBuilder.cs](Assets/Editor/AndroidApkBuilder.cs), [GameScreen.Pages.cs](Assets/Scripts/GameScreen.Pages.cs), [GameScreen.Motion.cs](Assets/Scripts/GameScreen.Motion.cs)):

@@ -275,10 +275,9 @@ namespace SortStreak.Modern
             _praiseCurve.arcHeight = 46f;
             _praiseCurve.maxHalfSpan = 410f;
 
-            // 4. Dual-theme Hero Carts (grounded on Orchard Grass with clean breathing gap above the 3 cards!):
+            // 4. Fruit Cart Hero (grounded on Orchard Grass with clean breathing gap above the 3 cards; Flower theme hidden):
             _fruitCart = GodotFruitCartHero.Create(rrt, new Vector2(0f, 355f), 0.87f);
-            _flowerCartSpine = GodotSpineHelper.SpawnUI("SortParad", rrt, new Vector2(0f, 220f), 0.62f, "Appear", false, null, "Loop", true);
-            if (_flowerCartSpine != null) _flowerCartSpine.gameObject.SetActive(false);
+            _flowerCartSpine = null;
 
             // 5. 3 Hovering Celebration Butterflies (arrive after cart settles, carried out on Disappear)
             string[] bfKeys = { "effect_butterfly_oringe", "effect_butterfly_red", "effect_butterfly_green" };

@@ -194,24 +194,6 @@ MonoBehaviour:
   - key: smiling_flower_idle
     folder: daily_checkin
     skeletonData: {fileID: 11400000, guid: 0d82ab3c3fc6b3c438f246fa1dd2ae9f, type: 2}
-  - key: effect_bird_container/effect_bird_container
-    folder: effect_bird_container
-    skeletonData: {fileID: 11400000, guid: 6b28e2edebbedba41bb01bf44a53e4b8, type: 2}
-  - key: effect_bird_container
-    folder: effect_bird_container
-    skeletonData: {fileID: 11400000, guid: 6b28e2edebbedba41bb01bf44a53e4b8, type: 2}
-  - key: effect_butterfly_bigoringe/effect_butterfly_bigoringe
-    folder: effect_butterfly_bigoringe
-    skeletonData: {fileID: 11400000, guid: 01cd2325fc020384a94247eeba99ef04, type: 2}
-  - key: effect_butterfly_bigoringe
-    folder: effect_butterfly_bigoringe
-    skeletonData: {fileID: 11400000, guid: 01cd2325fc020384a94247eeba99ef04, type: 2}
-  - key: effect_butterfly_caise/effect_butterfly_caise
-    folder: effect_butterfly_caise
-    skeletonData: {fileID: 11400000, guid: 378174f7c550f714bb778423aa11354b, type: 2}
-  - key: effect_butterfly_caise
-    folder: effect_butterfly_caise
-    skeletonData: {fileID: 11400000, guid: 378174f7c550f714bb778423aa11354b, type: 2}
   - key: effect_butterfly_green/effect_butterfly_green
     folder: effect_butterfly_green
     skeletonData: {fileID: 11400000, guid: fe9164f1b3726e541af3f2c3717e97a9, type: 2}
@@ -230,12 +212,6 @@ MonoBehaviour:
   - key: effect_butterfly_red
     folder: effect_butterfly_red
     skeletonData: {fileID: 11400000, guid: 7d18849a804f841488a834057537b584, type: 2}
-  - key: effect_cat_container/effect_cat_container
-    folder: effect_cat_container
-    skeletonData: {fileID: 11400000, guid: c6f0229645a867c418bc5d87b28f74dd, type: 2}
-  - key: effect_cat_container
-    folder: effect_cat_container
-    skeletonData: {fileID: 11400000, guid: c6f0229645a867c418bc5d87b28f74dd, type: 2}
   - key: effect_coin/effect_coin
     folder: effect_coin
     skeletonData: {fileID: 11400000, guid: 93549f4481044774087638cf3a12d2a9, type: 2}
@@ -254,36 +230,6 @@ MonoBehaviour:
   - key: effect_combo_flower_clear
     folder: effect_combo_flower_clear
     skeletonData: {fileID: 11400000, guid: 17a5f7574ee01504c9a09a7a90cd1bab, type: 2}
-  - key: effect_firstwin_01/effect_firstwin_01
-    folder: effect_firstwin_01
-    skeletonData: {fileID: 11400000, guid: 0ce9848b2672d734598d6100602da039, type: 2}
-  - key: effect_firstwin_01
-    folder: effect_firstwin_01
-    skeletonData: {fileID: 11400000, guid: 0ce9848b2672d734598d6100602da039, type: 2}
-  - key: effect_flower_unlock/effect_flower_unlock
-    folder: effect_flower_unlock
-    skeletonData: {fileID: 11400000, guid: d93ddca5975884847b0973a1c2519a7c, type: 2}
-  - key: effect_flower_unlock
-    folder: effect_flower_unlock
-    skeletonData: {fileID: 11400000, guid: d93ddca5975884847b0973a1c2519a7c, type: 2}
-  - key: effect_flowerpot_big/effect_flowerpot_big
-    folder: effect_flowerpot_big
-    skeletonData: {fileID: 11400000, guid: ce6a0772c6d143942a324781d9b34dc1, type: 2}
-  - key: effect_flowerpot_big
-    folder: effect_flowerpot_big
-    skeletonData: {fileID: 11400000, guid: ce6a0772c6d143942a324781d9b34dc1, type: 2}
-  - key: effect_game_logo/effect_game_logo
-    folder: effect_game_logo
-    skeletonData: {fileID: 11400000, guid: 578a689f4178bc9409bea079166ff293, type: 2}
-  - key: effect_game_logo
-    folder: effect_game_logo
-    skeletonData: {fileID: 11400000, guid: 578a689f4178bc9409bea079166ff293, type: 2}
-  - key: effect_good_luck/effect_good_luck
-    folder: effect_good_luck
-    skeletonData: {fileID: 11400000, guid: 10a2f96c89299fd45b9a0457a67494c3, type: 2}
-  - key: effect_good_luck
-    folder: effect_good_luck
-    skeletonData: {fileID: 11400000, guid: 10a2f96c89299fd45b9a0457a67494c3, type: 2}
   - key: effect_like/effect_like
     folder: effect_like
     skeletonData: {fileID: 11400000, guid: 9426b1b695ddcf445bccb5d68c795d09, type: 2}
@@ -302,42 +248,12 @@ MonoBehaviour:
   - key: effect_smart_move
     folder: effect_smart_move
     skeletonData: {fileID: 11400000, guid: b89770da5ecc87e4ebe4cad1b5448e37, type: 2}
-  - key: effect_splash_birdie01/effect_splash_birdie01
-    folder: effect_splash_birdie01
-    skeletonData: {fileID: 11400000, guid: 926fa9f80c1df6e4594a7f30654dcfbd, type: 2}
-  - key: effect_splash_birdie01
-    folder: effect_splash_birdie01
-    skeletonData: {fileID: 11400000, guid: 926fa9f80c1df6e4594a7f30654dcfbd, type: 2}
-  - key: effect_win_streak/effect_win_streak
-    folder: effect_win_streak
-    skeletonData: {fileID: 11400000, guid: dcd326f8b63fa4d40a2f82e2009056ea, type: 2}
-  - key: effect_win_streak
-    folder: effect_win_streak
-    skeletonData: {fileID: 11400000, guid: dcd326f8b63fa4d40a2f82e2009056ea, type: 2}
   - key: empty_col_feedback/empty_col_feedback
     folder: empty_col_feedback
     skeletonData: {fileID: 11400000, guid: dade8f52ff509184989deacdf2efa083, type: 2}
   - key: empty_col_feedback
     folder: empty_col_feedback
     skeletonData: {fileID: 11400000, guid: dade8f52ff509184989deacdf2efa083, type: 2}
-  - key: finish_flower_cart/SortParad
-    folder: finish_flower_cart
-    skeletonData: {fileID: 11400000, guid: af401cb9ea78407468efde35eecbae9f, type: 2}
-  - key: SortParad
-    folder: finish_flower_cart
-    skeletonData: {fileID: 11400000, guid: af401cb9ea78407468efde35eecbae9f, type: 2}
-  - key: guide_hand01/guide_hand01
-    folder: guide_hand01
-    skeletonData: {fileID: 11400000, guid: d5753800b4bbd6a44b0438410467d2ef, type: 2}
-  - key: guide_hand01
-    folder: guide_hand01
-    skeletonData: {fileID: 11400000, guid: d5753800b4bbd6a44b0438410467d2ef, type: 2}
-  - key: guide_hand02/guide_hand02
-    folder: guide_hand02
-    skeletonData: {fileID: 11400000, guid: 7552bfe72ed815a46b52349b0143c815, type: 2}
-  - key: guide_hand02
-    folder: guide_hand02
-    skeletonData: {fileID: 11400000, guid: 7552bfe72ed815a46b52349b0143c815, type: 2}
   - key: ice_shatter/ice_shatter
     folder: ice_shatter
     skeletonData: {fileID: 11400000, guid: 97aa45663f650b242978f7f23d7d4d3e, type: 2}
@@ -350,12 +266,6 @@ MonoBehaviour:
   - key: iq_genius
     folder: iq_genius
     skeletonData: {fileID: 11400000, guid: 4226f5b672f82134cb948d5dec2bb5fc, type: 2}
-  - key: long_link_horn_flag/Horn_Flag
-    folder: long_link_horn_flag
-    skeletonData: {fileID: 11400000, guid: c4ac08daf945bdc4abae1f5d32ccd2e3, type: 2}
-  - key: Horn_Flag
-    folder: long_link_horn_flag
-    skeletonData: {fileID: 11400000, guid: c4ac08daf945bdc4abae1f5d32ccd2e3, type: 2}
   - key: long_link_rainbow/Rainbow
     folder: long_link_rainbow
     skeletonData: {fileID: 11400000, guid: 06ae23099acca9e40a19a586c1d47776, type: 2}
@@ -374,12 +284,6 @@ MonoBehaviour:
   - key: rank_completion
     folder: rank_completion
     skeletonData: {fileID: 11400000, guid: bc4dc9eba9833c645839a881b35a6960, type: 2}
-  - key: rank_encourage/ranking_titles
-    folder: rank_encourage
-    skeletonData: {fileID: 11400000, guid: 053b841ec5e2fbb4ab884ea7135be255, type: 2}
-  - key: ranking_titles
-    folder: rank_encourage
-    skeletonData: {fileID: 11400000, guid: 053b841ec5e2fbb4ab884ea7135be255, type: 2}
   - key: rank_new_season/rank_new_season
     folder: rank_new_season
     skeletonData: {fileID: 11400000, guid: 6daea001b2bebab4bb185cf2b0bc0907, type: 2}
@@ -694,44 +598,6 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 1d3ef865c184ab940b817b14486ad975, type: 3}
   - key: btn_red_bg
     sprite: {fileID: 21300000, guid: 1d3ef865c184ab940b817b14486ad975, type: 3}
-  - key: Sprites/christmas_theme/game/bell
-    sprite: {fileID: 21300000, guid: 1650720b5dda4db4ea0dc545071005ed, type: 3}
-  - key: bell
-    sprite: {fileID: 21300000, guid: 1650720b5dda4db4ea0dc545071005ed, type: 3}
-  - key: Sprites/christmas_theme/game/candy
-    sprite: {fileID: 21300000, guid: 7cf15b7988b3d514c8ec69faa6a60522, type: 3}
-  - key: candy
-    sprite: {fileID: 21300000, guid: 7cf15b7988b3d514c8ec69faa6a60522, type: 3}
-  - key: Sprites/christmas_theme/game/gift
-    sprite: {fileID: 21300000, guid: 3e36399dc3716ed4ea9a472e1f2501d8, type: 3}
-  - key: gift
-    sprite: {fileID: 21300000, guid: 3e36399dc3716ed4ea9a472e1f2501d8, type: 3}
-  - key: Sprites/christmas_theme/game/hat
-    sprite: {fileID: 21300000, guid: aae0153929f16684cb9e129097c102bc, type: 3}
-  - key: hat
-    sprite: {fileID: 21300000, guid: aae0153929f16684cb9e129097c102bc, type: 3}
-  - key: Sprites/christmas_theme/game/snowflake
-    sprite: {fileID: 21300000, guid: 7094af44275f6f14f9d966b9c073bb9e, type: 3}
-  - key: snowflake
-    sprite: {fileID: 21300000, guid: 7094af44275f6f14f9d966b9c073bb9e, type: 3}
-  - key: Sprites/christmas_theme/splash/image
-    sprite: {fileID: 21300000, guid: 8914d8a3bd6a22448b454109c4154ea5, type: 3}
-  - key: image
-    sprite: {fileID: 21300000, guid: 8914d8a3bd6a22448b454109c4154ea5, type: 3}
-  - key: Sprites/christmas_theme/splash/progress_bar
-    sprite: {fileID: 21300000, guid: 282071a9fc041e54d956724e4a9acf11, type: 3}
-  - key: progress_bar
-    sprite: {fileID: 21300000, guid: 282071a9fc041e54d956724e4a9acf11, type: 3}
-  - key: Sprites/christmas_theme/splash/progress_fill
-    sprite: {fileID: 21300000, guid: 207d889f96441d24b8f92292ead23c07, type: 3}
-  - key: progress_fill
-    sprite: {fileID: 21300000, guid: 207d889f96441d24b8f92292ead23c07, type: 3}
-  - key: Sprites/christmas_theme/splash/progress_icon
-    sprite: {fileID: 21300000, guid: f33ffc0a0de957f4783f376902ea3774, type: 3}
-  - key: progress_icon
-    sprite: {fileID: 21300000, guid: f33ffc0a0de957f4783f376902ea3774, type: 3}
-  - key: Sprites/christmas_theme/splash/snowflake
-    sprite: {fileID: 21300000, guid: c367ff1690c3dbc40a6cdaff5e4c0a03, type: 3}
   - key: Sprites/common_btn_badge_x2
     sprite: {fileID: 21300000, guid: 63ece62e46656824cae3832a6a2ecd11, type: 3}
   - key: common_btn_badge_x2
@@ -804,10 +670,6 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 63cc1be7204e69e4c947e1fdde4372e0, type: 3}
   - key: common_dialog_card_bg_blue_9
     sprite: {fileID: 21300000, guid: 63cc1be7204e69e4c947e1fdde4372e0, type: 3}
-  - key: Sprites/common_homepage_bg
-    sprite: {fileID: 21300000, guid: 8ebd616ab3814b648becc65be4ff2379, type: 3}
-  - key: common_homepage_bg
-    sprite: {fileID: 21300000, guid: 8ebd616ab3814b648becc65be4ff2379, type: 3}
   - key: Sprites/common_ic_rope_dead
     sprite: {fileID: 21300000, guid: e3245eb30f870b24c93d825af4c87261, type: 3}
   - key: common_ic_rope_dead
@@ -2264,10 +2126,6 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 4368f9c59de0556489c0987bebeeff44, type: 3}
   - key: daily_first_win_checkin_03bc7
     sprite: {fileID: 21300000, guid: 4368f9c59de0556489c0987bebeeff44, type: 3}
-  - key: Sprites/daily_first_win_checkin_4ed62
-    sprite: {fileID: 21300000, guid: 1741ff048b5b23246a93550d6ccfb631, type: 3}
-  - key: daily_first_win_checkin_4ed62
-    sprite: {fileID: 21300000, guid: 1741ff048b5b23246a93550d6ccfb631, type: 3}
   - key: Sprites/daily_first_win_checkin_9868c
     sprite: {fileID: 21300000, guid: 12d73039cf619ca44955e41f3eb041d2, type: 3}
   - key: daily_first_win_checkin_9868c
@@ -2300,10 +2158,6 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 9bedb6c152f1a8944a068c1f2f6d925f, type: 3}
   - key: daily_first_win_checkin_game_coin_pill
     sprite: {fileID: 21300000, guid: 9bedb6c152f1a8944a068c1f2f6d925f, type: 3}
-  - key: Sprites/daily_first_win_checkin_hero_glow
-    sprite: {fileID: 21300000, guid: 65bc4dad6cd3ac44e8a64eae795533e1, type: 3}
-  - key: daily_first_win_checkin_hero_glow
-    sprite: {fileID: 21300000, guid: 65bc4dad6cd3ac44e8a64eae795533e1, type: 3}
   - key: Sprites/daily_first_win_checkin_sun_cute
     sprite: {fileID: 21300000, guid: 16b9048b2a3ac464ab4c52abbd208edf, type: 3}
   - key: daily_first_win_checkin_sun_cute
@@ -2636,14 +2490,6 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 11d3a6fba5041b64188e28c08349d93d, type: 3}
   - key: game_unlock_fill_pot
     sprite: {fileID: 21300000, guid: 11d3a6fba5041b64188e28c08349d93d, type: 3}
-  - key: Sprites/game_unlock_glow_core
-    sprite: {fileID: 21300000, guid: 30882ad42d757234abbeaa7329259835, type: 3}
-  - key: game_unlock_glow_core
-    sprite: {fileID: 21300000, guid: 30882ad42d757234abbeaa7329259835, type: 3}
-  - key: Sprites/game_unlock_glow_rays
-    sprite: {fileID: 21300000, guid: 6240062ca4b27a44386f56d532d9e29e, type: 3}
-  - key: game_unlock_glow_rays
-    sprite: {fileID: 21300000, guid: 6240062ca4b27a44386f56d532d9e29e, type: 3}
   - key: Sprites/game_unlock_hint
     sprite: {fileID: 21300000, guid: bf79785274d47c34492169acb564208b, type: 3}
   - key: game_unlock_hint
@@ -3684,22 +3530,6 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: e5a1ba51f24399a4fbb7b38b9bdc56c2, type: 3}
   - key: shards_atlas
     sprite: {fileID: 21300000, guid: e5a1ba51f24399a4fbb7b38b9bdc56c2, type: 3}
-  - key: Sprites/juice_sort/new_background/blue
-    sprite: {fileID: 21300000, guid: 5247e349979c44749a9ebf25336e8c38, type: 3}
-  - key: blue
-    sprite: {fileID: 21300000, guid: 5247e349979c44749a9ebf25336e8c38, type: 3}
-  - key: Sprites/juice_sort/new_background/retro_warm
-    sprite: {fileID: 21300000, guid: 5074979a4127d3043946e16dd2244a4b, type: 3}
-  - key: retro_warm
-    sprite: {fileID: 21300000, guid: 5074979a4127d3043946e16dd2244a4b, type: 3}
-  - key: Sprites/juice_sort/new_background/warm_gradient
-    sprite: {fileID: 21300000, guid: 058502848c727b44089f69a9a6f06977, type: 3}
-  - key: warm_gradient
-    sprite: {fileID: 21300000, guid: 058502848c727b44089f69a9a6f06977, type: 3}
-  - key: Sprites/juice_sort/new_background/warm_grid
-    sprite: {fileID: 21300000, guid: e156890274b818f4db6ea7e89a86c8bf, type: 3}
-  - key: warm_grid
-    sprite: {fileID: 21300000, guid: e156890274b818f4db6ea7e89a86c8bf, type: 3}
   - key: Sprites/juice_sort/new_guide/gp_progress_bg_light
     sprite: {fileID: 21300000, guid: 6d1d713aa64f31a42beb5161e493b335, type: 3}
   - key: gp_progress_bg_light
@@ -3873,6 +3703,8 @@ MonoBehaviour:
   - key: quota_slot_empty
     sprite: {fileID: 21300000, guid: 3938851bde6ed9244a1976d89fbac64f, type: 3}
   - key: Sprites/juice_sort/rank_collectible/bell
+    sprite: {fileID: 21300000, guid: 7a5bf11d272fefb4da40b428a14bfc8c, type: 3}
+  - key: bell
     sprite: {fileID: 21300000, guid: 7a5bf11d272fefb4da40b428a14bfc8c, type: 3}
   - key: Sprites/juice_sort/rank_collectible/elk
     sprite: {fileID: 21300000, guid: 671928e54dc037547bd211fce7b6bac4, type: 3}
@@ -4708,10 +4540,6 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: fbba0d281e04998459745aecad9dc984, type: 3}
   - key: rank_game_finish_source_top3_silver_base
     sprite: {fileID: 21300000, guid: fbba0d281e04998459745aecad9dc984, type: 3}
-  - key: Sprites/rank_header_bg
-    sprite: {fileID: 21300000, guid: 3624e5c6c92603b42ba96ee06a46a33b, type: 3}
-  - key: rank_header_bg
-    sprite: {fileID: 21300000, guid: 3624e5c6c92603b42ba96ee06a46a33b, type: 3}
   - key: Sprites/rank_introduction_arrow_down
     sprite: {fileID: 21300000, guid: e24cfaf8e369d00408b47e17010a37be, type: 3}
   - key: rank_introduction_arrow_down
@@ -4736,44 +4564,10 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 8ce079257c2727648a35931b21007c00, type: 3}
   - key: rank_introduction_row_3
     sprite: {fileID: 21300000, guid: 8ce079257c2727648a35931b21007c00, type: 3}
-  - key: Sprites/rank_list_bg
-    sprite: {fileID: 21300000, guid: 1faa5017b8b165e4f94a52798add83a4, type: 3}
-  - key: rank_list_bg
-    sprite: {fileID: 21300000, guid: 1faa5017b8b165e4f94a52798add83a4, type: 3}
   - key: Sprites/rank_list_divider
     sprite: {fileID: 21300000, guid: 064c4724eb4f60f45b35ad582ae8a198, type: 3}
   - key: rank_list_divider
     sprite: {fileID: 21300000, guid: 064c4724eb4f60f45b35ad582ae8a198, type: 3}
-  - key: Sprites/rank_match/progress_bg
-    sprite: {fileID: 21300000, guid: 9fcbaa91ac657384a8c585c0e2823244, type: 3}
-  - key: progress_bg
-    sprite: {fileID: 21300000, guid: 9fcbaa91ac657384a8c585c0e2823244, type: 3}
-  - key: Sprites/rank_match/progress_fill
-    sprite: {fileID: 21300000, guid: 480b527a4a754ed4692c0d3fb94271e9, type: 3}
-  - key: Sprites/rank_match/radar/base
-    sprite: {fileID: 21300000, guid: 7eb63269901e9c248b3cf64f32be35ec, type: 3}
-  - key: base
-    sprite: {fileID: 21300000, guid: 7eb63269901e9c248b3cf64f32be35ec, type: 3}
-  - key: Sprites/rank_match/radar/inner_glow
-    sprite: {fileID: 21300000, guid: 9b7aa79b28fd48a4c8297994a41b64a3, type: 3}
-  - key: inner_glow
-    sprite: {fileID: 21300000, guid: 9b7aa79b28fd48a4c8297994a41b64a3, type: 3}
-  - key: Sprites/rank_match/radar/inner_ring
-    sprite: {fileID: 21300000, guid: f3979ebe59b90634aa4542db00362d13, type: 3}
-  - key: inner_ring
-    sprite: {fileID: 21300000, guid: f3979ebe59b90634aa4542db00362d13, type: 3}
-  - key: Sprites/rank_match/radar/pattern
-    sprite: {fileID: 21300000, guid: 35dfba40250feea4f96c71d6c4529567, type: 3}
-  - key: pattern
-    sprite: {fileID: 21300000, guid: 35dfba40250feea4f96c71d6c4529567, type: 3}
-  - key: Sprites/rank_match/radar/sweep
-    sprite: {fileID: 21300000, guid: 35e3c8dc389301848891242c2acfa121, type: 3}
-  - key: sweep
-    sprite: {fileID: 21300000, guid: 35e3c8dc389301848891242c2acfa121, type: 3}
-  - key: Sprites/rank_new_season_bg
-    sprite: {fileID: 21300000, guid: 7c1b654c0d1a4c848b9af8cd4a4dade0, type: 3}
-  - key: rank_new_season_bg
-    sprite: {fileID: 21300000, guid: 7c1b654c0d1a4c848b9af8cd4a4dade0, type: 3}
   - key: Sprites/rank_new_season_close
     sprite: {fileID: 21300000, guid: c90a494c6dc63fe43b3734c0f67aad66, type: 3}
   - key: rank_new_season_close
@@ -4970,16 +4764,6 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 13783a05d8066054ca62a886fae3c207, type: 3}
   - key: splash_logo
     sprite: {fileID: 21300000, guid: 13783a05d8066054ca62a886fae3c207, type: 3}
-  - key: Sprites/splash_optimization/background
-    sprite: {fileID: 21300000, guid: 07fcf3c4668c8b94fb820a143b4cffd4, type: 3}
-  - key: background
-    sprite: {fileID: 21300000, guid: 07fcf3c4668c8b94fb820a143b4cffd4, type: 3}
-  - key: Sprites/splash_optimization/progress_fill
-    sprite: {fileID: 21300000, guid: 855ce32161dfbd84a9106a37b7a665cc, type: 3}
-  - key: Sprites/splash_optimization/progress_track
-    sprite: {fileID: 21300000, guid: ff83f1ae0f0b68a4e9593a9f6851307b, type: 3}
-  - key: progress_track
-    sprite: {fileID: 21300000, guid: ff83f1ae0f0b68a4e9593a9f6851307b, type: 3}
   - key: Sprites/splash_progress_fill
     sprite: {fileID: 21300000, guid: 3d3265562f763034fb7b442f600a4fa5, type: 3}
   - key: splash_progress_fill
@@ -5008,10 +4792,6 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 3210a706959397f48bb44606281f8040, type: 3}
   - key: tower_bottom
     sprite: {fileID: 21300000, guid: 3210a706959397f48bb44606281f8040, type: 3}
-  - key: Sprites/tower_bottom_background
-    sprite: {fileID: 21300000, guid: 26129342542224947b1475eba308d3b5, type: 3}
-  - key: tower_bottom_background
-    sprite: {fileID: 21300000, guid: 26129342542224947b1475eba308d3b5, type: 3}
   - key: Sprites/tower_bottom_decoration_1
     sprite: {fileID: 21300000, guid: 98e207631aa368241902d8452a06ffef, type: 3}
   - key: tower_bottom_decoration_1
@@ -5679,44 +5459,6 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 1d3ef865c184ab940b817b14486ad975, type: 3}
   - key: btn_red_bg
     texture: {fileID: 2800000, guid: 1d3ef865c184ab940b817b14486ad975, type: 3}
-  - key: Sprites/christmas_theme/game/bell
-    texture: {fileID: 2800000, guid: 1650720b5dda4db4ea0dc545071005ed, type: 3}
-  - key: bell
-    texture: {fileID: 2800000, guid: 1650720b5dda4db4ea0dc545071005ed, type: 3}
-  - key: Sprites/christmas_theme/game/candy
-    texture: {fileID: 2800000, guid: 7cf15b7988b3d514c8ec69faa6a60522, type: 3}
-  - key: candy
-    texture: {fileID: 2800000, guid: 7cf15b7988b3d514c8ec69faa6a60522, type: 3}
-  - key: Sprites/christmas_theme/game/gift
-    texture: {fileID: 2800000, guid: 3e36399dc3716ed4ea9a472e1f2501d8, type: 3}
-  - key: gift
-    texture: {fileID: 2800000, guid: 3e36399dc3716ed4ea9a472e1f2501d8, type: 3}
-  - key: Sprites/christmas_theme/game/hat
-    texture: {fileID: 2800000, guid: aae0153929f16684cb9e129097c102bc, type: 3}
-  - key: hat
-    texture: {fileID: 2800000, guid: aae0153929f16684cb9e129097c102bc, type: 3}
-  - key: Sprites/christmas_theme/game/snowflake
-    texture: {fileID: 2800000, guid: 7094af44275f6f14f9d966b9c073bb9e, type: 3}
-  - key: snowflake
-    texture: {fileID: 2800000, guid: 7094af44275f6f14f9d966b9c073bb9e, type: 3}
-  - key: Sprites/christmas_theme/splash/image
-    texture: {fileID: 2800000, guid: 8914d8a3bd6a22448b454109c4154ea5, type: 3}
-  - key: image
-    texture: {fileID: 2800000, guid: 8914d8a3bd6a22448b454109c4154ea5, type: 3}
-  - key: Sprites/christmas_theme/splash/progress_bar
-    texture: {fileID: 2800000, guid: 282071a9fc041e54d956724e4a9acf11, type: 3}
-  - key: progress_bar
-    texture: {fileID: 2800000, guid: 282071a9fc041e54d956724e4a9acf11, type: 3}
-  - key: Sprites/christmas_theme/splash/progress_fill
-    texture: {fileID: 2800000, guid: 207d889f96441d24b8f92292ead23c07, type: 3}
-  - key: progress_fill
-    texture: {fileID: 2800000, guid: 207d889f96441d24b8f92292ead23c07, type: 3}
-  - key: Sprites/christmas_theme/splash/progress_icon
-    texture: {fileID: 2800000, guid: f33ffc0a0de957f4783f376902ea3774, type: 3}
-  - key: progress_icon
-    texture: {fileID: 2800000, guid: f33ffc0a0de957f4783f376902ea3774, type: 3}
-  - key: Sprites/christmas_theme/splash/snowflake
-    texture: {fileID: 2800000, guid: c367ff1690c3dbc40a6cdaff5e4c0a03, type: 3}
   - key: Sprites/common_btn_badge_x2
     texture: {fileID: 2800000, guid: 63ece62e46656824cae3832a6a2ecd11, type: 3}
   - key: common_btn_badge_x2
@@ -5789,10 +5531,6 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 63cc1be7204e69e4c947e1fdde4372e0, type: 3}
   - key: common_dialog_card_bg_blue_9
     texture: {fileID: 2800000, guid: 63cc1be7204e69e4c947e1fdde4372e0, type: 3}
-  - key: Sprites/common_homepage_bg
-    texture: {fileID: 2800000, guid: 8ebd616ab3814b648becc65be4ff2379, type: 3}
-  - key: common_homepage_bg
-    texture: {fileID: 2800000, guid: 8ebd616ab3814b648becc65be4ff2379, type: 3}
   - key: Sprites/common_ic_rope_dead
     texture: {fileID: 2800000, guid: e3245eb30f870b24c93d825af4c87261, type: 3}
   - key: common_ic_rope_dead
@@ -7249,10 +6987,6 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 4368f9c59de0556489c0987bebeeff44, type: 3}
   - key: daily_first_win_checkin_03bc7
     texture: {fileID: 2800000, guid: 4368f9c59de0556489c0987bebeeff44, type: 3}
-  - key: Sprites/daily_first_win_checkin_4ed62
-    texture: {fileID: 2800000, guid: 1741ff048b5b23246a93550d6ccfb631, type: 3}
-  - key: daily_first_win_checkin_4ed62
-    texture: {fileID: 2800000, guid: 1741ff048b5b23246a93550d6ccfb631, type: 3}
   - key: Sprites/daily_first_win_checkin_9868c
     texture: {fileID: 2800000, guid: 12d73039cf619ca44955e41f3eb041d2, type: 3}
   - key: daily_first_win_checkin_9868c
@@ -7285,10 +7019,6 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 9bedb6c152f1a8944a068c1f2f6d925f, type: 3}
   - key: daily_first_win_checkin_game_coin_pill
     texture: {fileID: 2800000, guid: 9bedb6c152f1a8944a068c1f2f6d925f, type: 3}
-  - key: Sprites/daily_first_win_checkin_hero_glow
-    texture: {fileID: 2800000, guid: 65bc4dad6cd3ac44e8a64eae795533e1, type: 3}
-  - key: daily_first_win_checkin_hero_glow
-    texture: {fileID: 2800000, guid: 65bc4dad6cd3ac44e8a64eae795533e1, type: 3}
   - key: Sprites/daily_first_win_checkin_sun_cute
     texture: {fileID: 2800000, guid: 16b9048b2a3ac464ab4c52abbd208edf, type: 3}
   - key: daily_first_win_checkin_sun_cute
@@ -7621,14 +7351,6 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 11d3a6fba5041b64188e28c08349d93d, type: 3}
   - key: game_unlock_fill_pot
     texture: {fileID: 2800000, guid: 11d3a6fba5041b64188e28c08349d93d, type: 3}
-  - key: Sprites/game_unlock_glow_core
-    texture: {fileID: 2800000, guid: 30882ad42d757234abbeaa7329259835, type: 3}
-  - key: game_unlock_glow_core
-    texture: {fileID: 2800000, guid: 30882ad42d757234abbeaa7329259835, type: 3}
-  - key: Sprites/game_unlock_glow_rays
-    texture: {fileID: 2800000, guid: 6240062ca4b27a44386f56d532d9e29e, type: 3}
-  - key: game_unlock_glow_rays
-    texture: {fileID: 2800000, guid: 6240062ca4b27a44386f56d532d9e29e, type: 3}
   - key: Sprites/game_unlock_hint
     texture: {fileID: 2800000, guid: bf79785274d47c34492169acb564208b, type: 3}
   - key: game_unlock_hint
@@ -8669,22 +8391,6 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: e5a1ba51f24399a4fbb7b38b9bdc56c2, type: 3}
   - key: shards_atlas
     texture: {fileID: 2800000, guid: e5a1ba51f24399a4fbb7b38b9bdc56c2, type: 3}
-  - key: Sprites/juice_sort/new_background/blue
-    texture: {fileID: 2800000, guid: 5247e349979c44749a9ebf25336e8c38, type: 3}
-  - key: blue
-    texture: {fileID: 2800000, guid: 5247e349979c44749a9ebf25336e8c38, type: 3}
-  - key: Sprites/juice_sort/new_background/retro_warm
-    texture: {fileID: 2800000, guid: 5074979a4127d3043946e16dd2244a4b, type: 3}
-  - key: retro_warm
-    texture: {fileID: 2800000, guid: 5074979a4127d3043946e16dd2244a4b, type: 3}
-  - key: Sprites/juice_sort/new_background/warm_gradient
-    texture: {fileID: 2800000, guid: 058502848c727b44089f69a9a6f06977, type: 3}
-  - key: warm_gradient
-    texture: {fileID: 2800000, guid: 058502848c727b44089f69a9a6f06977, type: 3}
-  - key: Sprites/juice_sort/new_background/warm_grid
-    texture: {fileID: 2800000, guid: e156890274b818f4db6ea7e89a86c8bf, type: 3}
-  - key: warm_grid
-    texture: {fileID: 2800000, guid: e156890274b818f4db6ea7e89a86c8bf, type: 3}
   - key: Sprites/juice_sort/new_guide/gp_progress_bg_light
     texture: {fileID: 2800000, guid: 6d1d713aa64f31a42beb5161e493b335, type: 3}
   - key: gp_progress_bg_light
@@ -8858,6 +8564,8 @@ MonoBehaviour:
   - key: quota_slot_empty
     texture: {fileID: 2800000, guid: 3938851bde6ed9244a1976d89fbac64f, type: 3}
   - key: Sprites/juice_sort/rank_collectible/bell
+    texture: {fileID: 2800000, guid: 7a5bf11d272fefb4da40b428a14bfc8c, type: 3}
+  - key: bell
     texture: {fileID: 2800000, guid: 7a5bf11d272fefb4da40b428a14bfc8c, type: 3}
   - key: Sprites/juice_sort/rank_collectible/elk
     texture: {fileID: 2800000, guid: 671928e54dc037547bd211fce7b6bac4, type: 3}
@@ -9693,10 +9401,6 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: fbba0d281e04998459745aecad9dc984, type: 3}
   - key: rank_game_finish_source_top3_silver_base
     texture: {fileID: 2800000, guid: fbba0d281e04998459745aecad9dc984, type: 3}
-  - key: Sprites/rank_header_bg
-    texture: {fileID: 2800000, guid: 3624e5c6c92603b42ba96ee06a46a33b, type: 3}
-  - key: rank_header_bg
-    texture: {fileID: 2800000, guid: 3624e5c6c92603b42ba96ee06a46a33b, type: 3}
   - key: Sprites/rank_introduction_arrow_down
     texture: {fileID: 2800000, guid: e24cfaf8e369d00408b47e17010a37be, type: 3}
   - key: rank_introduction_arrow_down
@@ -9721,44 +9425,10 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 8ce079257c2727648a35931b21007c00, type: 3}
   - key: rank_introduction_row_3
     texture: {fileID: 2800000, guid: 8ce079257c2727648a35931b21007c00, type: 3}
-  - key: Sprites/rank_list_bg
-    texture: {fileID: 2800000, guid: 1faa5017b8b165e4f94a52798add83a4, type: 3}
-  - key: rank_list_bg
-    texture: {fileID: 2800000, guid: 1faa5017b8b165e4f94a52798add83a4, type: 3}
   - key: Sprites/rank_list_divider
     texture: {fileID: 2800000, guid: 064c4724eb4f60f45b35ad582ae8a198, type: 3}
   - key: rank_list_divider
     texture: {fileID: 2800000, guid: 064c4724eb4f60f45b35ad582ae8a198, type: 3}
-  - key: Sprites/rank_match/progress_bg
-    texture: {fileID: 2800000, guid: 9fcbaa91ac657384a8c585c0e2823244, type: 3}
-  - key: progress_bg
-    texture: {fileID: 2800000, guid: 9fcbaa91ac657384a8c585c0e2823244, type: 3}
-  - key: Sprites/rank_match/progress_fill
-    texture: {fileID: 2800000, guid: 480b527a4a754ed4692c0d3fb94271e9, type: 3}
-  - key: Sprites/rank_match/radar/base
-    texture: {fileID: 2800000, guid: 7eb63269901e9c248b3cf64f32be35ec, type: 3}
-  - key: base
-    texture: {fileID: 2800000, guid: 7eb63269901e9c248b3cf64f32be35ec, type: 3}
-  - key: Sprites/rank_match/radar/inner_glow
-    texture: {fileID: 2800000, guid: 9b7aa79b28fd48a4c8297994a41b64a3, type: 3}
-  - key: inner_glow
-    texture: {fileID: 2800000, guid: 9b7aa79b28fd48a4c8297994a41b64a3, type: 3}
-  - key: Sprites/rank_match/radar/inner_ring
-    texture: {fileID: 2800000, guid: f3979ebe59b90634aa4542db00362d13, type: 3}
-  - key: inner_ring
-    texture: {fileID: 2800000, guid: f3979ebe59b90634aa4542db00362d13, type: 3}
-  - key: Sprites/rank_match/radar/pattern
-    texture: {fileID: 2800000, guid: 35dfba40250feea4f96c71d6c4529567, type: 3}
-  - key: pattern
-    texture: {fileID: 2800000, guid: 35dfba40250feea4f96c71d6c4529567, type: 3}
-  - key: Sprites/rank_match/radar/sweep
-    texture: {fileID: 2800000, guid: 35e3c8dc389301848891242c2acfa121, type: 3}
-  - key: sweep
-    texture: {fileID: 2800000, guid: 35e3c8dc389301848891242c2acfa121, type: 3}
-  - key: Sprites/rank_new_season_bg
-    texture: {fileID: 2800000, guid: 7c1b654c0d1a4c848b9af8cd4a4dade0, type: 3}
-  - key: rank_new_season_bg
-    texture: {fileID: 2800000, guid: 7c1b654c0d1a4c848b9af8cd4a4dade0, type: 3}
   - key: Sprites/rank_new_season_close
     texture: {fileID: 2800000, guid: c90a494c6dc63fe43b3734c0f67aad66, type: 3}
   - key: rank_new_season_close
@@ -9955,16 +9625,6 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 13783a05d8066054ca62a886fae3c207, type: 3}
   - key: splash_logo
     texture: {fileID: 2800000, guid: 13783a05d8066054ca62a886fae3c207, type: 3}
-  - key: Sprites/splash_optimization/background
-    texture: {fileID: 2800000, guid: 07fcf3c4668c8b94fb820a143b4cffd4, type: 3}
-  - key: background
-    texture: {fileID: 2800000, guid: 07fcf3c4668c8b94fb820a143b4cffd4, type: 3}
-  - key: Sprites/splash_optimization/progress_fill
-    texture: {fileID: 2800000, guid: 855ce32161dfbd84a9106a37b7a665cc, type: 3}
-  - key: Sprites/splash_optimization/progress_track
-    texture: {fileID: 2800000, guid: ff83f1ae0f0b68a4e9593a9f6851307b, type: 3}
-  - key: progress_track
-    texture: {fileID: 2800000, guid: ff83f1ae0f0b68a4e9593a9f6851307b, type: 3}
   - key: Sprites/splash_progress_fill
     texture: {fileID: 2800000, guid: 3d3265562f763034fb7b442f600a4fa5, type: 3}
   - key: splash_progress_fill
@@ -9993,10 +9653,6 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 3210a706959397f48bb44606281f8040, type: 3}
   - key: tower_bottom
     texture: {fileID: 2800000, guid: 3210a706959397f48bb44606281f8040, type: 3}
-  - key: Sprites/tower_bottom_background
-    texture: {fileID: 2800000, guid: 26129342542224947b1475eba308d3b5, type: 3}
-  - key: tower_bottom_background
-    texture: {fileID: 2800000, guid: 26129342542224947b1475eba308d3b5, type: 3}
   - key: Sprites/tower_bottom_decoration_1
     texture: {fileID: 2800000, guid: 98e207631aa368241902d8452a06ffef, type: 3}
   - key: tower_bottom_decoration_1

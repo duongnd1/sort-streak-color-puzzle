@@ -102,6 +102,7 @@ namespace SortStreak
 
         private void Start()
         {
+            Security.SecureSaveGuard.InitializeOnBoot();
             EnforcePortraitOrientation();
             AdaptiveFrameRate.EnsureInitialized();
             sound = gameObject.AddComponent<AudioSource>();

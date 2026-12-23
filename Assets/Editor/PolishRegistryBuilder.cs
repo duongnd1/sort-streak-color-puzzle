@@ -13,6 +13,56 @@ namespace SortStreak.EditorTools
     {
         private const string AssetPath = "Assets/Resources/PolishRegistry.asset";
 
+        // 17 Spine folders verified to have ZERO runtime references across Assets/Scripts/
+        private static readonly HashSet<string> DeadSpineFolders = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase)
+        {
+            "effect_bird_container",
+            "effect_butterfly_bigoringe",
+            "effect_butterfly_caise",
+            "effect_cat_container",
+            "effect_coin_clover_preview",
+            "effect_firstwin_01",
+            "effect_flower_unlock",
+            "effect_flowerpot_big",
+            "effect_game_logo",
+            "effect_good_luck",
+            "effect_splash_birdie01",
+            "effect_win_streak",
+            "finish_flower_cart",
+            "guide_hand01",
+            "guide_hand02",
+            "long_link_horn_flag",
+            "rank_encourage"
+        };
+
+        // Bulky unreferenced or FruitSwipeArt-superseded sprites verified with 0 runtime references
+        private static readonly HashSet<string> SkippedSpriteNames = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase)
+        {
+            "daily_first_win_checkin_4ed62",
+            "daily_first_win_checkin_hero_glow",
+            "game_unlock_glow_rays",
+            "game_unlock_glow_core",
+            "common_homepage_bg",
+            "rank_list_bg",
+            "rank_header_bg",
+            "rank_new_season_bg",
+            "tower_bottom_background",
+            "warm_grid"
+        };
+
+        private static bool ShouldSkipSpritePath(string assetPath, string shortName)
+        {
+            string lower = assetPath.Replace('\\', '/').ToLowerInvariant();
+            if (lower.Contains("/rank_match/")
+                || lower.Contains("/splash_optimization/")
+                || lower.Contains("/christmas_theme/")
+                || lower.Contains("/new_background/"))
+                return true;
+            if (shortName.StartsWith("avatar_new_", System.StringComparison.OrdinalIgnoreCase))
+                return true;
+            return SkippedSpriteNames.Contains(shortName);
+        }
+
         [MenuItem("SortStreak/Migration/Rebuild Polish Material Registry")]
         public static void RebuildRegistry()
         {
@@ -49,16 +99,20 @@ namespace SortStreak.EditorTools
                 }
             }
 
-            // 3. All 51 Spine 4.2 SkeletonDataAssets
+            // 3. Active Spine 4.2 SkeletonDataAssets (prunes 18 provably-dead Spine folders from APK/RAM)
             reg.spineAssets.Clear();
             string[] spineGuids = AssetDatabase.FindAssets("t:SkeletonDataAsset", new[] { "Assets/GameArt/Spine" });
+            int activeSpineCount = 0;
             foreach (string guid in spineGuids.OrderBy(g => AssetDatabase.GUIDToAssetPath(g)))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
-                var sda = AssetDatabase.LoadAssetAtPath<SkeletonDataAsset>(path);
-                if (sda == null) continue;
                 string rel = path.Substring("Assets/GameArt/Spine/".Length);
                 string topFolder = rel.Split('/')[0];
+                if (DeadSpineFolders.Contains(topFolder)) continue;
+
+                var sda = AssetDatabase.LoadAssetAtPath<SkeletonDataAsset>(path);
+                if (sda == null) continue;
+                activeSpineCount++;
                 string stem = Path.GetFileNameWithoutExtension(path).Replace("_SkeletonData", "");
                 string key = rel.Replace("_SkeletonData.asset", "");
                 reg.spineAssets.Add(new NamedSpineEntry
@@ -114,6 +168,7 @@ namespace SortStreak.EditorTools
                     int dot = relNoExt.LastIndexOf('.');
                     if (dot >= 0) relNoExt = relNoExt.Substring(0, dot);
                     string shortName = Path.GetFileNameWithoutExtension(path);
+                    if (ShouldSkipSpritePath(path, shortName)) continue;
 
                     var sp = AssetDatabase.LoadAssetAtPath<Sprite>(path);
                     if (sp != null)
@@ -136,7 +191,7 @@ namespace SortStreak.EditorTools
             EditorUtility.SetDirty(reg);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log($"[PolishRegistry] Rebuilt cleanly: Shaders={reg.shaders.Count / 2}, SpineEntries={spineGuids.Length}, AudioClips={reg.audioClips.Count}, Sprites={reg.sprites.Count}, Textures={reg.textures.Count}, PrimaryFont={(reg.primaryFont != null ? reg.primaryFont.name : "NULL")}");
+            Debug.Log($"[PolishRegistry] Rebuilt cleanly: Shaders={reg.shaders.Count / 2}, SpineEntries={activeSpineCount}/{spineGuids.Length}, AudioClips={reg.audioClips.Count}, Sprites={reg.sprites.Count}, Textures={reg.textures.Count}, PrimaryFont={(reg.primaryFont != null ? reg.primaryFont.name : "NULL")}");
         }
 
         private static void OptimizeAudioFolder(string rootFolder)

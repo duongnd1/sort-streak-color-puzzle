@@ -138,19 +138,21 @@ namespace SortStreak.EditorTools
 
         private static bool BuildApkInternal(string relativeOrFullPath, bool revealInFinder)
         {
-            // 1. Refresh, apply App Icon + Splash, ensure AdsConfig, and rebuild PolishRegistry so ALL 19 shaders & 44 locales are bundled!
+            // 1. Refresh, apply App Icon + Splash, optimize Android ASTC textures, ensure AdsConfig, and rebuild PolishRegistry!
             ApplyAppIcon();
             ApplySplashScreen();
+            AndroidTextureOptimizer.OptimizeAll();
             AdsConfigSetup.EnsureConfigAssetExists();
             PolishRegistryBuilder.RebuildRegistry();
 
-            // 2. Ensure official product name, strict Portrait lock, Android APK target (not AAB) & Min SDK 24 required by Firebase Analytics 24.0.0
+            // 2. Ensure official product name, strict Portrait lock, Release R8 Minify, Android APK target & Min SDK 24
             PlayerSettings.productName = "Fruit Streak";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = false;
             PlayerSettings.allowedAutorotateToLandscapeRight = false;
+            PlayerSettings.Android.minifyRelease = true;
             if (PlayerSettings.Android.minSdkVersion < AndroidSdkVersions.AndroidApiLevel24)
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             EditorUserBuildSettings.buildAppBundle = false;

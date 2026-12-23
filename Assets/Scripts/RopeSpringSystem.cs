@@ -52,6 +52,17 @@ namespace SortStreak
             double ratio = Screen.currentResolution.refreshRateRatio.value;
             if (ratio > 0)
                 detected = Mathf.RoundToInt((float)ratio);
+            // Some Android 120Hz devices (Samsung/Xiaomi) report 60Hz on frame 0 before elevating;
+            // scan supported display modes to detect hardware 90Hz/120Hz capability reliably.
+            var modes = Screen.resolutions;
+            if (modes != null)
+            {
+                for (int i = 0; i < modes.Length; i++)
+                {
+                    int hz = Mathf.RoundToInt((float)modes[i].refreshRateRatio.value);
+                    if (hz > detected) detected = hz;
+                }
+            }
 #else
             if (Screen.currentResolution.refreshRate > 0)
                 detected = Screen.currentResolution.refreshRate;

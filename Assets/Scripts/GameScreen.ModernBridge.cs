@@ -615,7 +615,14 @@ namespace SortStreak
             mainExpansionIndex = -1;
             while (flow != null && flow.CurrentPage != Page.Home) flow.Back();
             SyncModernShell(true);
+            // Gentle memory trim when returning to Home after playing multiple levels
+            if (++modernHomeReturnsSinceGc >= 3)
+            {
+                modernHomeReturnsSinceGc = 0;
+                Resources.UnloadUnusedAssets();
+            }
         }
+        private int modernHomeReturnsSinceGc;
 
         public void ModernRestartBoard()
         {
@@ -990,7 +997,7 @@ namespace SortStreak
         public void ModernClaimDailyCheckIn()
         {
             UpdateCalendar();
-            if (Economy.Claim(DateTime.Today))
+            if (Economy.Claim(Security.SecureSaveGuard.GetMonotonicLocalDate()))
             {
                 claimReady = false;
                 InvalidateProgressCache();
@@ -1162,7 +1169,7 @@ namespace SortStreak
                 ChapterTitle = sceneIdx >= 0 && sceneIdx < HomeEnglish.Length ? HomeEnglish[sceneIdx] : "Sunny Meadow",
                 RevealedHexCount = Mathf.Clamp(unlocked, 0, 25),
                 TotalHexCount = 25,
-                HasDailyCheckInReady = Economy.CanClaim(DateTime.Today),
+                HasDailyCheckInReady = Economy.CanClaim(Security.SecureSaveGuard.GetMonotonicLocalDate()),
                 DailyDay = Economy.Day,
                 DailyVouchers = Economy.Vouchers,
                 HasSpecialChallenge = spRewardReady || HasSpecial(nextLevelNum),

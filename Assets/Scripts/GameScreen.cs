@@ -172,6 +172,7 @@ namespace SortStreak
             cachedCoins = -1;
             campaignProgress = null;
             mainClears = -1;
+            Security.SecureSaveGuard.CheckpointEconomy();
         }
 
         private string GetCachedCoinsText()
