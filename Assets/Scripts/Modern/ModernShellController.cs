@@ -26,6 +26,7 @@ namespace SortStreak.Modern
         public ModernRankView RankView { get; private set; }
         public ModernTowerView TowerView { get; private set; }
         public ModernPopupsView PopupsView { get; private set; }
+        public ModernShopView ShopView { get; private set; }
         public ModernLoadingView LoadingView { get; private set; }
 #if UNITY_EDITOR || SORTSTREAK_QA_TEST
         public ModernQaOverlay QaOverlay { get; private set; }
@@ -103,6 +104,9 @@ namespace SortStreak.Modern
 
             PopupsView = gameObject.AddComponent<ModernPopupsView>();
             PopupsView.Build(uiCanvas.transform);
+
+            ShopView = gameObject.AddComponent<ModernShopView>();
+            ShopView.Build(uiCanvas.transform);
 
 #if UNITY_EDITOR || SORTSTREAK_QA_TEST
             QaOverlay = gameObject.AddComponent<ModernQaOverlay>();

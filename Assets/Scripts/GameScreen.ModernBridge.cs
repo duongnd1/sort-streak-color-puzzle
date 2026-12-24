@@ -72,6 +72,21 @@ namespace SortStreak
             modernShell.HomeView.OnSpecialClicked += ModernOpenTower;
             modernShell.HomeView.OnStoryAlbumClicked += ModernOpenStoryAlbum;
             modernShell.HomeView.OnSettingsClicked += () => SetModernPopup(ModernPopupKind.Settings);
+            modernShell.HomeView.OnShopClicked += () => modernShell?.ShopView?.Show("home");
+            modernShell.HudView.OnShopClicked += () => modernShell?.ShopView?.Show("hud");
+            if (modernShell.ShopView != null)
+            {
+                modernShell.ShopView.OnShopEconomyChanged += () =>
+                {
+                    InvalidateProgressCache();
+                    SyncModernShell(true);
+                };
+                modernShell.ShopView.OnClosed += () =>
+                {
+                    InvalidateProgressCache();
+                    SyncModernShell(true);
+                };
+            }
 #if UNITY_EDITOR || SORTSTREAK_QA_TEST
             modernShell.HomeView.OnQaPickerClicked += () => modernShell.QaOverlay?.Show(Mathf.Max(1, NextUnifiedLevelIndex() + 1));
             modernShell.HudView.OnQaPickerClicked += () => modernShell.QaOverlay?.Show(Mathf.Max(1, CurrentLevelId));
@@ -1063,7 +1078,7 @@ namespace SortStreak
 
         public void ModernOpenStoryAlbum()
         {
-            SetModernPopup(ModernPopupKind.StoryAlbum);
+            // Temporarily hidden per UX request (re-enable by restoring SetModernPopup(ModernPopupKind.StoryAlbum))
         }
 
         public void ModernPlaySpecialChallenge()

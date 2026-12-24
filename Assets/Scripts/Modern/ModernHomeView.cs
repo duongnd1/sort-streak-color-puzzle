@@ -12,12 +12,13 @@ namespace SortStreak.Modern
         public event Action OnPlayClicked;
         public event Action OnRankClicked;
         public event Action OnSpecialClicked;
-        public event Action OnStoryAlbumClicked;
         public event Action OnSettingsClicked;
+        public event Action OnShopClicked;
 #if UNITY_EDITOR || SORTSTREAK_QA_TEST
         public event Action OnQaPickerClicked;
 #endif
 #pragma warning disable CS0067
+        public event Action OnStoryAlbumClicked;
         public event Action OnThemeToggleClicked;
 #pragma warning restore CS0067
 
@@ -26,8 +27,8 @@ namespace SortStreak.Modern
         static readonly Color Ink = new Color32(33,46,60,255);
         static readonly Color Blue = new Color32(22,69,124,255);
         RectTransform root, page, sky, logo, streak, rankRoot, tower, board;
-        TMP_Text coins, level, chapter, progress, wins, position, rankClock, towerClock, profileTitle, profileOk;
-        Image trophy, rankBadge, collectible, avatar, reward, sparkle;
+        TMP_Text coins, level, chapter, progress, wins, position, rankClock, towerClock, profileTitle, profileOk, shopLabel;
+        Image trophy, rankBadge, collectible, avatar, reward, sparkle, coinShopDot, shopBtnDot;
         RectTransform picker;
         Image selection;
         const string AvatarPref = "SortStreak.Home.ApkAvatar";
@@ -150,12 +151,15 @@ namespace SortStreak.Modern
             Click(qaBtnImg, () => OnQaPickerClicked?.Invoke());
             Label(qaBtnGo.transform, "QA: CHON LV", 4, 4, 160, 48, 21, Color.white, Blue);
 #endif
-            Pic(page,"game_coin_pill",415,52,168,84);
+            var coinPillImg = Pic(page,"game_coin_pill",415,52,168,84);
+            Click(coinPillImg, () => OnShopClicked?.Invoke());
             Pic(page,"game_coin_icon",435,66,53,53,true);
             coins = Label(page,"0",483,67,79,49,31,Ink);
             Fit(coins,16);
+            coinShopDot = Pic(page, "common_reddot", 554, 48, 24, 24, true);
+            coinShopDot.gameObject.SetActive(false);
 
-            var brand = Pic(page,"game_logo",125.5f,134f,342f,173f,true);
+            var brand = Pic(page,"game_logo",125.5f,124f,342f,194f,true);
             logo = brand.rectTransform;
             BuildBoard();
             BuildEvents();
@@ -400,7 +404,8 @@ namespace SortStreak.Modern
             board = Box(page,"Chapter",15,343,1024,1120);
             board.localScale = Vector3.one*(555f/1024);
             var frame = Pic(board,"home_hex_hex_frame",0,0,1024,1120,true);
-            Click(frame,()=>OnStoryAlbumClicked?.Invoke());
+            // Colorful Pictures (StoryAlbum) popup temporarily hidden per UX request
+            // Click(frame,()=>OnStoryAlbumClicked?.Invoke());
             var mask = Pic(frame.transform,"home_hex_hex_mask",48,173,928,856);
             mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
             painting = Box(mask.transform,"Painting",0,0,928,856).gameObject.AddComponent<RawImage>();
@@ -453,6 +458,15 @@ namespace SortStreak.Modern
             towerClock = Label(tower,"",9,81,98,33,20,Color.white,Blue);
             reward = Pic(page,"chest",479,211,89,86,true);
             Click(reward,()=>OnSpecialClicked?.Invoke());
+
+            // Right-edge Market Stall Shop shortcut button (balanced symmetrically with Rank/Tower on left)
+            var shopBg = Pic(page, "common_rank_home_ranks_icon_bg", 464, 326, 106, 106, true);
+            Click(shopBg, () => OnShopClicked?.Invoke());
+            Pic(shopBg.transform, "Shop/shop_stall_icon", 10, 2, 86, 86, true);
+            Pic(shopBg.transform, "common_rank_home_ranks_countdown_bg", -3, 62, 112, 54);
+            shopLabel = Label(shopBg.transform, "SHOP", 4, 73, 98, 30, 19, Color.white, Blue);
+            shopBtnDot = Pic(shopBg.transform, "common_reddot", 78, -2, 26, 26, true);
+            shopBtnDot.gameObject.SetActive(false);
         }
 
         public void ApplyTheme(BoardVisualTheme value) => theme = value;
@@ -498,6 +512,10 @@ namespace SortStreak.Modern
                 tower.anchoredPosition = new Vector2(74f, snap.RankUnlocked ? -398f : -262f);
             }
             avatar.sprite = Art("FruitRank/"+Portrait(SelectedIndex));
+            bool shopNotify = SortStreak.Shop.ShopManager.Instance.HasAnyBadgeNotification;
+            if (coinShopDot) coinShopDot.gameObject.SetActive(shopNotify);
+            if (shopBtnDot) shopBtnDot.gameObject.SetActive(shopNotify);
+            if (shopLabel) shopLabel.text = GodotLocalization.IsVietnamese ? "SHOP" : "SHOP";
             UpdateClocks();
             RefreshPainting(snap);
         }

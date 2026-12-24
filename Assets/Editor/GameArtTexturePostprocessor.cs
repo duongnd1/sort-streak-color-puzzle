@@ -12,7 +12,30 @@ namespace SortStreak.EditorTools
     {
         private void OnPreprocessTexture()
         {
-            if (string.IsNullOrEmpty(assetPath) || !assetPath.StartsWith("Assets/GameArt/"))
+            if (string.IsNullOrEmpty(assetPath))
+                return;
+
+            // Auto-configure newly generated Market-Stall Shop & Candy UI Kit sprites cleanly on first import
+            if (assetPath.StartsWith("Assets/Resources/FruitSwipeArt/Sprites/UI/Shop/") ||
+                assetPath.StartsWith("Assets/Resources/FruitSwipeArt/Sprites/UI/Kit/"))
+            {
+                var shopImp = (TextureImporter)assetImporter;
+                shopImp.textureType = TextureImporterType.Sprite;
+                if (shopImp.spriteImportMode == SpriteImportMode.None)
+                    shopImp.spriteImportMode = SpriteImportMode.Single;
+                shopImp.mipmapEnabled = false;
+                shopImp.npotScale = TextureImporterNPOTScale.None;
+                shopImp.sRGBTexture = true;
+                shopImp.alphaIsTransparency = true;
+                shopImp.spritePixelsPerUnit = 100f;
+                shopImp.filterMode = FilterMode.Bilinear;
+                shopImp.wrapMode = assetPath.EndsWith("shop_wall_stripes.png") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                shopImp.textureCompression = TextureImporterCompression.Compressed;
+                ApplyAndroidOverride(shopImp, TextureImporterFormat.ASTC_4x4, 1024);
+                return;
+            }
+
+            if (!assetPath.StartsWith("Assets/GameArt/"))
                 return;
 
             var importer = (TextureImporter)assetImporter;
