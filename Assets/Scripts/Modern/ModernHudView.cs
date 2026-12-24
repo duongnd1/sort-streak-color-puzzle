@@ -25,6 +25,7 @@ namespace SortStreak.Modern
 
         public event Action OnHomeClicked;
         public event Action OnSettingsClicked;
+        public event Action OnShopClicked;
         public event Action OnUndoClicked;
         public event Action OnHintClicked;
         public event Action OnAddRopeClicked;
@@ -225,8 +226,11 @@ namespace SortStreak.Modern
             streakCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             ApplyHeaderPopStyle(_streakText, InkWarmStreak);
 
-            // Top-Right: Gold-rimmed cream Coin Pill + Clover Coin + Bold brown balance
+            // Top-Right: Gold-rimmed cream Coin Pill + Clover Coin + Bold brown balance (clickable to open Shop mid-level!)
             var coinPill = CreateAlignedPanel("CoinPill", topBar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-26f, -16f), new Vector2(264f, 102f), out _coinPillImg);
+            _coinPillImg.raycastTarget = true;
+            coinPill.gameObject.AddComponent<Button>().onClick.AddListener(() => OnShopClicked?.Invoke());
+            coinPill.gameObject.AddComponent<CommonButtonMotion>();
             _coinIconImg = CreateChildIcon("CoinIcon", coinPill, new Vector2(-74f, 2f), new Vector2(68f, 68f));
             _coinsText = CreateTmp("CoinsText", coinPill, new Vector2(36f, 2f), new Vector2(146f, 58f), "300", 40, TextAlignmentOptions.Center, InkDarkBrown, false);
 

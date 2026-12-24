@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.5.0] - 2026-12-24
+### Added & Changed
+- **Full-Screen Market-Stall Shop & Piggy Bank System (Phase 1)** ([ShopCatalog.json](Assets/Resources/Shop/ShopCatalog.json), [ShopCatalog.cs](Assets/Scripts/Shop/ShopCatalog.cs), [IShopBillingProvider.cs](Assets/Scripts/Shop/IShopBillingProvider.cs), [ShopManager.cs](Assets/Scripts/Shop/ShopManager.cs), [ModernShopView.cs](Assets/Scripts/Modern/ModernShopView.cs), `Assets/Resources/FruitSwipeArt/Sprites/UI/Shop/`):
+  - **Custom Market-Stall Art Pack (18 sprites)**: Red-and-cream scalloped fruit-stand awning header, warm striped market wall, dark-wood framed cream cards, cozy plank wood floor dock, AI-generated 6 progressive apple-embossed golden coin stacks (`shop_coins_1..6`), glossy `NO AD` sign, orchard Shop Stall icon (`shop_stall_icon`), and purple/coral starburst seals, auto-configured for ASTC 4x4 in [GameArtTexturePostprocessor.cs](Assets/Editor/GameArtTexturePostprocessor.cs).
+  - **True Edge-to-Edge Full-Screen Shop**: Spans all 4 screen edges cleanly with SafeArea notch & gesture-bar adaptation.
+  - **Complete 4-Section Catalog**:
+    - *Special*: **Remove Ads** (`$2.99` / `75.000đ`: permanent No Forced Ads + `500 Coins`), **No Ads + Bundle** (`$4.99` / `125.000đ`: permanent No Forced Ads + `1,500 Coins + 3U/3H/1R`), **Starter Pack** (`$1.99` / `49.000đ`, `-75%`, 1-time), **Piggy Bank** (`$2.99` / `75.000đ`, saves `+100 Coins` per win via [GameScreen.CampaignSave.cs](Assets/Scripts/GameScreen.CampaignSave.cs), unlocks at `1,500` up to `3,000 Coins`), **Orchard Pack** (`$4.99`), and **Mega Harvest Chest** (`$9.99`).
+    - *Coins & Daily Rewards (3-Column Grid)*: Daily Free `+100 Coins` gift, Ad Coin Bag (`+250 Coins`, 3/day), Ad Helper Box (`+1 Undo/Hint`, 2/day), and 6 Coin Packs (`1,000`–`75,000 Coins`, `$0.99`–`$49.99`).
+    - *Booster Coin Shop*: Discounted coin packs (`3x Undo 1,000`, `3x Hint 1,000`, `1x Rope 1,100`, `3x Rope 3,000`, `Helper Combo 2,200`).
+  - **Billing Architecture**: Clean `IShopBillingProvider` with `MockShopBillingProvider` active for instant testing and `UnityIapBillingProvider` (`#if SORTSTREAK_UNITY_IAP`) ready for Google Play Billing.
+- **New Game Logo, Loading Screen & Blue-Cream Settings UI Kit** ([game_logo.png](Assets/Resources/FruitSwipeArt/Sprites/UI/game_logo.png), [ModernLoadingView.cs](Assets/Scripts/Modern/ModernLoadingView.cs), [ModernPopupsView.cs](Assets/Scripts/Modern/ModernPopupsView.cs), `Assets/Resources/FruitSwipeArt/Sprites/UI/Kit/`):
+  - Replaced `game_logo.png` with the new glossy white-and-yellow `Fruit Streak` strawberry logo (`1024x663`) and enlarged the Loading screen logo (`78%` canvas width) with CanvasScaler resize tracking.
+  - Rebuilt [loading_bar_track.png](Assets/Resources/FruitSwipeArt/Sprites/UI/Loading/loading_bar_track.png) and [loading_bar_fill.png](Assets/Resources/FruitSwipeArt/Sprites/UI/Loading/loading_bar_fill.png) with gently-rounded rectangular corners and flush `4px` inner fit.
+  - Redesigned the **Settings** popup in a crisp blue-framed warm-cream style with sky-blue header plaque, warm-brown Music/Sound/Vibration icons + compact ON/OFF switches, and unified 3D gently-rounded rectangular buttons (`ui_btn_blue/orange/green/purple/red/gray`) across Settings, Popups, and Shop.
+  - Temporarily hid the `Colorful Pictures` (`StoryAlbum`) popup on Home tap and kept Home/HUD Coin Pills clean (no `+` square badge) while remaining clickable to open Shop.
+- **Security Hardening** ([SecureSaveGuard.cs](Assets/Scripts/Security/SecureSaveGuard.cs)):
+  - Upgraded HMAC-SHA256 seal (`FS1` -> `FS2` seamless migration) to protect `NoAds`, `StarterBought`, and `PiggyCoins` alongside coins, boosters, and win streak.
+
 ## [1.4.5] - 2026-12-24
 ### Changed
 - **Original Fruit Streak Rope-Completion Celebration Assets (Atlas-Region Skinning, 100% Spine Timing & 120 FPS Preserved)**:

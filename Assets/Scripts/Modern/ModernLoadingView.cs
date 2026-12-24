@@ -43,6 +43,7 @@ namespace SortStreak.Modern
         private float _progress;
         private Rect _lastSafeArea;
         private Vector2 _lastScreenSize;
+        private Vector2 _lastCanvasSize;
         private static Material _cachedTipOutlineMat;
 
         public bool IsVisible => _root != null && _root.gameObject.activeSelf;
@@ -89,15 +90,15 @@ namespace SortStreak.Modern
             _bgFitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             _bgFitter.aspectRatio = bgSp != null && bgSp.rect.height > 1f ? (bgSp.rect.width / bgSp.rect.height) : (9f / 16f);
 
-            // 2. Game Logo floating gently in the clear blue sky
+            // 2. Game Logo floating heroically in the clear blue sky
             var logoGo = new GameObject("LoadingLogo", typeof(RectTransform), typeof(Image));
             logoGo.transform.SetParent(_root, false);
             _logoRt = logoGo.GetComponent<RectTransform>();
             _logoRt.anchorMin = new Vector2(0.5f, 1f);
             _logoRt.anchorMax = new Vector2(0.5f, 1f);
             _logoRt.pivot = new Vector2(0.5f, 1f);
-            _logoRt.anchoredPosition = new Vector2(0f, -180f);
-            _logoRt.sizeDelta = new Vector2(680f, 344f);
+            _logoRt.anchoredPosition = new Vector2(0f, -120f);
+            _logoRt.sizeDelta = new Vector2(820f, 530f);
             var logoImg = logoGo.GetComponent<Image>();
             logoImg.raycastTarget = false;
             logoImg.preserveAspect = true;
@@ -159,7 +160,7 @@ namespace SortStreak.Modern
             _loadingText = CreateTmp("LoadingLabel", pgRt, new Vector2(0f, 28f), new Vector2(720f, 40f),
                 GodotLocalization.LoadingLabel, 28, new Color(1f, 0.98f, 0.88f, 1f), true);
 
-            // Outer 3D gold-rimmed rounded capsule bar track (760x54)
+            // Outer 3D gold-rimmed gently-rounded rectangular bar track (760x56)
             var barBgGo = new GameObject("BarTrack", typeof(RectTransform), typeof(Image));
             barBgGo.transform.SetParent(pgRt, false);
             var barBgRt = barBgGo.GetComponent<RectTransform>();
@@ -167,12 +168,12 @@ namespace SortStreak.Modern
             barBgRt.anchorMax = new Vector2(0.5f, 0f);
             barBgRt.pivot = new Vector2(0.5f, 0f);
             barBgRt.anchoredPosition = new Vector2(0f, 2f);
-            barBgRt.sizeDelta = new Vector2(760f, 54f);
+            barBgRt.sizeDelta = new Vector2(760f, 56f);
             var barBgImg = barBgGo.GetComponent<Image>();
-            var trackSp = GodotThemeCatalog.LoadResourceSprite(BarTrackResourcePath);
-            if (trackSp != null)
+            var trackTex = Resources.Load<Texture2D>(BarTrackResourcePath);
+            if (trackTex != null)
             {
-                barBgImg.sprite = trackSp;
+                barBgImg.sprite = Sprite.Create(trackTex, new Rect(0, 0, trackTex.width, trackTex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(18, 18, 18, 18));
                 barBgImg.type = Image.Type.Sliced;
                 barBgImg.fillCenter = true;
                 barBgImg.color = Color.white;
@@ -183,14 +184,14 @@ namespace SortStreak.Modern
             }
             barBgImg.raycastTarget = false;
 
-            // Inner rounded fill area inset cleanly inside the gold rim (746x40)
+            // Inner flush fill area snug right inside the 4px gold rim (752x48 -> ZERO gap!)
             var clipGo = new GameObject("BarClip", typeof(RectTransform));
             clipGo.transform.SetParent(barBgRt, false);
             var clipRt = clipGo.GetComponent<RectTransform>();
             clipRt.anchorMin = Vector2.zero;
             clipRt.anchorMax = Vector2.one;
-            clipRt.offsetMin = new Vector2(7f, 7f);
-            clipRt.offsetMax = new Vector2(-7f, -7f);
+            clipRt.offsetMin = new Vector2(4f, 4f);
+            clipRt.offsetMax = new Vector2(-4f, -4f);
 
             var fillGo = new GameObject("BarFill", typeof(RectTransform), typeof(Image));
             fillGo.transform.SetParent(clipRt, false);
@@ -201,10 +202,10 @@ namespace SortStreak.Modern
             _barFillRt.offsetMax = Vector2.zero;
             var fillImg = fillGo.GetComponent<Image>();
             fillImg.raycastTarget = false;
-            var fillSp = GodotThemeCatalog.LoadResourceSprite(BarFillResourcePath);
-            if (fillSp != null)
+            var fillTex = Resources.Load<Texture2D>(BarFillResourcePath);
+            if (fillTex != null)
             {
-                fillImg.sprite = fillSp;
+                fillImg.sprite = Sprite.Create(fillTex, new Rect(0, 0, fillTex.width, fillTex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(14, 14, 14, 14));
                 fillImg.type = Image.Type.Sliced;
                 fillImg.fillCenter = true;
                 fillImg.pixelsPerUnitMultiplier = 1f;
@@ -403,21 +404,25 @@ namespace SortStreak.Modern
         {
             if (_root == null) return;
             Vector2 curScreen = new Vector2(Screen.width, Screen.height);
+            Vector2 curCanvas = _root.rect.size;
             Rect curSafe = Screen.safeArea;
-            if (!force && curScreen == _lastScreenSize && curSafe == _lastSafeArea) return;
+            if (!force && curScreen == _lastScreenSize && curCanvas == _lastCanvasSize && curSafe == _lastSafeArea) return;
             _lastScreenSize = curScreen;
+            _lastCanvasSize = curCanvas;
             _lastSafeArea = curSafe;
 
             UiViewportMetrics.GetSafeInsets(_root, out float cw, out _, out float topSafe, out float botSafe, out _, out _);
             if (_logoRt != null)
             {
-                float logoW = Mathf.Min(680f, cw * 0.72f);
-                _logoRt.sizeDelta = new Vector2(logoW, logoW * (173f / 342f));
-                _logoRt.anchoredPosition = new Vector2(0f, -150f - topSafe);
+                // Always size heroically relative to logical canvas width (>= 1080), matching exact 1024x663 logo aspect!
+                float refW = Mathf.Max(UiViewportMetrics.ReferenceWidth, cw);
+                float logoW = Mathf.Clamp(refW * 0.78f, 740f, 880f);
+                _logoRt.sizeDelta = new Vector2(logoW, logoW * (663f / 1024f));
+                _logoRt.anchoredPosition = new Vector2(0f, -110f - topSafe);
             }
             if (_bottomContainer != null)
             {
-                float clusterW = Mathf.Min(960f, cw - 48f);
+                float clusterW = Mathf.Min(960f, Mathf.Max(UiViewportMetrics.ReferenceWidth, cw) - 48f);
                 _bottomContainer.sizeDelta = new Vector2(clusterW, 280f);
                 _bottomContainer.anchoredPosition = new Vector2(0f, 16f + botSafe);
             }
@@ -431,7 +436,7 @@ namespace SortStreak.Modern
             if (_logoRt != null && _logoRt.gameObject.activeSelf)
             {
                 UiViewportMetrics.GetSafeInsets(_root, out _, out _, out float topSafe, out _, out _, out _);
-                _logoRt.anchoredPosition = new Vector2(0f, -150f - topSafe + Mathf.Sin(_elapsed * 1.8f) * 8f);
+                _logoRt.anchoredPosition = new Vector2(0f, -110f - topSafe + Mathf.Sin(_elapsed * 1.8f) * 8f);
             }
         }
 

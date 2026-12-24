@@ -138,6 +138,7 @@ namespace SortStreak
             skillStart=-1;
             if(gift) AwardEventGift(next);
             Persist(next);
+            SortStreak.Shop.ShopManager.Instance.RecordLevelWinForPiggy();
         }
     }
 }

@@ -25,6 +25,9 @@ namespace SortStreak.Security
         private const string KeyUndos = "SortStreak.Inventory.Undo";
         private const string KeyVouchers = "SortStreak.Inventory.Ribbon";
         private const string KeyStreak = "SortStreak.WinStreak";
+        private const string KeyNoAds = "SortStreak.Ads.NoAds";
+        private const string KeyStarterBought = "SortStreak.Shop.StarterBought";
+        private const string KeyPiggyCoins = "SortStreak.Shop.PiggyCoins";
 
         private static bool _initialized;
         private static byte[] _hmacKey;
@@ -37,6 +40,9 @@ namespace SortStreak.Security
             public int undos;
             public int vouchers;
             public int streak;
+            public int noAds;
+            public int starterBought;
+            public int piggyCoins;
         }
 
         public static void InitializeOnBoot()
@@ -104,12 +110,20 @@ namespace SortStreak.Security
             if (CryptographicEquals(storedSeal, expectedCurrentSeal))
                 return; // Save is 100% intact!
 
+            // Seamless migration from v1 seal (FS1) to v2 seal (FS2 with Shop/NoAds/Piggy) without data loss
+            if (CryptographicEquals(storedSeal, ComputeHmac(BuildPayloadV1(current))))
+            {
+                WriteSignedSnapshot(current);
+                return;
+            }
+
             // Current PlayerPrefs do not match the HMAC seal -> verify backup snapshot and restore if valid
             try
             {
                 var backup = JsonUtility.FromJson<EconomySnapshot>(storedSnapJson);
                 string backupSeal = ComputeHmac(BuildPayload(backup));
-                if (CryptographicEquals(storedSeal, backupSeal))
+                bool v1Match = CryptographicEquals(storedSeal, ComputeHmac(BuildPayloadV1(backup)));
+                if (CryptographicEquals(storedSeal, backupSeal) || v1Match)
                 {
                     // Tampering detected on raw PlayerPrefs -> silently restore last verified checkpoint
                     PlayerPrefs.SetInt(KeyCoins, Mathf.Max(0, backup.coins));
@@ -117,6 +131,16 @@ namespace SortStreak.Security
                     PlayerPrefs.SetInt(KeyUndos, Mathf.Max(0, backup.undos));
                     PlayerPrefs.SetInt(KeyVouchers, Mathf.Max(0, backup.vouchers));
                     PlayerPrefs.SetInt(KeyStreak, Mathf.Max(0, backup.streak));
+                    if (!v1Match)
+                    {
+                        PlayerPrefs.SetInt(KeyNoAds, backup.noAds != 0 ? 1 : 0);
+                        PlayerPrefs.SetInt(KeyStarterBought, backup.starterBought != 0 ? 1 : 0);
+                        PlayerPrefs.SetInt(KeyPiggyCoins, Mathf.Clamp(backup.piggyCoins, 0, 3000));
+                    }
+                    else
+                    {
+                        WriteSignedSnapshot(ReadCurrentEconomy());
+                    }
                     PlayerPrefs.Save();
                     return;
                 }
@@ -127,16 +151,22 @@ namespace SortStreak.Security
             }
 
             // Both seal and backup were corrupted/forged externally -> clamp to sane bounds and re-seal
-            current.coins = Mathf.Clamp(current.coins, 0, 50000);
+            current.coins = Mathf.Clamp(current.coins, 0, 100000);
             current.hints = Mathf.Clamp(current.hints, 0, 99);
             current.undos = Mathf.Clamp(current.undos, 0, 99);
             current.vouchers = Mathf.Clamp(current.vouchers, 0, 99);
             current.streak = Mathf.Clamp(current.streak, 0, 999);
+            current.noAds = current.noAds != 0 ? 1 : 0;
+            current.starterBought = current.starterBought != 0 ? 1 : 0;
+            current.piggyCoins = Mathf.Clamp(current.piggyCoins, 0, 3000);
             PlayerPrefs.SetInt(KeyCoins, current.coins);
             PlayerPrefs.SetInt(KeyHints, current.hints);
             PlayerPrefs.SetInt(KeyUndos, current.undos);
             PlayerPrefs.SetInt(KeyVouchers, current.vouchers);
             PlayerPrefs.SetInt(KeyStreak, current.streak);
+            PlayerPrefs.SetInt(KeyNoAds, current.noAds);
+            PlayerPrefs.SetInt(KeyStarterBought, current.starterBought);
+            PlayerPrefs.SetInt(KeyPiggyCoins, current.piggyCoins);
             WriteSignedSnapshot(current);
         }
 
@@ -173,7 +203,10 @@ namespace SortStreak.Security
                 hints = PlayerPrefs.GetInt(KeyHints, 0),
                 undos = PlayerPrefs.GetInt(KeyUndos, 0),
                 vouchers = PlayerPrefs.GetInt(KeyVouchers, 0),
-                streak = PlayerPrefs.GetInt(KeyStreak, 0)
+                streak = PlayerPrefs.GetInt(KeyStreak, 0),
+                noAds = PlayerPrefs.GetInt(KeyNoAds, 0) != 0 ? 1 : 0,
+                starterBought = PlayerPrefs.GetInt(KeyStarterBought, 0) != 0 ? 1 : 0,
+                piggyCoins = Mathf.Clamp(PlayerPrefs.GetInt(KeyPiggyCoins, 0), 0, 3000)
             };
         }
 
@@ -186,9 +219,14 @@ namespace SortStreak.Security
             PlayerPrefs.Save();
         }
 
-        private static string BuildPayload(EconomySnapshot s)
+        private static string BuildPayloadV1(EconomySnapshot s)
         {
             return $"FS1|{s.coins}|{s.hints}|{s.undos}|{s.vouchers}|{s.streak}";
+        }
+
+        private static string BuildPayload(EconomySnapshot s)
+        {
+            return $"FS2|{s.coins}|{s.hints}|{s.undos}|{s.vouchers}|{s.streak}|{s.noAds}|{s.starterBought}|{s.piggyCoins}";
         }
 
         private static void EnsureKey()
