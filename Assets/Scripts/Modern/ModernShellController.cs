@@ -132,8 +132,15 @@ namespace SortStreak.Modern
             }
         }
 
+        public void PlayIconEntrance()
+        {
+            foreach (var icon in uiCanvas.GetComponentsInChildren<IconEntrance>())
+                icon.PlayEntrance();
+        }
+
         public void SetScreen(ModernScreenKind screen, HomeSnapshot home = null, BoardViewSnapshot board = null, FinishSnapshot finish = null, RankSnapshot rank = null, bool forceBoardIntro = false)
         {
+            bool replayHud = forceBoardIntro && (ActiveScreen == ModernScreenKind.Board || ActiveScreen == ModernScreenKind.Finish);
             ActiveScreen = screen;
 
             bool showHome = screen == ModernScreenKind.Home;
@@ -150,7 +157,8 @@ namespace SortStreak.Modern
             if (showBoard && board != null)
             {
                 BoardView.SyncSnapshot(board, forceBoardIntro);
-                HudView.Sync(board);
+                HudView.Sync(board, BoardView.QuotaDisplayLimit);
+                if (replayHud) HudView.PlayIconEntrance();
             }
 
             if (showFinish && finish != null) FinishView.Show(finish);

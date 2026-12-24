@@ -49,6 +49,8 @@ namespace SortStreak
         {
             if (!IsModernBackendActive || modernShell != null) return;
 
+            EnsureFlow();
+            UiViewportMetrics.InitializeBannerSlot();
             var shellGo = new GameObject("ModernShellController");
             // Keep at world origin (0,0,0), NOT parented under the Camera GameObject at z=-10!
             shellGo.transform.position = Vector3.zero;
@@ -61,10 +63,8 @@ namespace SortStreak
 
             // Boot AdMob + Godot AdManager (AdMob-only, MAX skipped per Ads/ads.txt + GodotAds)
             var ads = GodotAdManager.Instance;
-            ads.OnBannerHeightChangedCanvasPx += HandleAdBannerHeightChanged;
             ads.OnAoaBackdropRequested += visible => modernShell?.LoadingView?.SetFlashBackdropVisible(visible);
             RankUnlockConfig.OnRemoteTimingChanged += HandleRankUnlockTimingChanged;
-            HandleAdBannerHeightChanged(ads.ActiveBannerHeightCanvasPx);
 
             // Wire Home events
             modernShell.HomeView.OnPlayClicked += ModernPlayCampaign;
@@ -100,6 +100,7 @@ namespace SortStreak
             {
                 modernShell.TowerView.Hide();
                 SyncModernShell(true);
+                modernShell.PlayIconEntrance();
             };
             modernShell.TowerView.OnPlayChallengeClicked += () =>
             {
@@ -134,8 +135,9 @@ namespace SortStreak
                 modernRankRoundCollected += Mathf.Max(1, added);
                 modernShell.HudView.PulseRankCollect(added);
             };
-            modernShell.BoardView.OnQuotaHarvestArrived += () =>
+            modernShell.BoardView.OnQuotaHarvestArrived += snap =>
             {
+                modernShell.HudView.SyncQuota(snap, modernShell.BoardView.QuotaDisplayLimit);
                 modernShell.HudView.PulseQuotaHarvest();
             };
 
@@ -250,9 +252,12 @@ namespace SortStreak
             // First-time launch: enter Level 1 directly behind the Loading Screen (with interactive Tutorial!)
             if (ShouldAutoEnterFirstLevel())
             {
-                PlayerPrefs.SetInt(FirstTimeEnteredKey, 1);
-                PlayerPrefs.Save();
                 ModernPlayCampaign();
+                if (verifiedPreview != null && CurrentLevelId == 1)
+                {
+                    PlayerPrefs.SetInt(FirstTimeEnteredKey, 1);
+                    PlayerPrefs.Save();
+                }
             }
             else
             {
@@ -261,16 +266,9 @@ namespace SortStreak
 
             // Run Splash Loading screen (loading_bg.png + localized sleep tip) tied directly to Flash Ad (AOA) launch flow
             if (modernShell.LoadingView != null)
-                modernShell.LoadingView.RunBootSequence(Mathf.Max(1, CurrentLevelId));
+                modernShell.LoadingView.RunBootSequence(Mathf.Max(1, CurrentLevelId), modernShell.PlayIconEntrance);
             else
                 GodotAdManager.Instance.TryShowAppOpenOnLaunch(Mathf.Max(1, CurrentLevelId));
-        }
-
-        private void HandleAdBannerHeightChanged(float bannerHeightCanvasPx)
-        {
-            if (modernShell == null) return;
-            if (modernShell.HudView != null) modernShell.HudView.SetBannerOffset(bannerHeightCanvasPx);
-            if (modernShell.BoardView != null) modernShell.BoardView.SetBannerOffsetCanvasPx(bannerHeightCanvasPx);
         }
 
         private void GrantFinishAdReward(string rewardKind, int rewardCount)
@@ -304,7 +302,7 @@ namespace SortStreak
             AudioService.Instance.PlaySfx("coin_fly");
             modernShell.FinishView.MarkAdRewardClaimed(PlayerPrefs.GetInt(RewardKey, 0));
             if (modernShell.HudView != null && verifiedPreview != null)
-                modernShell.HudView.Sync(BuildBoardSnapshot());
+                modernShell.HudView.Sync(BuildBoardSnapshot(), modernShell.BoardView.QuotaDisplayLimit);
         }
 
         private void ModernBridgeUpdate()
@@ -337,7 +335,8 @@ namespace SortStreak
             }
             else if (verifiedPreview != null)
             {
-                desired = verifiedPreview.Won ? ModernScreenKind.Finish : ModernScreenKind.Board;
+                bool waitForBasket = lastModernScreen == ModernScreenKind.Board && modernShell.BoardView.IsHarvesting;
+                desired = verifiedPreview.Won && !waitForBasket ? ModernScreenKind.Finish : ModernScreenKind.Board;
             }
             else
             {
@@ -655,6 +654,7 @@ namespace SortStreak
 
         private bool ShouldAutoEnterFirstLevel()
         {
+            if (PlayerPrefs.GetInt(FirstTimeEnteredKey, 0) != 0) return false;
             EnsureFlow();
             EnsureUnifiedCampaignLoaded();
             int cleared = Progress.Count > 0 ? Progress.Cleared : MainClears;
@@ -1223,13 +1223,14 @@ namespace SortStreak
         {
             if (!IsModernBackendActive || modernShell == null) return;
             if (ev.CollectedRankItem)
-                modernRankGiftSlot = Mathf.Max(0, ev.CupsCollected - 1);
+                modernRankGiftSlot = Mathf.Max(0, verifiedPreview.Cups - 1);
             if (ev.ArrivalSlots != null)
             {
                 for (int i = 0; i < ev.ArrivalSlots.Length; i++)
                     modernJustArrived.Add(ev.ArrivalSlots[i]);
             }
             modernBoardVersion++;
+            ev.TotalCupsAfterMove = verifiedPreview.Cups;
             modernShell.BoardView.PlayMoveEffects(ev);
         }
 

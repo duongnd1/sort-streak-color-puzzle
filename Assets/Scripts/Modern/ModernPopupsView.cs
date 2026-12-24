@@ -204,6 +204,8 @@ namespace SortStreak.Modern
             _bannerClothImg.material = _bannerClothMat;
             // Restore default modal geometry before switching (custom popups override with exact art layout!)
             _modalCard.sizeDelta = new Vector2(920f, 1140f);
+            _modalCardImg.type = Image.Type.Simple;
+            _modalCardImg.pixelsPerUnitMultiplier = 1f;
             _bannerClothImg.rectTransform.anchoredPosition = new Vector2(0f, 520f);
             _bannerClothImg.rectTransform.sizeDelta = new Vector2(800f, 138f);
             _closeBtnImg.rectTransform.anchoredPosition = new Vector2(410f, 530f);
@@ -299,6 +301,12 @@ namespace SortStreak.Modern
             float fit = UiViewportMetrics.ComputeSafeFitScale(_scrimRoot, sz.x + 40f, sz.y + 130f, 0.94f, out Vector2 offset);
             _cardFitScale = fit;
             _modalCard.anchoredPosition = offset;
+            if (_nativeAdSlot != null)
+            {
+                UiViewportMetrics.GetSafeInsets(_scrimRoot, out _, out float height, out _, out float bottom, out _, out _);
+                var ad = (RectTransform)_nativeAdSlot.transform;
+                ad.anchoredPosition = new Vector2(0f, Mathf.Max(-805f, bottom + ad.rect.height * 0.5f - height * 0.5f));
+            }
             if (_animRoutine == null)
                 _modalCard.localScale = Vector3.one * _cardFitScale;
         }
@@ -310,239 +318,172 @@ namespace SortStreak.Modern
             return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
         }
 
-        private static Sprite LoadKitRaw(string name)
+        private const string SettingsArt = "ApkAssets/Sprites/";
+        private const string SettingsBlue = "common_btn_bg_secondary";
+        private const string SettingsOrange = "btn_primary_bg_orange";
+        private const string SettingsGreen = "common_btn_bg_primary";
+        private const float SettingsButtonWidth = 612f * 0.9f;
+        private const float SettingsButtonHeight = 148f;
+        private const float SettingsButtonGap = 12f;
+        private static readonly System.Collections.Generic.Dictionary<string, Sprite> SettingsSlices = new();
+
+        // Preserve the rounded corners and bottom shadows as the card and buttons resize.
+        private static void SetSettingsSurface(Image image, string name, float scale)
         {
-            var sp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/Kit/" + name);
-            if (sp != null) return sp;
-            var tex = Resources.Load<Texture2D>("FruitSwipeArt/Sprites/UI/Kit/" + name);
-            if (tex == null) return null;
-            return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            if (!SettingsSlices.TryGetValue(name, out var sprite) || sprite == null)
+            {
+                var tex = Resources.Load<Texture2D>(SettingsArt + name);
+                if (tex == null) return;
+                var border = name == "common_dialog_bg"
+                    ? new Vector4(128, 164, 128, 232)
+                    : new Vector4(88, 96, 88, 86);
+                sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
+                    new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
+                SettingsSlices[name] = sprite;
+            }
+            image.sprite = sprite;
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = scale;
+            image.color = name == SettingsOrange ? new Color32(255, 220, 173, 255) : Color.white;
         }
 
         private void BuildSettingsPopup(HomeSnapshot home, BoardViewSnapshot board, BoardVisualTheme currentTheme, bool fullJuice)
         {
-            var cardSp = LoadKitSliced("ui_settings_card", new Vector4(64, 68, 64, 64));
-            var headerTabSp = LoadKitRaw("ui_settings_ribbon");
-            var closeSp = LoadKitRaw("ui_btn_close_square");
+            _modalCard.sizeDelta = new Vector2(820f, 1080f);
+            SetSettingsSurface(_modalCardImg, "common_dialog_bg", 1.25f);
 
-            // 1:1 Reference Blue-Framed Warm-Cream Settings Panel with balanced margins
-            _modalCard.sizeDelta = new Vector2(820f, 940f);
-            if (cardSp != null)
-            {
-                _modalCardImg.sprite = cardSp;
-                _modalCardImg.type = Image.Type.Sliced;
-                _modalCardImg.pixelsPerUnitMultiplier = 1.0f;
-                _modalCardImg.color = Color.white;
-            }
-
-            string headerTitle = _showingLanguagePicker
+            // The title sits inside the blue header built into the card.
+            _bannerClothImg.enabled = false;
+            _bannerClothImg.material = null;
+            _bannerClothImg.rectTransform.anchoredPosition = new Vector2(0f, 452f);
+            _bannerClothImg.rectTransform.sizeDelta = new Vector2(560f, 120f);
+            _modalTitle.rectTransform.anchoredPosition = Vector2.zero;
+            _modalTitle.rectTransform.sizeDelta = new Vector2(552f, 108f);
+            _modalTitle.text = _showingLanguagePicker
                 ? GodotLocalization.LanguageLabel
                 : GodotLocalization.Tr("SETTINGS", "Settings");
-
-            // Arched sky-blue plaque perched cleanly on top center of the blue frame
-            _bannerClothImg.gameObject.SetActive(true);
-            _bannerClothImg.enabled = true;
-            _bannerClothImg.material = null;
-            if (headerTabSp != null)
-            {
-                _bannerClothImg.sprite = headerTabSp;
-                _bannerClothImg.type = Image.Type.Simple;
-                _bannerClothImg.preserveAspect = false;
-                _bannerClothImg.color = Color.white;
-            }
-            _bannerClothImg.rectTransform.anchoredPosition = new Vector2(0f, 454f);
-            _bannerClothImg.rectTransform.sizeDelta = new Vector2(520f, 114f);
-            _modalTitle.rectTransform.anchoredPosition = new Vector2(0f, 0f);
-            _modalTitle.rectTransform.sizeDelta = new Vector2(420f, 76f);
-            _modalTitle.alignment = TextAlignmentOptions.Center;
-            _modalTitle.text = headerTitle;
             _modalTitle.enableAutoSizing = true;
-            _modalTitle.fontSizeMin = 30f;
-            _modalTitle.fontSizeMax = 48f;
-            if (_titleCurve != null) _titleCurve.enabled = false;
+            _modalTitle.fontSizeMin = 32f;
+            _modalTitle.fontSizeMax = 66f;
+            _closeBtnImg.rectTransform.anchoredPosition = new Vector2(314f, 452f);
+            _closeBtnImg.rectTransform.sizeDelta = new Vector2(108f, 108f);
+            GodotThemeCatalog.ApplySprite(_closeBtnImg,
+                GodotThemeCatalog.LoadResourceSprite(SettingsArt + "common_btn_close_red"), Color.white, true);
 
-            // Crisp glossy coral-red Close X tucked cleanly on the top-right corner of the blue frame
-            _closeBtnImg.rectTransform.anchoredPosition = new Vector2(372f, 434f);
-            _closeBtnImg.rectTransform.sizeDelta = new Vector2(88f, 88f);
-            if (closeSp != null)
-                GodotThemeCatalog.ApplySprite(_closeBtnImg, closeSp, Color.white, true);
-
+            var layout = _buttonsRoot.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = SettingsButtonGap;
+            layout.childControlHeight = true;
+            layout.childForceExpandHeight = false;
+            layout.childAlignment = TextAnchor.MiddleCenter;
             if (_showingLanguagePicker)
             {
                 BuildSettingsLanguagePicker(home, board, currentTheme, fullJuice);
                 return;
             }
 
-            // Subtle warm-brown version caption cleanly tucked above bottom blue border
-            _modalBody.text = $"Fruit Streak  v{Application.version}";
-            _modalBody.fontSize = 21f;
-            _modalBody.fontStyle = FontStyles.Bold;
-            _modalBody.color = new Color32(156, 112, 68, 220);
-            _modalBody.rectTransform.anchoredPosition = new Vector2(0f, -402f);
-            _modalBody.rectTransform.sizeDelta = new Vector2(460f, 34f);
+            _modalBody.text = $"v{Application.version}";
+            _modalBody.fontSize = 24f;
+            _modalBody.color = new Color32(119, 132, 143, 255);
+            _modalBody.rectTransform.anchoredPosition = new Vector2(0f, -462f);
+            _modalBody.rectTransform.sizeDelta = new Vector2(680f, 68f);
 
-            // Balanced vertical stack: 3 toggle rows + clean 28px gap + 3 crisp 3D buttons (ZERO vertical stretch or bottom overflow!)
-            _buttonsRoot.anchoredPosition = new Vector2(0f, 8f);
-            _buttonsRoot.sizeDelta = new Vector2(612f, 700f);
-            var vlg = _buttonsRoot.GetComponent<VerticalLayoutGroup>();
-            if (vlg != null)
+            _contentRoot.anchoredPosition = new Vector2(0f, 232f);
+            _contentRoot.sizeDelta = new Vector2(720f, 180f);
+            bool music = AudioService.Instance.MusicEnabled;
+            bool sound = AudioService.Instance.SfxEnabled;
+            bool vibrate = HapticService.Instance.Enabled;
+            void Toggle(Action<bool> change, bool current)
             {
-                vlg.spacing = 18f;
-                vlg.childAlignment = TextAnchor.MiddleCenter;
-                vlg.childControlWidth = true;
-                vlg.childControlHeight = true;
-                vlg.childForceExpandWidth = true;
-                vlg.childForceExpandHeight = false;
+                change?.Invoke(!current);
+                Show(ModernPopupKind.Settings, home, board, currentTheme, fullJuice);
             }
+            AddSettingsToggle(-236f, "FruitSwipeArt/Sprites/UI/ic_music",
+                GodotLocalization.Tr("SETTINGS_MUSIC", "Music"), music, () => Toggle(OnToggleMusic, music));
+            AddSettingsToggle(0f, SettingsArt + (sound ? "ic_sounds_on" : "ic_sounds_off"),
+                GodotLocalization.Tr("SETTINGS_SOUND", "Sound"), sound, () => Toggle(OnToggleSfx, sound));
+            AddSettingsToggle(236f, SettingsArt + (vibrate ? "ic_vibration_on" : "ic_vibration_off"),
+                GodotLocalization.Tr("SETTINGS_VIBRATION", "Vibrate"), vibrate, () => Toggle(OnToggleHaptics, vibrate));
 
-            bool sfx = AudioService.Instance.SfxEnabled;
-            bool bgm = AudioService.Instance.MusicEnabled;
-            bool hap = HapticService.Instance.Enabled;
-            string onTxt = GodotLocalization.IsVietnamese ? "BẬT" : "ON";
-            string offTxt = GodotLocalization.IsVietnamese ? "TẮT" : "OFF";
-
-            string musicLbl = GodotLocalization.Tr("SETTINGS_MUSIC", "Music");
-            string soundLbl = GodotLocalization.Tr("SETTINGS_SOUND", "Sound");
-            string vibLbl = GodotLocalization.Tr("SETTINGS_VIBRATION", "Vibrate");
-            string langLbl = GodotLocalization.LanguageLabel.ToUpperInvariant();
-            string langNative = GodotLocalization.CurrentLocaleInfo.NativeName;
-
-            AddCandySettingsToggleRow("ui_ic_music", musicLbl, bgm, bgm ? onTxt : offTxt,
-                () => { AudioService.Instance.PlaySfx("button"); OnToggleMusic?.Invoke(!bgm); Show(ModernPopupKind.Settings, home, board, currentTheme, fullJuice); });
-
-            AddCandySettingsToggleRow("ui_ic_sound", soundLbl, sfx, sfx ? onTxt : offTxt,
-                () => { AudioService.Instance.PlaySfx("button"); OnToggleSfx?.Invoke(!sfx); Show(ModernPopupKind.Settings, home, board, currentTheme, fullJuice); });
-
-            AddCandySettingsToggleRow("ui_ic_vibrate", vibLbl, hap, hap ? onTxt : offTxt,
-                () => { AudioService.Instance.PlaySfx("button"); OnToggleHaptics?.Invoke(!hap); Show(ModernPopupKind.Settings, home, board, currentTheme, fullJuice); });
-
-            // Clean proportional gap between toggles and stacked 3D buttons
-            var spacer = new GameObject("SettingsGap", typeof(RectTransform), typeof(LayoutElement));
-            spacer.transform.SetParent(_buttonsRoot, false);
-            var spLe = spacer.GetComponent<LayoutElement>();
-            spLe.preferredHeight = 16f;
-            spLe.flexibleHeight = 0f;
-
-            // Stacked glossy 3D gently-rounded rectangular buttons: Orange (Restore) / Blue (Language) / Green (OK)
-            string restoreTxt = GodotLocalization.IsVietnamese ? "KHÔI PHỤC GIAO DỊCH" : "RESTORE PURCHASES";
-            AddSettingsActionBtn(restoreTxt, "ui_btn_orange", () =>
+            _buttonsRoot.anchoredPosition = new Vector2(0f, -188f);
+            _buttonsRoot.sizeDelta = new Vector2(SettingsButtonWidth, SettingsButtonHeight * 3f + SettingsButtonGap * 2f);
+            string restoreTxt = GodotLocalization.IsVietnamese ? "Khôi phục giao dịch" : "Restore purchases";
+            AddSettingsActionBtn(restoreTxt, SettingsOrange, () =>
             {
-                AudioService.Instance.PlaySfx("button");
                 SortStreak.Shop.ShopManager.Instance.RestorePurchases((_, msg) =>
                 {
-                    if (_modalBody != null && !string.IsNullOrEmpty(msg)) _modalBody.text = msg;
+                    if (_activeKind == ModernPopupKind.Settings && !_showingLanguagePicker &&
+                        _modalBody != null && !string.IsNullOrEmpty(msg)) _modalBody.text = msg;
                 });
             });
 
-            AddSettingsActionBtn($"{langLbl}: {langNative}", "ui_btn_blue", () =>
+            string language = $"{GodotLocalization.LanguageLabel}: {GodotLocalization.CurrentLocaleInfo.NativeName}";
+            AddSettingsActionBtn(language, SettingsBlue, () =>
             {
-                AudioService.Instance.PlaySfx("button");
                 _showingLanguagePicker = true;
                 Show(ModernPopupKind.Settings, home, board, currentTheme, fullJuice);
             });
 
-            AddSettingsActionBtn(GodotLocalization.Tr("DAILY_CHECKIN_OK", "OK").ToUpperInvariant(), "ui_btn_green", () =>
-            {
-                AudioService.Instance.PlaySfx("button");
-                OnClosePopup?.Invoke();
-            });
+            AddSettingsActionBtn(GodotLocalization.Tr("DAILY_CHECKIN_OK", "OK").ToUpperInvariant(),
+                SettingsGreen, () => OnClosePopup?.Invoke());
         }
 
-        private void AddCandySettingsToggleRow(string iconName, string label, bool isOn, string stateText, Action onClick)
+        private void AddSettingsToggle(float x, string iconPath, string label, bool isOn, Action onClick)
         {
-            var row = new GameObject("CandyToggleRow_" + label, typeof(RectTransform), typeof(LayoutElement));
-            row.transform.SetParent(_buttonsRoot, false);
-            var rLe = row.GetComponent<LayoutElement>();
-            rLe.preferredHeight = 82f;
-            rLe.flexibleHeight = 0f;
-
-            // Warm espresso-brown icon on far left (1:1 reference!)
-            var icSp = LoadKitRaw(iconName);
-            if (icSp != null)
-            {
-                var icGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-                icGo.transform.SetParent(row.transform, false);
-                var icRt = icGo.GetComponent<RectTransform>();
-                icRt.anchoredPosition = new Vector2(-248f, 0f);
-                icRt.sizeDelta = new Vector2(62f, 62f);
-                var icImg = icGo.GetComponent<Image>();
-                icImg.sprite = icSp;
-                icImg.preserveAspect = true;
-                icImg.raycastTarget = false;
-            }
-
-            // Bold warm-brown label beside icon (1:1 reference!)
-            var lbl = CreateTmp("Label", row.transform, new Vector2(-62f, 0f), new Vector2(268f, 62f), label, 35, new Color32(140, 74, 22, 255), false);
-            lbl.alignment = TextAlignmentOptions.MidlineLeft;
-            lbl.enableAutoSizing = true; lbl.fontSizeMin = 24f; lbl.fontSizeMax = 35f;
-
-            // Compact glossy ON/OFF pill switch on right
-            var swGo = new GameObject("ToggleSwitch", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
-            swGo.transform.SetParent(row.transform, false);
-            var swRt = swGo.GetComponent<RectTransform>();
-            swRt.anchoredPosition = new Vector2(204f, 0f);
-            swRt.sizeDelta = new Vector2(184f, 68f);
-            var swImg = swGo.GetComponent<Image>();
-            var trackSp = LoadKitRaw(isOn ? "ui_toggle_on" : "ui_toggle_off");
-            if (trackSp != null)
-            {
-                swImg.sprite = trackSp;
-                swImg.type = Image.Type.Simple;
-                swImg.color = Color.white;
-            }
-            else swImg.color = isOn ? new Color32(82, 198, 42, 255) : new Color32(144, 126, 108, 255);
-            swGo.GetComponent<Button>().onClick.AddListener(() => onClick?.Invoke());
-
-            var stTxt = CreateTmp("StateTxt", swRt, new Vector2(isOn ? -26f : 26f, 0f), new Vector2(96f, 46f), stateText, 26, Color.white, false);
-            stTxt.enableAutoSizing = true; stTxt.fontSizeMin = 18f; stTxt.fontSizeMax = 26f;
-
-            var knobGo = new GameObject("Knob", typeof(RectTransform), typeof(Image));
-            knobGo.transform.SetParent(swRt, false);
-            var kRt = knobGo.GetComponent<RectTransform>();
-            kRt.anchoredPosition = new Vector2(isOn ? 52f : -52f, 0f);
-            kRt.sizeDelta = new Vector2(56f, 52f);
-            var kImg = knobGo.GetComponent<Image>();
-            var knobSp = LoadKitRaw("ui_toggle_knob_on");
-            if (knobSp != null) kImg.sprite = knobSp;
-            kImg.preserveAspect = true;
-            kImg.raycastTarget = false;
-        }
-
-        private void AddSettingsActionBtn(string label, string kitSpriteName, Action onClick)
-        {
-            var go = new GameObject("SettingsBtn_" + kitSpriteName, typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion), typeof(LayoutElement));
-            go.transform.SetParent(_buttonsRoot, false);
-            var bLe = go.GetComponent<LayoutElement>();
-            bLe.preferredHeight = 88f;
-            bLe.flexibleHeight = 0f;
-            var img = go.GetComponent<Image>();
-            var sp = LoadKitSliced(kitSpriteName, new Vector4(26, 24, 26, 28));
-            if (sp != null)
-            {
-                img.sprite = sp;
-                img.type = Image.Type.Sliced;
-                img.color = Color.white;
-            }
+            var go = new GameObject("SettingsToggle_" + label, typeof(RectTransform), typeof(Image),
+                typeof(Button), typeof(CommonButtonMotion));
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(_contentRoot, false);
+            rt.anchoredPosition = new Vector2(x, 0f);
+            rt.sizeDelta = new Vector2(176f, 184f);
+            var circle = isOn ? "common_btn_cricle_green" : "common_btn_cricle_grey";
+            GodotThemeCatalog.ApplySprite(go.GetComponent<Image>(),
+                GodotThemeCatalog.LoadResourceSprite(SettingsArt + circle), Color.white, true);
             go.GetComponent<Button>().onClick.AddListener(() => onClick?.Invoke());
-            var txt = CreateTmp("Lbl", go.transform, new Vector2(0f, 4f), new Vector2(540f, 62f), label, 33, Color.white, true);
-            txt.enableAutoSizing = true; txt.fontSizeMin = 21f; txt.fontSizeMax = 33f;
+
+            var icon = new GameObject("Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            icon.rectTransform.SetParent(rt, false);
+            icon.rectTransform.sizeDelta = new Vector2(92f, 92f);
+            icon.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+            icon.raycastTarget = false;
+            GodotThemeCatalog.ApplySprite(icon, GodotThemeCatalog.LoadResourceSprite(iconPath), Color.white, true);
+
+            var caption = CreateTmp("Label", rt, new Vector2(0f, -119f), new Vector2(222f, 64f),
+                label, 36f, new Color32(100, 79, 73, 255), false);
+            caption.textWrappingMode = TextWrappingModes.NoWrap;
+            caption.enableAutoSizing = true;
+            caption.fontSizeMin = 20f;
+            caption.fontSizeMax = 36f;
+        }
+
+        private void AddSettingsActionBtn(string label, string skin, Action onClick)
+        {
+            var go = new GameObject("SettingsBtn_" + skin, typeof(RectTransform), typeof(Image), typeof(Button),
+                typeof(CommonButtonMotion), typeof(LayoutElement));
+            go.transform.SetParent(_buttonsRoot, false);
+            var layout = go.GetComponent<LayoutElement>();
+            layout.preferredHeight = SettingsButtonHeight;
+            layout.flexibleHeight = 0f;
+            SetSettingsSurface(go.GetComponent<Image>(), skin, 1.55f);
+            go.GetComponent<Button>().onClick.AddListener(() => onClick?.Invoke());
+            var txt = CreateTmp("Lbl", go.transform, new Vector2(0f, 8f),
+                new Vector2(_buttonsRoot.sizeDelta.x - 60f, 98f), label, 48f, Color.white, true);
+            txt.textWrappingMode = TextWrappingModes.NoWrap;
+            txt.enableAutoSizing = true;
+            txt.fontSizeMin = 24f;
+            txt.fontSizeMax = 48f;
         }
 
         private void BuildSettingsLanguagePicker(HomeSnapshot home, BoardViewSnapshot board, BoardVisualTheme currentTheme, bool fullJuice)
         {
-            var btnBlueSp = LoadKitSliced("ui_btn_blue", new Vector4(26, 24, 26, 28));
-            var btnGreenSp = LoadKitSliced("ui_btn_green", new Vector4(26, 24, 26, 28));
-
             var locales = GodotLocalization.SelectableLocales;
             _modalBody.text = $"{GodotLocalization.LanguageLabel} ({locales.Length})";
             _modalBody.fontSize = 30f;
             _modalBody.fontStyle = FontStyles.Bold;
-            _modalBody.color = new Color32(140, 74, 22, 255);
-            _modalBody.rectTransform.anchoredPosition = new Vector2(0f, 336f);
+            _modalBody.color = new Color32(100, 79, 73, 255);
+            _modalBody.rectTransform.anchoredPosition = new Vector2(0f, 310f);
             _modalBody.rectTransform.sizeDelta = new Vector2(680f, 48f);
 
-            // Clean recessed 2-column language scroll grid inside the warm cream card
-            _contentRoot.anchoredPosition = new Vector2(0f, 22f);
+            _contentRoot.anchoredPosition = new Vector2(0f, 4f);
             _contentRoot.sizeDelta = new Vector2(704f, 516f);
 
             var scrollGo = new GameObject("LanguageScroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
@@ -552,7 +493,7 @@ namespace SortStreak.Modern
             srt.anchorMax = Vector2.one;
             srt.offsetMin = Vector2.zero;
             srt.offsetMax = Vector2.zero;
-            scrollGo.GetComponent<Image>().color = new Color(0.95f, 0.87f, 0.67f, 0.58f);
+            scrollGo.GetComponent<Image>().color = new Color32(237, 249, 255, 255);
 
             var gridGo = new GameObject("LangGrid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(ContentSizeFitter));
             gridGo.transform.SetParent(scrollGo.transform, false);
@@ -585,17 +526,7 @@ namespace SortStreak.Modern
                 var itemGo = new GameObject("Lang_" + info.Code, typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
                 itemGo.transform.SetParent(gridGo.transform, false);
                 var bg = itemGo.GetComponent<Image>();
-                var sp = selected ? btnGreenSp : btnBlueSp;
-                if (sp != null)
-                {
-                    bg.sprite = sp;
-                    bg.type = Image.Type.Sliced;
-                    bg.color = Color.white;
-                }
-                else
-                {
-                    bg.color = selected ? new Color(0.22f, 0.72f, 0.24f, 1f) : new Color(0.22f, 0.50f, 0.84f, 0.92f);
-                }
+                SetSettingsSurface(bg, selected ? SettingsGreen : SettingsBlue, 2.65f);
 
                 string codeToSet = info.Code;
                 itemGo.GetComponent<Button>().onClick.AddListener(() =>
@@ -632,12 +563,9 @@ namespace SortStreak.Modern
             }
 
             // Back / OK button centered cleanly beneath the language grid
-            _buttonsRoot.anchoredPosition = new Vector2(0f, -356f);
-            _buttonsRoot.sizeDelta = new Vector2(380f, 94f);
-            var vlg = _buttonsRoot.GetComponent<VerticalLayoutGroup>();
-            if (vlg != null) vlg.spacing = 6f;
-
-            AddSettingsActionBtn(GodotLocalization.Tr("DAILY_CHECKIN_OK", "OK").ToUpperInvariant(), "ui_btn_green", () =>
+            _buttonsRoot.anchoredPosition = new Vector2(0f, -370f);
+            _buttonsRoot.sizeDelta = new Vector2(380f, SettingsButtonHeight);
+            AddSettingsActionBtn(GodotLocalization.Tr("DAILY_CHECKIN_OK", "OK").ToUpperInvariant(), SettingsGreen, () =>
             {
                 AudioService.Instance.PlaySfx("button");
                 _showingLanguagePicker = false;
@@ -734,7 +662,7 @@ namespace SortStreak.Modern
             const float scale = 0.8f;
             Vector2 Scaled(float x, float y) => new Vector2(x, y) * scale;
             Sprite Art(string part) => GodotThemeCatalog.LoadResourceSprite(UiText.RestartArt + part);
-            _modalCard.sizeDelta = Scaled(960f, 860f);
+            _modalCard.sizeDelta = Scaled(960f, 880f);
             GodotThemeCatalog.ApplySprite(_modalCardImg, Art("card"), Color.white);
             _bannerClothImg.material = null;
 
@@ -742,14 +670,14 @@ namespace SortStreak.Modern
             if (useBakedViButtons)
             {
                 _modalTitle.text = "";
-                _bannerClothImg.rectTransform.anchoredPosition = Scaled(0f, 434f);
-                _bannerClothImg.rectTransform.sizeDelta = Scaled(940f, 193f);
+                _bannerClothImg.rectTransform.anchoredPosition = Scaled(0f, 416f);
+                _bannerClothImg.rectTransform.sizeDelta = Scaled(826f, 170f);
                 GodotThemeCatalog.ApplySprite(_bannerClothImg, Art("title"), Color.white);
             }
             else
             {
-                _bannerClothImg.rectTransform.anchoredPosition = Scaled(0f, 430f);
-                _bannerClothImg.rectTransform.sizeDelta = Scaled(860f, 162f);
+                _bannerClothImg.rectTransform.anchoredPosition = Scaled(0f, 414f);
+                _bannerClothImg.rectTransform.sizeDelta = Scaled(796f, 218f);
                 GodotThemeCatalog.ApplySprite(_bannerClothImg,
                     GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/NoMove/nomove_ribbon"),
                     new Color(0.95f, 0.54f, 0.14f, 1f), false);
@@ -757,16 +685,17 @@ namespace SortStreak.Modern
                 _modalTitle.fontSize = 44f;
                 _modalTitle.enableAutoSizing = true;
                 _modalTitle.fontSizeMin = 28f;
-                _modalTitle.fontSizeMax = 44f;
-                _modalTitle.rectTransform.anchoredPosition = new Vector2(0f, 12f);
+                _modalTitle.fontSizeMax = 48f;
+                _modalTitle.rectTransform.sizeDelta = Scaled(540f, 102f);
+                _modalTitle.rectTransform.anchoredPosition = Scaled(0f, 20f);
             }
 
-            _closeBtnImg.rectTransform.anchoredPosition = Scaled(428f, 476f);
-            _closeBtnImg.rectTransform.sizeDelta = Scaled(124f, 128f);
+            _closeBtnImg.rectTransform.anchoredPosition = Scaled(430f, 432f);
+            _closeBtnImg.rectTransform.sizeDelta = Scaled(112f, 115f);
             GodotThemeCatalog.ApplySprite(_closeBtnImg, Art("close"), Color.white);
 
-            _modalBody.rectTransform.anchoredPosition = Scaled(0f, 183f);
-            _modalBody.rectTransform.sizeDelta = Scaled(810f, 255f);
+            _modalBody.rectTransform.anchoredPosition = Scaled(0f, 168f);
+            _modalBody.rectTransform.sizeDelta = Scaled(804f, 220f);
             _modalBody.fontSize = 46f * scale;
             _modalBody.enableAutoSizing = true;
             _modalBody.fontSizeMin = 24f;
@@ -778,9 +707,12 @@ namespace SortStreak.Modern
                 ? warning.Replace(streak.ToString(), $"<color=#823815>{streak}</color>")
                 : warning;
 
-            _buttonsRoot.anchoredPosition = Scaled(0f, -162f);
-            _buttonsRoot.sizeDelta = Scaled(716f, 414f);
-            _buttonsRoot.GetComponent<VerticalLayoutGroup>().spacing = useBakedViButtons ? 6f * scale : 18f;
+            const float buttonHeight = 170f;
+            const float gap = 26f;
+            _buttonsRoot.anchoredPosition = Scaled(0f, -152f);
+            _buttonsRoot.sizeDelta = Scaled(716f, buttonHeight * 2f + gap);
+            var layout = _buttonsRoot.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = gap * scale;
 
             if (useBakedViButtons)
             {
@@ -794,9 +726,9 @@ namespace SortStreak.Modern
                     ? GodotLocalization.Tr("JUICE_KEEP_STREAK_DIALOG_KEEP", "Keep Streak")
                     : GodotLocalization.Tr("COMMON_CANCEL", "Cancel");
                 AddNoMoveActionButton(resetLabel, "FruitSwipeArt/Sprites/UI/NoMove/nomove_btn_red", null,
-                    new Color(0.92f, 0.28f, 0.28f, 1f), () => OnConfirmRestart?.Invoke());
+                    new Color(0.92f, 0.28f, 0.28f, 1f), () => OnConfirmRestart?.Invoke(), buttonHeight * scale);
                 AddNoMoveActionButton(keepLabel, "FruitSwipeArt/Sprites/UI/NoMove/nomove_btn_green", null,
-                    new Color(0.24f, 0.74f, 0.20f, 1f), () => OnClosePopup?.Invoke());
+                    new Color(0.24f, 0.74f, 0.20f, 1f), () => OnClosePopup?.Invoke(), buttonHeight * scale);
             }
 
             void AddAction(string part, Action click)
@@ -804,18 +736,20 @@ namespace SortStreak.Modern
                 var go = new GameObject(part, typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
                 go.transform.SetParent(_buttonsRoot, false);
                 var image = go.GetComponent<Image>();
-                image.rectTransform.sizeDelta = Scaled(716f, 204f);
+                image.rectTransform.sizeDelta = Scaled(716f, buttonHeight);
                 image.sprite = Art(part);
                 go.GetComponent<Button>().onClick.AddListener(() => click());
             }
         }
 
-        private void AddNoMoveActionButton(string label, string btnResPath, string iconResPath, Color fallbackColor, Action onClick)
+        private void AddNoMoveActionButton(string label, string btnResPath, string iconResPath, Color fallbackColor, Action onClick, float height = 0f)
         {
             var go = new GameObject("NoMoveBtn_" + label, typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion), typeof(LayoutElement));
             go.transform.SetParent(_buttonsRoot, false);
 
             var bgImg = go.GetComponent<Image>();
+            if (height > 0f)
+                bgImg.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
             var btnSp = GodotThemeCatalog.LoadResourceSprite(btnResPath);
             GodotThemeCatalog.ApplySprite(bgImg, btnSp, fallbackColor, false);
 
@@ -857,7 +791,7 @@ namespace SortStreak.Modern
             txt.fontStyle = FontStyles.Bold;
             txt.enableAutoSizing = true;
             txt.fontSizeMin = 22f;
-            txt.fontSizeMax = 34f;
+            txt.fontSizeMax = height > 0f ? 52f : 34f;
         }
 
         private void BuildSpecialChallengeContent(HomeSnapshot home)

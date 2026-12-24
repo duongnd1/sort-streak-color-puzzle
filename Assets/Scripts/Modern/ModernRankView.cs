@@ -21,6 +21,9 @@ namespace SortStreak.Modern
         static readonly string[] Titles = { "Bronze", "Silver", "Gold", "Platinum", "Amethyst", "Diamond", "Glory" };
         static readonly Color Ink = new Color32(32, 43, 54, 255);
         RectTransform root, page, header, footer, viewport, content, listBg, hand, ring;
+        RectTransform arch, backdrop;
+        float lastBannerSlot;
+        const float StageScale = .9f;
         readonly RectTransform[] petals = new RectTransform[3];
         Image trophy, previous, next, left, right, padlock;
         TMP_Text titleLabel, tier, timer, actionLabel;
@@ -71,10 +74,11 @@ namespace SortStreak.Modern
             return im;
         }
 
-        static void Click(Image im, Action action)
+        static void Click(Image im, Action action, bool animate = true)
         {
             im.raycastTarget = true;
             var b = im.gameObject.AddComponent<Button>();
+            if (animate) im.gameObject.AddComponent<IconEntrance>();
             b.targetGraphic = im;
             b.onClick.AddListener(() => action());
         }
@@ -128,10 +132,11 @@ namespace SortStreak.Modern
             scroll.scrollSensitivity = 44;
             scroll.movementType = ScrollRect.MovementType.Clamped;
 
+            arch = Box(page,"Arch",0,0,585,482);
+            arch.gameObject.AddComponent<RectMask2D>();
+            backdrop = Pic(arch,"rank_header_bg",0,0,585,590).rectTransform;
             header = Box(page,"Stage",0,0,585,495);
-            var clip = Box(header,"Arch",0,0,585,482);
-            clip.gameObject.AddComponent<RectMask2D>();
-            Pic(clip,"rank_header_bg",0,0,585,590);
+            header.localScale = new Vector3(1f,StageScale,1f);
             Pic(header,"rank_list_divider",0,472,585,28);
             Pic(header,"fruit_left",-13,441,133,59,true);
             Pic(header,"fruit_right",462,440,141,61,true);
@@ -157,6 +162,7 @@ namespace SortStreak.Modern
             ring = Pic(header,"sparkle_ring",146,142,286,275,true).rectTransform;
             ring.GetComponent<Image>().color = new Color(1,1,1,.18f);
             trophy = Pic(header,"trophy_1",171,149,234,253,true);
+            trophy.gameObject.AddComponent<IconEntrance>();
             tier = Label(header,"",157,400,264,47,30,Color.white,new Color32(99,54,22,255));
             left = Pic(header,"btn_tier_arrow",6,233,48,60,true);
             left.rectTransform.pivot = new Vector2(.5f,.5f);
@@ -193,15 +199,23 @@ namespace SortStreak.Modern
             float scale = Mathf.Min(lastSize.x/585f,lastSize.y/935f);
             float height = lastSize.y/scale;
             float px = height/Mathf.Max(1,Screen.height);
-            float top = Mathf.Max(0,(Screen.height-safe.yMax)*px-35);
-            float bottom = Mathf.Max(0,safe.yMin*px-9);
+            float top = Mathf.Max(0,(Screen.height-safe.yMax)*px-35f*StageScale);
+            lastBannerSlot = UiViewportMetrics.BannerSlot;
+            // GO's center is 14 + 96/2 units from the top of the footer.
+            float bottom = UiViewportMetrics.BottomActionCenter/scale - (footerH - 62f);
             page.localScale = Vector3.one*scale;
             page.sizeDelta = listBg.sizeDelta = new Vector2(585,height);
+            // Extend only the artwork through the notch, leaving controls in the safe area.
+            float fullWidth = lastSize.x/scale;
+            arch.anchoredPosition = new Vector2((585f-fullWidth)*.5f,0f);
+            arch.sizeDelta = new Vector2(fullWidth,top + 482f*StageScale);
+            backdrop.sizeDelta = new Vector2(fullWidth,590f*StageScale + top*590f/390f);
             header.anchoredPosition = new Vector2(0,-top);
             footer.anchoredPosition = new Vector2(0,footerH+bottom-height);
             footer.GetChild(0).GetComponent<RectTransform>().sizeDelta = new Vector2(585,footerH+2f+bottom);
-            viewport.anchoredPosition = new Vector2(0,-495-top);
-            viewport.sizeDelta = new Vector2(585,height-(495f+footerH)-top-bottom);
+            float listTop = top + 495f*StageScale;
+            viewport.anchoredPosition = new Vector2(0,-listTop);
+            viewport.sizeDelta = new Vector2(585,height-listTop-footerH-bottom);
         }
 
         void SelectTier(int index)
@@ -280,7 +294,7 @@ namespace SortStreak.Modern
         void LateUpdate()
         {
             if (!root || !root.gameObject.activeInHierarchy || data==null) return;
-            if (lastSize!=root.rect.size || safe!=Screen.safeArea) Layout();
+            if (lastSize!=root.rect.size || safe!=Screen.safeArea || lastBannerSlot!=UiViewportMetrics.BannerSlot) Layout();
             UpdateClock();
             float t = Time.unscaledTime;
             ring.GetComponent<Image>().color = new Color(1,1,1,.22f+.09f*Mathf.Sin(t*2));
@@ -357,7 +371,7 @@ namespace SortStreak.Modern
                 Label(r,"+"+(++row.Likes),207,69,88,26,17,new Color32(181,69,75,255));
                 var fx = GodotSpineHelper.SpawnUI("effect_like",r,new Vector2(155,-52),.45f,"like",false);
                 if (fx!=null) Destroy(fx.gameObject,1.4f);
-            });
+            }, animate: false);
         }
     }
 }

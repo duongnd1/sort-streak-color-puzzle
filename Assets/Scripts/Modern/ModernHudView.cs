@@ -14,8 +14,7 @@ namespace SortStreak.Modern
     /// - Top-left glossy blue Back button + subtle Settings gear
     /// - Top-center bold "Level N" + flame "Streak N"
     /// - Top-right gold-rimmed cream Coin Pill with clover coin icon
-    /// - Wooden IQ Gauge (40 / 90 / IQ badge / 180 + green ProgressBling fill) + Basket Quota Tray
-    ///   with individual full / active / ghost woven baskets & bottom "C/G" tab
+    /// - IQ gauge, raised shelf, empty slots, collected baskets and counter
     /// - Full-width curved wooden plank + grass/clovers Bottom Booster Dock with 4 glossy gold-rimmed
     ///   round buttons (Undo + UndoGuideRipple, Hint, +Rope, Reset) & circular count badges.
     /// </summary>
@@ -40,7 +39,6 @@ namespace SortStreak.Modern
         private RectTransform _dockRootRt;
         private Rect _lastSafeArea;
         private Vector2 _lastScreenSize;
-        private float _bannerHeightCanvasPx;
         private float _lastBottomPad;
         private BoardVisualTheme _theme = BoardVisualTheme.FruitSwipeArt;
 
@@ -51,15 +49,18 @@ namespace SortStreak.Modern
         private Image _coinPillImg;
         private Image _coinIconImg;
         private Image _iqBadgeImg;
-        private Image _quotaTrayImg;
+        internal const float ShelfBottom = 506f;
         private Image _quotaFill;
         private float _displayedQuotaFill = 0.25f;
         private Sprite _slicedIqFillSp;
+        private Sprite _shelfBack, _shelfLip, _iqFrame;
+        private const float IqFrameHeight = 50f;
+        private const float IqFillHeight = 30f;
+        private RectTransform _quotaTrayRt;
         private RectTransform _basketsRowRt;
         private readonly List<Image> _basketSlots = new List<Image>();
         private Sprite _basketFullSp;
-        private Sprite _basketActiveSp;
-        private Sprite _basketGhostSp;
+        private Sprite _basketEmptySp;
 
         // Bottom Dock elements
         private RectTransform _toastRt;
@@ -164,8 +165,8 @@ namespace SortStreak.Modern
 
             // Cache basket state sprites
             _basketFullSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_basket_full");
-            _basketActiveSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_basket_active");
-            _basketGhostSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_basket_ghost");
+            _basketEmptySp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/Baskets/quota_basket_empty")
+                ?? GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_basket_ghost");
 
             // =========================================================================
             // 1. TOP HEADER (exact match to Play reference Image 1 + SafeArea notch clearance)
@@ -218,6 +219,7 @@ namespace SortStreak.Modern
             streakHlg.childForceExpandHeight = false;
 
             _flameIconImg = CreateChildIcon("FlameIcon", streakRow, Vector2.zero, new Vector2(40f, 46f));
+            _flameIconImg.gameObject.AddComponent<IconEntrance>();
             _streakText = CreateTmp("StreakText", streakRow, Vector2.zero, new Vector2(240f, 46f), "Streak 0", 33, TextAlignmentOptions.Left, InkWarmStreak, false);
             _streakText.enableAutoSizing = true;
             _streakText.fontSizeMin = 20f;
@@ -226,40 +228,89 @@ namespace SortStreak.Modern
             streakCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             ApplyHeaderPopStyle(_streakText, InkWarmStreak);
 
-            // Top-Right: Gold-rimmed cream Coin Pill + Clover Coin + Bold brown balance (clickable to open Shop mid-level!)
-            var coinPill = CreateAlignedPanel("CoinPill", topBar, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-26f, -16f), new Vector2(264f, 102f), out _coinPillImg);
-            _coinPillImg.raycastTarget = true;
-            coinPill.gameObject.AddComponent<Button>().onClick.AddListener(() => OnShopClicked?.Invoke());
-            coinPill.gameObject.AddComponent<CommonButtonMotion>();
-            _coinIconImg = CreateChildIcon("CoinIcon", coinPill, new Vector2(-74f, 2f), new Vector2(68f, 68f));
-            _coinsText = CreateTmp("CoinsText", coinPill, new Vector2(36f, 2f), new Vector2(146f, 58f), "300", 40, TextAlignmentOptions.Center, InkDarkBrown, false);
+            CreateCoinPill(topBar, () => OnShopClicked?.Invoke(), out _coinPillImg, out _coinIconImg, out _coinsText);
 
             // =========================================================================
             // 2. WOODEN IQ + BASKET QUOTA TRAY (relaxed vertical spacing with airy sky pocket!)
             // =========================================================================
-            // Native 3D play_quota_tray.png ratio is 947x233 (4.064:1) -> 1004x247 centered cleanly
-            var trayRt = CreateAlignedPanel("QuotaTray", topBar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -238f), new Vector2(1004f, 247f), out _quotaTrayImg);
-            _quotaTrayImg.raycastTarget = false;
+            var topCenter = new Vector2(0.5f, 1f);
+            var counter = CreateAlignedPanel("QuotaCounter", topBar, topCenter, topCenter,
+                new Vector2(0f, -ShelfBottom + 92f), new Vector2(188f, 92f), out var tab);
+            tab.sprite = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/coin_pill_cream");
+            tab.raycastTarget = false;
+            _quotaText = CreateTmp("QuotaText", counter, new Vector2(0f, -16f), new Vector2(170f, 50f),
+                "0/10", 34, TextAlignmentOptions.Center, InkDarkBrown, false);
 
-            // IQ scale header aligned directly above exact measured 3D trough edges & dividers with generous gap below Streak 0:
-            // trough left=-199, divider1=-65, divider2=+51, trough right=+187
-            var iqScaleRow = CreateRect("IqScaleRow", trayRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-260f, -2f), new Vector2(260f, 54f));
-            CreateTmp("Iq40", iqScaleRow, new Vector2(-182f, -3f), new Vector2(88f, 42f), "40", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
-            CreateTmp("Iq90", iqScaleRow, new Vector2(-62f, -3f), new Vector2(88f, 42f), "90", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
-            _iqBadgeImg = CreateChildIcon("IqBadge", iqScaleRow, new Vector2(52f, 2f), new Vector2(58f, 58f));
-            CreateTmp("Iq180", iqScaleRow, new Vector2(176f, -3f), new Vector2(96f, 42f), "180", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
+            var trayRt = CreateRect("QuotaTray", topBar, topCenter, topCenter,
+                new Vector2(-502f, -454f), new Vector2(502f, -232f));
+            _quotaTrayRt = trayRt;
+            var bottomCenter = new Vector2(0.5f, 0f);
+            var wood = GodotThemeCatalog.LoadResourceTexture("BotanicalArt/Sprites/quota_shelf_toptab");
+            if (wood != null)
+            {
+                // The 400x96 atlas has straight sides down to row 71. Extend those
+                // behind the ledge so no curved cutouts show at the two lower corners.
+                var backing = CreateAlignedPanel("ShelfBacking", trayRt, topCenter, topCenter,
+                    Vector2.zero, new Vector2(1004f, -17f), out var shelf);
+                backing.anchorMin = bottomCenter;
+                _shelfBack = Sprite.Create(wood, new Rect(0, 32, 400, 64), Vector2.one * 0.5f,
+                    100f, 0, SpriteMeshType.FullRect, new Vector4(168f, 0f, 168f, 44f));
+                shelf.sprite = _shelfBack;
+                shelf.type = Image.Type.Sliced;
+                shelf.pixelsPerUnitMultiplier = 0.60f;
+                shelf.raycastTarget = false;
 
-            // Pixel-exact recessed inner brown IQ trough in 3D play_quota_tray.png (947x233):
-            // Flush-fit to inner brown bevel walls: x=[284..652]/947 => [0.2999..0.6885], y_top=24..y_bot=52 => bottom-up [0.7740..0.8965]
-            var troughGo = new GameObject("IqTrough", typeof(RectTransform), typeof(RectMask2D));
-            troughGo.transform.SetParent(trayRt, false);
-            var troughRt = troughGo.GetComponent<RectTransform>();
-            troughRt.anchorMin = new Vector2(0.2999f, 0.7740f);
-            troughRt.anchorMax = new Vector2(0.6885f, 0.8965f);
-            troughRt.offsetMin = Vector2.zero;
-            troughRt.offsetMax = Vector2.zero;
+                // The outer edge of the panel starts 9 texels in, the ledge starts 4 in.
+                float inset = (9f - 4f) / shelf.pixelsPerUnitMultiplier;
+                CreateAlignedPanel("ShelfLedge", trayRt, bottomCenter, topCenter,
+                    new Vector2(0f, 24f), new Vector2(backing.rect.width - 2f * inset, 14f / shelf.pixelsPerUnitMultiplier), out var ledge);
+                _shelfLip = Sprite.Create(wood, new Rect(0, 0, 400, 14), Vector2.one * 0.5f,
+                    100f, 0, SpriteMeshType.FullRect, new Vector4(16f, 0f, 16f, 0f));
+                ledge.sprite = _shelfLip;
+                ledge.type = Image.Type.Sliced;
+                ledge.pixelsPerUnitMultiplier = shelf.pixelsPerUnitMultiplier;
+                ledge.raycastTarget = false;
+                var cast = ledge.gameObject.AddComponent<Shadow>();
+                cast.effectColor = new Color32(91, 54, 24, 52);
+                cast.effectDistance = new Vector2(0f, -9f);
+            }
 
-            // Glossy green rounded capsule fill inside IqTrough (9-sliced runtime sprite so BOTH ends stay round!)
+            var iqScaleRow = CreateRect("IqScaleRow", trayRt, topCenter, topCenter, new Vector2(-260f, 4f), new Vector2(260f, 60f));
+            const float halfWidth = 224f;
+            const float endLabel = halfWidth - 17f;
+            const float division = halfWidth / 3f;
+            CreateTmp("Iq40", iqScaleRow, new Vector2(-endLabel, -3f), new Vector2(88f, 42f), "40", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
+            CreateTmp("Iq90", iqScaleRow, new Vector2(-division, -3f), new Vector2(88f, 42f), "90", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
+            _iqBadgeImg = CreateChildIcon("IqBadge", iqScaleRow, new Vector2(division, 2f), new Vector2(58f, 58f));
+            _iqBadgeImg.gameObject.AddComponent<IconEntrance>();
+            CreateTmp("Iq180", iqScaleRow, new Vector2(endLabel, -3f), new Vector2(96f, 42f), "180", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
+
+            var gauge = CreateRect("IqTroughFrame", trayRt, topCenter, topCenter,
+                new Vector2(-halfWidth, -10f - IqFrameHeight), new Vector2(halfWidth, -10f));
+            var frame = GodotThemeCatalog.LoadResourceTexture("FruitSwipeArt/Sprites/UI/iq_bar_empty");
+            if (frame != null)
+            {
+                // Mirror the first 78 texels of the 222x56 gauge. Each half contains
+                // one divider at x=60 and a fixed-width rounded outer cap.
+                _iqFrame = Sprite.Create(frame, new Rect(0, 0, 78f, frame.height), Vector2.one * 0.5f,
+                    100f, 0, SpriteMeshType.FullRect, new Vector4(31f, 0f, 0f, 0f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var half = CreateAlignedPanel(side < 0 ? "IqTroughLeft" : "IqTroughRight", gauge,
+                        topCenter, topCenter, new Vector2(side * halfWidth * 0.5f, 0f),
+                        new Vector2(halfWidth, IqFrameHeight), out var img);
+                    half.localScale = new Vector3(-side, 1f, 1f);
+                    img.raycastTarget = false;
+                    img.sprite = _iqFrame;
+                    img.type = Image.Type.Sliced;
+                    img.pixelsPerUnitMultiplier = frame.height / IqFrameHeight;
+                }
+            }
+            float verticalInset = (IqFrameHeight - IqFillHeight) * 0.5f;
+            var troughRt = CreateRect("IqTrough", gauge, Vector2.zero, Vector2.one,
+                new Vector2(11f, verticalInset), new Vector2(-11f, -verticalInset));
+
+            // Preserve the end caps even at the smallest nonzero progress.
             var fillGo = new GameObject("QuotaFill", typeof(RectTransform), typeof(Image));
             fillGo.transform.SetParent(troughRt, false);
             var fillRt = fillGo.GetComponent<RectTransform>();
@@ -273,30 +324,21 @@ namespace SortStreak.Modern
             ApplySlicedIqFillSprite();
             _progressBlingMat = null;
 
-            // Middle Cream Tray holding dynamic horizontal row of woven baskets (full / active / ghost)
+            // Align the bottoms of the empty slots and baskets to the front edge.
             var rowGo = new GameObject("BasketsRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             rowGo.transform.SetParent(trayRt, false);
             _basketsRowRt = rowGo.GetComponent<RectTransform>();
-            _basketsRowRt.anchorMin = new Vector2(0.032f, 0.300f);
-            _basketsRowRt.anchorMax = new Vector2(0.968f, 0.715f);
-            _basketsRowRt.offsetMin = Vector2.zero;
-            _basketsRowRt.offsetMax = Vector2.zero;
+            _basketsRowRt.anchorMin = new Vector2(0.025f, 0f);
+            _basketsRowRt.anchorMax = new Vector2(0.975f, 1f);
+            _basketsRowRt.offsetMin = new Vector2(0f, 23f);
+            _basketsRowRt.offsetMax = new Vector2(0f, -10f - IqFrameHeight);
             var hlg = rowGo.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 6f;
             hlg.padding = new RectOffset(8, 8, 2, 2);
-            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childAlignment = TextAnchor.LowerCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = true;
-            hlg.childForceExpandHeight = true;
-
-            // Bottom Wooden Tab Counter: "1/10" (norm x=[0.405..0.595], y=[0.072..0.228])
-            _quotaText = CreateTmp("QuotaText", trayRt, Vector2.zero, Vector2.zero, "0/10", 30, TextAlignmentOptions.Center, InkDarkBrown, false);
-            var qrt = _quotaText.rectTransform;
-            qrt.anchorMin = new Vector2(0.405f, 0.072f);
-            qrt.anchorMax = new Vector2(0.595f, 0.228f);
-            qrt.offsetMin = Vector2.zero;
-            qrt.offsetMax = Vector2.zero;
+            hlg.childForceExpandHeight = false;
 
             // Rank Collect Bar tucked cleanly into open sky pocket BELOW CoinPill (-118) and ABOVE QuotaTray right wing (-224)
             // Zero overlap with BoardWoodenShelf or baskets on 9:16 portrait and all other aspect ratios!
@@ -338,14 +380,14 @@ namespace SortStreak.Modern
             _tutorialRt.gameObject.SetActive(false);
 
             // =========================================================================
-            // 3. CLEAN FLOATING BOOSTER DOCK (no wooden plank bg - pure bg_board_picnic.png!)
+            // 3. Floating booster dock above the reserved banner slot.
             // =========================================================================
             var dockRoot = CreateRect("BoosterDock", _root, new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 216f));
             _dockRootRt = dockRoot;
 
             // 4 Centered glossy gold-rimmed round booster buttons cleanly balanced in the dock zone (no text labels beneath!)
             float[] btnXs = { -354f, -118f, 118f, 354f };
-            float btnY = 108f;
+            float btnY = UiViewportMetrics.BoosterCenter;
 
             // 1. Undo button + dual-ring UndoGuideRipple
             var undoGo = CreateBoosterButton("BtnUndo", dockRoot, new Vector2(btnXs[0], btnY), "Undo", () => OnUndoClicked?.Invoke(), out _undoBtn, out _undoBadge, out _undoIcon, out _undoBadgeBg);
@@ -398,14 +440,6 @@ namespace SortStreak.Modern
             SetVisible(false);
         }
 
-        public void SetBannerOffset(float bannerHeightCanvasPx)
-        {
-            float clamped = Mathf.Max(0f, bannerHeightCanvasPx);
-            if (Mathf.Abs(clamped - _bannerHeightCanvasPx) < 0.5f) return;
-            _bannerHeightCanvasPx = clamped;
-            ApplySafeAreaLayout(true);
-        }
-
         private void ApplySafeAreaLayout(bool force = false)
         {
             if (_root == null) return;
@@ -415,8 +449,9 @@ namespace SortStreak.Modern
             _lastScreenSize = curScreen;
             _lastSafeArea = curSafe;
 
-            UiViewportMetrics.GetSafeInsets(_root, out _, out _, out float topSafe, out _, out _, out _);
-            float bottomPad = UiViewportMetrics.ComputeBottomDockPad(_root, _bannerHeightCanvasPx);
+            // Use the same expanded viewport as the board, even before CanvasScaler's first update.
+            UiViewportMetrics.GetSafeInsets(null, out _, out _, out float topSafe, out _, out _, out _);
+            float bottomPad = UiViewportMetrics.ComputeBottomDockPad(null);
             _lastBottomPad = bottomPad;
 
             if (_topBarRt != null)
@@ -435,6 +470,41 @@ namespace SortStreak.Modern
                 _toastRt.anchoredPosition = new Vector2(0f, 264f + bottomPad);
             if (_tutorialRt != null)
                 _tutorialRt.anchoredPosition = new Vector2(0f, 268f + bottomPad);
+        }
+
+        internal static RectTransform CreateCoinPill(Transform parent, Action openShop,
+            out Image background, out Image icon, out TMP_Text balance)
+        {
+            var pill = CreateAlignedPanel("CoinPill", parent, Vector2.one, Vector2.one,
+                new Vector2(-26f, -16f), new Vector2(264f, 102f), out background);
+            background.raycastTarget = openShop != null;
+            if (openShop != null)
+            {
+                pill.gameObject.AddComponent<Button>().onClick.AddListener(() => openShop());
+                pill.gameObject.AddComponent<CommonButtonMotion>();
+            }
+            const float contentOffsetX = 10f;
+            icon = CreateChildIcon("CoinIcon", pill, new Vector2(40f + contentOffsetX, 2f), new Vector2(72f, 72f));
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            balance = CreateTmp("CoinsText", pill, new Vector2(contentOffsetX, 2f), new Vector2(120f, 58f),
+                "0", 40, TextAlignmentOptions.Center, InkDarkBrown, false);
+            balance.textWrappingMode = TextWrappingModes.NoWrap;
+            balance.enableAutoSizing = true;
+            balance.fontSizeMin = 14f;
+            balance.fontSizeMax = 40f;
+            return pill;
+        }
+
+        internal static void ApplyCoinArt(Image background, Image icon, BoardVisualTheme theme)
+        {
+            GodotThemeCatalog.ApplySprite(background,
+                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_coin_pill")
+                ?? GodotThemeCatalog.GetThemeUiSprite(theme, "game_coin_pill_bg", "FruitSwipeArt/Sprites/UI/coin_pill_cream"),
+                Color.white, false);
+            GodotThemeCatalog.ApplySprite(icon,
+                GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/FruitHome/game_coin_icon")
+                ?? GodotThemeCatalog.GetThemeUiSprite(theme, "game_coin_icon", "FruitSwipeArt/Sprites/UI/coin"),
+                Color.white, true);
         }
 
         public void ApplyTheme(BoardVisualTheme theme)
@@ -457,24 +527,12 @@ namespace SortStreak.Modern
                 ?? GodotThemeCatalog.GetGodotSprite("common_btn_fire_yellow"),
                 Color.white, true);
 
-            GodotThemeCatalog.ApplySprite(_coinPillImg,
-                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_coin_pill")
-                ?? GodotThemeCatalog.GetThemeUiSprite(theme, "game_coin_pill_bg", "FruitSwipeArt/Sprites/UI/coin_pill_cream"),
-                Color.white, false);
-
-            GodotThemeCatalog.ApplySprite(_coinIconImg,
-                GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/FruitHome/game_coin_icon")
-                ?? GodotThemeCatalog.GetThemeUiSprite(theme, "game_coin_icon", "FruitSwipeArt/Sprites/UI/coin"),
-                Color.white, true);
+            ApplyCoinArt(_coinPillImg, _coinIconImg, theme);
 
             GodotThemeCatalog.ApplySprite(_iqBadgeImg,
                 GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_ic_iq")
                 ?? GodotThemeCatalog.GetGodotSprite("game_iq_badge"),
                 Color.white, true);
-
-            GodotThemeCatalog.ApplySprite(_quotaTrayImg,
-                GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_quota_tray"),
-                new Color(0.96f, 0.88f, 0.72f, 1f), false);
 
             ApplySlicedIqFillSprite();
 
@@ -532,25 +590,24 @@ namespace SortStreak.Modern
                 Color.white, true);
         }
 
+        public void PlayIconEntrance()
+        {
+            foreach (var icon in _root.GetComponentsInChildren<IconEntrance>())
+                icon.PlayEntrance();
+        }
+
         public void SetVisible(bool visible)
         {
             if (_root != null) _root.gameObject.SetActive(visible);
         }
 
-        public void Sync(BoardViewSnapshot snap)
+        public void SyncQuota(BoardViewSnapshot snap, int displayLimit)
         {
             if (_root == null || snap == null) return;
-            ApplySafeAreaLayout();
-
-            _levelTitle.text = string.IsNullOrEmpty(snap.HeaderTitle) ? GodotLocalization.TrFmt("LEVEL_NUM", snap.LevelId) : snap.HeaderTitle;
-            if (_streakText != null) _streakText.text = GodotLocalization.TrFmt("RANK_OPPONENT_STREAK", snap.WinStreak);
-            _coinsText.text = snap.Coins.ToString();
-
             int goal = Mathf.Max(1, snap.CupsGoal);
-            int collected = Mathf.Clamp(snap.CupsCollected, 0, goal);
+            int collected = Mathf.Clamp(snap.CupsCollected, 0, Mathf.Min(goal, displayLimit));
             _quotaText.text = $"{collected}/{goal}";
 
-            // IQ progress bar smoothly reflects both progress & live IQ (matches 40..90..180 scale!)
             float iqRatio = Mathf.Clamp01((snap.IqScore - 40f) / 140f);
             float cupRatio = (float)collected / goal;
             _targetQuotaFill = Mathf.Clamp01(Mathf.Lerp(Mathf.Max(0.16f, iqRatio * 0.45f), 1.0f, cupRatio));
@@ -561,6 +618,18 @@ namespace SortStreak.Modern
             }
 
             SyncBasketRow(collected, goal, snap.RankGiftSlotIndex, snap.RankCollectIcon, snap.HarvestedBasketColors, snap.SunColor);
+        }
+
+        public void Sync(BoardViewSnapshot snap, int displayLimit = int.MaxValue)
+        {
+            if (_root == null || snap == null) return;
+            ApplySafeAreaLayout();
+
+            _levelTitle.text = string.IsNullOrEmpty(snap.HeaderTitle) ? GodotLocalization.TrFmt("LEVEL_NUM", snap.LevelId) : snap.HeaderTitle;
+            if (_streakText != null) _streakText.text = GodotLocalization.TrFmt("RANK_OPPONENT_STREAK", snap.WinStreak);
+            _coinsText.text = snap.Coins.ToString();
+
+            SyncQuota(snap, displayLimit);
 
             // 1:1 Godot RankCollectBar: hidden offscreen during gameplay; slides in ONLY during RankCollectFlyStep on win!
             if (_rankCollectBarRt != null && !_rankBarPresenting)
@@ -625,7 +694,14 @@ namespace SortStreak.Modern
                 _basketSlots.Clear();
 
                 var hlg = _basketsRowRt.GetComponent<HorizontalLayoutGroup>();
-                if (hlg != null) hlg.spacing = slotCount >= 12 ? 2f : (slotCount >= 9 ? 5f : 10f);
+                hlg.spacing = slotCount >= 12 ? 5f : 8f;
+                float usableWidth = _basketsRowRt.rect.width - hlg.padding.horizontal - (slotCount - 1) * hlg.spacing;
+                float slotWidth = usableWidth / slotCount;
+                // Leave headroom for the collection pulse under the IQ bar.
+                float slotHeight = Mathf.Min(116f, slotWidth * 1.17f);
+                // Keep the ledge fixed. Allow 10 units above the handle for the 13% pulse.
+                float trayHeight = 10f + IqFrameHeight + 10f + slotHeight + hlg.padding.bottom + _basketsRowRt.offsetMin.y;
+                _quotaTrayRt.offsetMax = new Vector2(_quotaTrayRt.offsetMax.x, _quotaTrayRt.offsetMin.y + trayHeight);
 
                 for (int i = 0; i < slotCount; i++)
                 {
@@ -633,8 +709,15 @@ namespace SortStreak.Modern
                     bGo.transform.SetParent(_basketsRowRt, false);
                     var le = bGo.GetComponent<LayoutElement>();
                     le.flexibleWidth = 1f;
-                    le.preferredHeight = 82f;
+                    le.preferredHeight = slotHeight;
+                    le.minHeight = 0f;
+                    le.preferredWidth = 0f;
+                    le.minWidth = 0f;
                     var img = bGo.GetComponent<Image>();
+                    img.rectTransform.pivot = new Vector2(0.5f, 0f);
+                    var shadow = bGo.AddComponent<Shadow>();
+                    shadow.effectColor = new Color32(82, 55, 41, 35);
+                    shadow.effectDistance = new Vector2(2f, -3f);
                     img.preserveAspect = true;
                     img.raycastTarget = false;
                     _basketSlots.Add(img);
@@ -644,6 +727,12 @@ namespace SortStreak.Modern
             int filledCount = goal > slotCount
                 ? Mathf.RoundToInt((float)collected / goal * slotCount)
                 : collected;
+            // A second arrival can redirect the pulse before the previous basket settles.
+            if (filledCount != _lastBasketCollected && _lastBasketCollected > 0 && _lastBasketCollected <= _basketSlots.Count)
+            {
+                _basketSlots[_lastBasketCollected - 1].rectTransform.localScale = Vector3.one;
+                _quotaPunchTimer = 0f;
+            }
             int mappedGiftSlot = -1;
             if (rankGiftSlotIndex >= 0 && !string.IsNullOrEmpty(rankIcon))
             {
@@ -682,15 +771,10 @@ namespace SortStreak.Modern
                     }
                     img.color = Color.white;
                 }
-                else if (i == filledCount)
-                {
-                    img.sprite = _basketActiveSp ?? _basketGhostSp;
-                    img.color = Color.white;
-                }
                 else
                 {
-                    img.sprite = _basketGhostSp ?? _basketActiveSp;
-                    img.color = new Color(1f, 1f, 1f, 0.92f);
+                    img.sprite = _basketEmptySp;
+                    img.color = new Color32(255, 255, 255, 205);
                 }
             }
             _lastBasketCollected = filledCount;
@@ -706,7 +790,7 @@ namespace SortStreak.Modern
                 var img = _basketSlots[idx];
                 if (img != null)
                 {
-                    Vector3 wp = img.rectTransform.position;
+                    Vector3 wp = img.rectTransform.TransformPoint(img.rectTransform.rect.center);
                     return new Vector3(wp.x, wp.y, 0f);
                 }
             }
@@ -898,12 +982,20 @@ namespace SortStreak.Modern
             _rankCollectBarRt.anchoredPosition = new Vector2(_rankBarSlideOffset, -134f - topSafe);
         }
 
+        private void OnDestroy()
+        {
+            if (_shelfBack != null) Destroy(_shelfBack);
+            if (_shelfLip != null) Destroy(_shelfLip);
+            if (_iqFrame != null) Destroy(_iqFrame);
+            if (_slicedIqFillSp != null) Destroy(_slicedIqFillSp);
+        }
+
         private void ApplySlicedIqFillSprite()
         {
             if (_quotaFill == null) return;
             if (_slicedIqFillSp == null)
             {
-                var tex = GodotThemeCatalog.LoadResourceTexture(ArtPrefix + "play_iq_fill");
+                var tex = GodotThemeCatalog.LoadResourceTexture("FruitSwipeArt/Sprites/UI/coin_pill_cream");
                 if (tex != null)
                 {
                     float cap = Mathf.Min(tex.height * 0.49f, tex.width * 0.30f);
@@ -922,10 +1014,8 @@ namespace SortStreak.Modern
                 _quotaFill.sprite = _slicedIqFillSp;
                 _quotaFill.type = Image.Type.Sliced;
                 _quotaFill.fillCenter = true;
-                // Match 9-slice end-cap curvature 1:1 to trough height (247 * 0.1225 = 30.25 UI px) so ends are true semi-circles, never pointy!
-                float troughHeightPx = 247f * (0.8965f - 0.7740f);
-                _quotaFill.pixelsPerUnitMultiplier = _slicedIqFillSp.rect.height / Mathf.Max(12f, troughHeightPx);
-                _quotaFill.color = Color.white;
+                _quotaFill.pixelsPerUnitMultiplier = _slicedIqFillSp.rect.height / IqFillHeight;
+                _quotaFill.color = new Color32(255, 217, 53, 255);
             }
             else
             {
@@ -1096,7 +1186,7 @@ namespace SortStreak.Modern
             {
                 _quotaPunchTimer = Mathf.Max(0f, _quotaPunchTimer - dt);
                 float u = 1f - _quotaPunchTimer / 0.28f;
-                float s = 1f + 0.30f * Mathf.Sin(u * Mathf.PI);
+                float s = 1f + 0.13f * Mathf.Sin(u * Mathf.PI);
                 int idx = Mathf.Clamp(_lastBasketCollected - 1, 0, _basketSlots.Count - 1);
                 if (idx >= 0 && idx < _basketSlots.Count && _basketSlots[idx] != null)
                     _basketSlots[idx].rectTransform.localScale = Vector3.one * (_quotaPunchTimer > 0f ? s : 1f);

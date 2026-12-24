@@ -34,6 +34,7 @@ Shader "SortStreak/FlowerHintOutline"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.0
+            #pragma multi_compile_local _ ITEM_RIM
             #include "UnityCG.cginc"
 
             sampler2D _MainTex;
@@ -95,6 +96,23 @@ Shader "SortStreak/FlowerHintOutline"
                 float srcAlpha = texelCol.a;
 
                 float outlineMask = srcAlpha;
+                #if defined(ITEM_RIM)
+                // Eight taps for resting and moving items. Reserve the glow for hints.
+                float3 edgeRgb = texelCol.rgb;
+                [unroll]
+                for (int k = 0; k < 8; k++)
+                {
+                    float angle = TAU_VAL * k / 8.0;
+                    float2 uv = srcUv + float2(cos(angle), sin(angle)) * texel * _OutlineWidth;
+                    float4 sampleColor = tex2D(_MainTex, uv) * in_bounds(uv);
+                    if (sampleColor.a > outlineMask) edgeRgb = sampleColor.rgb;
+                    outlineMask = max(outlineMask, sampleColor.a);
+                }
+                // Special event sprites use their own edge color instead of the fruit palette.
+                float3 rim = lerp(edgeRgb * 0.62, _OutlineColor.rgb, _OutlineColor.a) * i.color.rgb;
+                float3 rgb = lerp(rim, baseRgb, srcAlpha / max(outlineMask, 0.00001));
+                return fixed4(rgb, outlineMask * i.color.a);
+                #else
                 float glowInnerMask = 0.0;
                 float glowOuterMask = 0.0;
                 float outerRadius = _OutlineWidth + _GlowWidth;
@@ -133,6 +151,7 @@ Shader "SortStreak/FlowerHintOutline"
 
                 float3 resRgb = premul / max(resAlpha, 0.00001);
                 return fixed4(resRgb, resAlpha * i.color.a);
+                #endif
             }
             ENDCG
         }

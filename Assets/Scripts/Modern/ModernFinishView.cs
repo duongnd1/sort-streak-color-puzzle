@@ -137,6 +137,7 @@ namespace SortStreak.Modern
         private bool _nextRequested;
         private bool _entranceDone;
         private Rect _lastSafeArea;
+        private float _lastBannerSlot;
         private Vector2 _lastScreenSize;
 
         public void Build(Transform canvasParent, Transform worldFxParent)
@@ -1027,11 +1028,14 @@ namespace SortStreak.Modern
             if (_root == null || _mainContainer == null) return;
             Vector2 curScreen = new Vector2(Screen.width, Screen.height);
             Rect curSafe = Screen.safeArea;
-            if (!force && curScreen == _lastScreenSize && curSafe == _lastSafeArea) return;
+            if (!force && curScreen == _lastScreenSize && curSafe == _lastSafeArea && _lastBannerSlot == UiViewportMetrics.BannerSlot) return;
+            _lastBannerSlot = UiViewportMetrics.BannerSlot;
             _lastScreenSize = curScreen;
             _lastSafeArea = curSafe;
 
             float fitScale = UiViewportMetrics.ComputeSafeFitScale(_root, 1020f, 1840f, 0.96f, out Vector2 centerOffset);
+            float nextY = UiViewportMetrics.BottomActionCenter - _root.rect.height * .5f;
+            centerOffset.y = nextY - _nextBtnRt.anchoredPosition.y * fitScale;
             _mainContainer.localScale = Vector3.one * fitScale;
             _mainContainer.anchoredPosition = centerOffset;
 

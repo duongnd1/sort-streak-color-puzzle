@@ -257,32 +257,67 @@ namespace SortStreak.Polish
     }
 
     /// <summary>
-    /// 1:1 port of Godot CommonBtn tactile press squash + button_click SFX + Light Haptic.
+    /// Stagger nearby icons once when their screen becomes visible.
     /// </summary>
-    public sealed class CommonButtonMotion : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    public class IconEntrance : MonoBehaviour
+    {
+        protected Vector3 RestScale;
+        protected bool Entering;
+        private float _elapsed;
+
+        protected virtual void OnEnable()
+        {
+            RestScale = transform.localScale;
+            PlayEntrance();
+        }
+
+        protected void OnDisable()
+        {
+            transform.localScale = RestScale;
+            Entering = false;
+        }
+
+        public void PlayEntrance()
+        {
+            _elapsed = -(transform.GetSiblingIndex() % 6) * .027f;
+            Entering = true;
+            transform.localScale = RestScale * .55f;
+        }
+
+        protected virtual void Update()
+        {
+            if (!Entering) return;
+            _elapsed += Mathf.Min(Time.unscaledDeltaTime, .05f);
+            float t = Mathf.Clamp01(_elapsed / .31f);
+            float u = t - 1f;
+            float scale = 1f + .45f * u * u * (2.9f * u + 1.9f);
+            transform.localScale = RestScale * scale;
+            Entering = t < 1f;
+        }
+    }
+
+    public sealed class CommonButtonMotion : IconEntrance, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
         public float pressedScale = 0.93f;
         public float animSpeed = 18f;
         public bool playSfx = true;
         public bool playHaptic = true;
 
-        private Vector3 _baseScale = Vector3.one;
         private Vector3 _targetScale = Vector3.one;
-        private bool _capturedBase;
 
-        private void OnEnable()
+        protected override void OnEnable()
         {
-            if (!_capturedBase)
-            {
-                _baseScale = transform.localScale;
-                _capturedBase = true;
-            }
-            _targetScale = _baseScale;
-            transform.localScale = _baseScale;
+            base.OnEnable();
+            _targetScale = RestScale;
         }
 
-        private void Update()
+        protected override void Update()
         {
+            if (Entering)
+            {
+                base.Update();
+                return;
+            }
             if ((transform.localScale - _targetScale).sqrMagnitude > 0.00001f)
             {
                 transform.localScale = Vector3.Lerp(transform.localScale, _targetScale, 1f - Mathf.Exp(-animSpeed * Time.unscaledDeltaTime));
@@ -291,19 +326,20 @@ namespace SortStreak.Polish
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            _targetScale = _baseScale * pressedScale;
+            Entering = false;
+            _targetScale = RestScale * pressedScale;
             if (playSfx) AudioService.Instance.PlaySfx("button_click");
             if (playHaptic) HapticService.Instance.Trigger(HapticEvent.Button);
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            _targetScale = _baseScale;
+            _targetScale = RestScale;
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
-            _targetScale = _baseScale;
+            _targetScale = RestScale;
         }
     }
 
