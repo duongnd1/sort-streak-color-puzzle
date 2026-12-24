@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.5] - 2026-12-24
+### Changed
+- **Original Fruit Streak Rope-Completion Celebration Assets (Atlas-Region Skinning, 100% Spine Timing & 120 FPS Preserved)**:
+  - **Combo & Praise Wordmarks** ([Combo_title03.png](Assets/GameArt/Spine/combo/Combo_title03.png), [Combo_confetti5.png](Assets/GameArt/Spine/combo_fullscreen/Combo_confetti5.png), [effect_combo_flower_clear.png](Assets/GameArt/Spine/effect_combo_flower_clear/effect_combo_flower_clear.png), [effect_smart_move.png](Assets/GameArt/Spine/effect_smart_move/effect_smart_move.png)): Redesigned all 11 celebratory wordmarks (`Nice!`, `Great!`, `Excellent!`, `Amazing!`, `Incredible!`, `Unstoppable!`, `Legendary!`, `Nice Link`, `Full Basket!` replacing `Full Bloom`, `Smart Move!`, `Perfect Match`) in a glossy 3D orchard-fruit candy style with warm cream-and-caramel sticker borders, refreshed glow/shadow layers, festive ribbons, and picnic confetti.
+  - **Zero Flower Motifs Remaining in Rope Clear FX**: Replaced all 5-petal flower icons across `Combo_title03`, `Combo_confetti5`, and `effect_combo_flower_clear` with juicy Fruit Streak orchard charms (strawberry, blueberry, orange, grape, pear, banana, orchard leaf, 3D gold star, 4-pt sparkle), and replaced all three 3×3 burst particle sheets ([petal_mint_atlas.png](Assets/GameArt/Effects/petal_mint_atlas.png), [petal_gold_atlas.png](Assets/GameArt/Effects/petal_gold_atlas.png), [petal_pink_lilac_atlas.png](Assets/GameArt/Effects/petal_pink_lilac_atlas.png)) with AI-generated 3D fluttering orchard leaves.
+  - **Empty Rope & Long Link Mascot/Props** ([empty_col_feedback.png](Assets/GameArt/Spine/empty_col_feedback/empty_col_feedback.png), [Horn_Flag.png](Assets/GameArt/Spine/long_link_horn_flag/Horn_Flag.png), [Rainbow.png](Assets/GameArt/Spine/long_link_rainbow/Rainbow.png), [Seed.png](Assets/GameArt/Spine/long_link_seed/Seed.png)): Replaced the empty-rope face & hat with an AI-generated juicy citrus sphere and striped picnic cone hat (`pma:true`, IoU-matched 19° orientation) plus warm peach-cream emerald-cuff gloves; refreshed the Long Link pennant flag (emerald-teal silk + gold trim), pastel rainbow + sunlit cream clouds, and apricot seed + AI twin-leaf sprout.
+
 ## [1.4.4] - 2026-12-23
 ### Added
 - **Per-Fruit Completed Baskets in QuotaTray** ([ModernBoardState.cs](Assets/Scripts/Modern/ModernBoardState.cs), [GameScreen.ModernBridge.cs](Assets/Scripts/GameScreen.ModernBridge.cs), [ModernHudView.cs](Assets/Scripts/Modern/ModernHudView.cs)):
