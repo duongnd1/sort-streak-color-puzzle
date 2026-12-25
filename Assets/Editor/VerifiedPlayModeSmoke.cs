@@ -98,7 +98,7 @@ namespace SortStreak
         {
             try
             {
-                screen = UnityEngine.Object.FindObjectOfType<GameScreen>();
+                screen = UnityEngine.Object.FindFirstObjectByType<GameScreen>();
                 if (screen == null) throw new InvalidOperationException("No GameScreen in Main.");
                 Invoke("StartVerifiedPreview", false, false);
                 Invoke("OpenPilotPicker");

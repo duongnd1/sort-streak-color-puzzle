@@ -28,7 +28,7 @@ namespace SortStreak.EditorTools
             Directory.CreateDirectory(OutputDir);
             EditorSceneManager.OpenScene(BuildFxShowcaseScene.ScenePath, OpenSceneMode.Single);
 
-            var ctrl = UnityEngine.Object.FindObjectOfType<FxShowcaseController>();
+            var ctrl = UnityEngine.Object.FindFirstObjectByType<FxShowcaseController>();
             if (ctrl == null)
             {
                 Debug.LogError("[FxCapture] FxShowcaseController missing in scene.");

@@ -29,20 +29,20 @@ namespace SortStreak.Ads
         private void StartMobileAds()
         {
             _startedAt = Time.realtimeSinceStartup;
-            if (GodotAdPolicy.ShouldSuppressAds) return;
 #if SORTSTREAK_FIREBASE_REMOTE_CONFIG && UNITY_ANDROID && !UNITY_EDITOR
             ReadRemoteConfig();
 #endif
             // All unit IDs are restricted to the sample publisher in AdMobTestConfig.
+            // Always initialize SDK even when No Ads is owned so opt-in Rewarded Ads remain available.
             MobileAds.Initialize(status => Main(() =>
             {
-                if (this == null || status == null || GodotAdPolicy.ShouldSuppressAds) return;
+                if (this == null || status == null) return;
                 _ready = true;
-                if (!_launchFinished && _ads.Open)
+                if (!_launchFinished && _ads.Open && !GodotAdPolicy.ShouldSuppressAds)
                 {
                     AppOpenAd.Load(_ads.OpenId, new AdRequest(), (ad, error) => Main(() =>
                     {
-                        if (this == null || _launchFinished || error != null || !_ads.Open) ad?.Destroy();
+                        if (this == null || _launchFinished || error != null || !_ads.Open || GodotAdPolicy.ShouldSuppressAds) ad?.Destroy();
                         else _open = ad;
                     }));
                 }
@@ -85,9 +85,12 @@ namespace SortStreak.Ads
         private IEnumerator MaintainAds()
         {
             var tick = new WaitForSecondsRealtime(1f);
-            while (!GodotAdPolicy.ShouldSuppressAds)
+            while (this != null && gameObject != null)
             {
                 float now = Time.realtimeSinceStartup;
+                bool suppressForced = GodotAdPolicy.ShouldSuppressAds;
+
+                // Opt-in Rewarded Ads stay available even when No Ads is owned.
                 if (!_showing && _ads.Reward && !_loadingReward && now >= _retryReward
                     && (Config == null || Config.enable_rewarded) && !RewardReady)
                 {
@@ -97,7 +100,7 @@ namespace SortStreak.Ads
                     RewardedAd.Load(_ads.RewardedId, new AdRequest(), (ad, error) => Main(() =>
                     {
                         _loadingReward = false;
-                        if (this == null || error != null || !_ads.Reward || GodotAdPolicy.ShouldSuppressAds)
+                        if (this == null || error != null || !_ads.Reward)
                         {
                             ad?.Destroy();
                             _retryReward = Time.realtimeSinceStartup + 30f;
@@ -106,29 +109,38 @@ namespace SortStreak.Ads
                         _reward = ad;
                     }));
                 }
-                if (!_showing && InterEnabled && !_loadingInter && now >= _retryInter
-                    && (_inter == null || !_inter.CanShowAd()))
+
+                if (suppressForced)
                 {
-                    _inter?.Destroy();
-                    _inter = null;
-                    _loadingInter = true;
-                    InterstitialAd.Load(_ads.InterstitialId, new AdRequest(), (ad, error) => Main(() =>
-                    {
-                        _loadingInter = false;
-                        if (this == null || error != null || !InterEnabled || GodotAdPolicy.ShouldSuppressAds)
-                        {
-                            ad?.Destroy();
-                            _retryInter = Time.realtimeSinceStartup + 30f;
-                            return;
-                        }
-                        _inter = ad;
-                    }));
+                    if (_banner != null || _activeBannerHeightCanvasPx > 0f) HideBanner();
+                    if (_inter != null) { _inter.Destroy(); _inter = null; }
+                    if (_open != null) { _open.Destroy(); _open = null; }
                 }
-                if (_bannerLevel > 0 && _banner == null) RefreshBanner();
+                else
+                {
+                    if (!_showing && InterEnabled && !_loadingInter && now >= _retryInter
+                        && (_inter == null || !_inter.CanShowAd()))
+                    {
+                        _inter?.Destroy();
+                        _inter = null;
+                        _loadingInter = true;
+                        InterstitialAd.Load(_ads.InterstitialId, new AdRequest(), (ad, error) => Main(() =>
+                        {
+                            _loadingInter = false;
+                            if (this == null || error != null || !InterEnabled || GodotAdPolicy.ShouldSuppressAds)
+                            {
+                                ad?.Destroy();
+                                _retryInter = Time.realtimeSinceStartup + 30f;
+                                return;
+                            }
+                            _inter = ad;
+                        }));
+                    }
+                    if (_bannerLevel > 0 && _banner == null) RefreshBanner();
+                }
+
                 yield return tick;
             }
-            HideBanner();
-            DisposeAds();
         }
 
         private void PresentReward(Action<bool> completed, Action onLateReward)

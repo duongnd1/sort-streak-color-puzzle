@@ -13,6 +13,7 @@ namespace SortStreak.Ads
     {
         public const string PosFinishAdReward = "finish_ad_reward";
         public const string PosSpecialChallenge = "special_challenge";
+        public const string PosKeepStreak = "keep_streak";
         public const string PosUndo = "undo";
         public const string PosHint = "hint";
         public const string PosRope = "rope";
@@ -95,7 +96,8 @@ namespace SortStreak.Ads
 
         public bool CheckRewardAvailable(string position, bool allowFallback = false)
         {
-            if (GodotAdPolicy.ShouldSuppressAds || (Config != null && !Config.enable_rewarded)) return false;
+            // No Ads only suppresses forced ads (banner, interstitial, app open); opt-in Rewarded Ads stay enabled.
+            if (Config != null && !Config.enable_rewarded) return false;
 #if USE_MOBILE_ADS
             return RewardReady;
 #elif (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR

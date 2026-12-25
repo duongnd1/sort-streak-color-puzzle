@@ -39,7 +39,7 @@ namespace SortStreak.Modern
         {
             if (uiCanvas != null) return;
 
-            if (FindObjectOfType<EventSystem>() == null)
+            if (FindFirstObjectByType<EventSystem>() == null)
             {
                 var es = new GameObject("ModernEventSystem");
                 es.transform.SetParent(transform, false);

@@ -106,8 +106,8 @@ namespace SortStreak.EditorTools
             // 1. Default Project Icon (shows in PlayerSettings & fallback on all platforms)
             PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { mainTex }, IconKind.Any);
 
-            // 2. Android Adaptive Icons (API 26+)
-            var adaptiveSlots = PlayerSettings.GetPlatformIcons(BuildTargetGroup.Android, AndroidPlatformIconKind.Adaptive);
+            // 2. Android Adaptive Icons (API 26+; replaces deprecated Round/Legacy slots in Unity 6)
+            var adaptiveSlots = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, AndroidPlatformIconKind.Adaptive);
             if (adaptiveSlots != null && adaptiveSlots.Length > 0)
             {
                 for (int i = 0; i < adaptiveSlots.Length; i++)
@@ -115,26 +115,11 @@ namespace SortStreak.EditorTools
                     // Layer 0 = Background, Layer 1 = Foreground (both use full-bleed padded icon so mask looks crisp!)
                     adaptiveSlots[i].SetTextures(adaptTex, adaptTex);
                 }
-                PlayerSettings.SetPlatformIcons(BuildTargetGroup.Android, AndroidPlatformIconKind.Adaptive, adaptiveSlots);
-            }
-
-            // 3. Android Round & Legacy Icons (API < 26 & launchers using round/legacy slots)
-            var roundSlots = PlayerSettings.GetPlatformIcons(BuildTargetGroup.Android, AndroidPlatformIconKind.Round);
-            if (roundSlots != null && roundSlots.Length > 0)
-            {
-                for (int i = 0; i < roundSlots.Length; i++) roundSlots[i].SetTexture(mainTex);
-                PlayerSettings.SetPlatformIcons(BuildTargetGroup.Android, AndroidPlatformIconKind.Round, roundSlots);
-            }
-
-            var legacySlots = PlayerSettings.GetPlatformIcons(BuildTargetGroup.Android, AndroidPlatformIconKind.Legacy);
-            if (legacySlots != null && legacySlots.Length > 0)
-            {
-                for (int i = 0; i < legacySlots.Length; i++) legacySlots[i].SetTexture(mainTex);
-                PlayerSettings.SetPlatformIcons(BuildTargetGroup.Android, AndroidPlatformIconKind.Legacy, legacySlots);
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, AndroidPlatformIconKind.Adaptive, adaptiveSlots);
             }
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"[AndroidApkBuilder] Applied Android Default + Adaptive + Round + Legacy icons from {MainIconPath}");
+            Debug.Log($"[AndroidApkBuilder] Applied Android Default + Adaptive icons from {MainIconPath}");
         }
 
         public static void ApplySplashScreen()
@@ -178,7 +163,7 @@ namespace SortStreak.EditorTools
                 AdsConfigSetup.EnsureConfigAssetExists();
                 PolishRegistryBuilder.RebuildRegistry();
 
-                // 2. Ensure official product name, strict Portrait lock, Release R8 Minify, Android APK target & Min SDK 24
+                // 2. Ensure official product name, strict Portrait lock, Release R8 Minify, Android APK target & Min SDK 25 (Unity 6 minimum)
                 PlayerSettings.productName = qaTestMode ? "Fruit Streak QA" : "Fruit Streak";
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
                 PlayerSettings.allowedAutorotateToPortrait = true;
@@ -186,8 +171,8 @@ namespace SortStreak.EditorTools
                 PlayerSettings.allowedAutorotateToLandscapeLeft = false;
                 PlayerSettings.allowedAutorotateToLandscapeRight = false;
                 PlayerSettings.Android.minifyRelease = true;
-                if (PlayerSettings.Android.minSdkVersion < AndroidSdkVersions.AndroidApiLevel24)
-                    PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+                if (PlayerSettings.Android.minSdkVersion < AndroidSdkVersions.AndroidApiLevel25)
+                    PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel25;
                 EditorUserBuildSettings.buildAppBundle = false;
                 if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 {

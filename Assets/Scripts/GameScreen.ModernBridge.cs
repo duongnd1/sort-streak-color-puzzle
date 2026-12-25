@@ -212,6 +212,7 @@ namespace SortStreak
                 SetModernPopup(ModernPopupKind.None);
                 ModernRestartBoard();
             };
+            modernShell.PopupsView.OnKeepStreakRestart += ModernRestartBoardKeepStreak;
             modernShell.PopupsView.OnDeadUndo += () =>
             {
                 SetModernPopup(ModernPopupKind.None);
@@ -763,10 +764,37 @@ namespace SortStreak
         public void ModernRestartBoard()
         {
             // Exact 1:1 Godot game_restart interstitial gate before resetting the board
-            GodotAdManager.Instance.ShowInterstitialGameRestart(Mathf.Max(1, CurrentLevelId), ExecuteModernRestartBoard);
+            GodotAdManager.Instance.ShowInterstitialGameRestart(Mathf.Max(1, CurrentLevelId), () => ExecuteModernRestartBoard(false));
         }
 
-        private void ExecuteModernRestartBoard()
+        private bool modernKeepStreakAdBusy;
+
+        public void ModernRestartBoardKeepStreak()
+        {
+            if (modernKeepStreakAdBusy) return;
+            var ads = GodotAdManager.Instance;
+            if (!ads.CheckRewardAvailable(GodotAdManager.PosKeepStreak, true))
+            {
+                AudioService.Instance.PlaySfx("move_rejected");
+                modernShell?.HudView?.ShowToast(GodotLocalization.Tr("JUICE_PROP_AD_NOT_READY_TOAST", "Ad not ready yet"));
+                return;
+            }
+            modernKeepStreakAdBusy = true;
+            ads.ShowRewarded(GodotAdManager.PosKeepStreak, earned =>
+            {
+                modernKeepStreakAdBusy = false;
+                if (!earned) return;
+                SetModernPopup(ModernPopupKind.None);
+                AudioService.Instance.PlaySfx("prop_reward_arrive");
+                ExecuteModernRestartBoard(true);
+                string keptMsg = GodotLocalization.IsVietnamese
+                    ? "Đã giữ chuỗi thắng!"
+                    : GodotLocalization.Tr("JUICE_KEEP_STREAK_DIALOG_KEEP", "Win Streak Kept!");
+                modernShell?.HudView?.ShowToast(keptMsg);
+            }, null);
+        }
+
+        private void ExecuteModernRestartBoard(bool keepStreak = false)
         {
             modernDeadPopupShown = false;
             modernForceBoardIntro = true;
@@ -777,9 +805,11 @@ namespace SortStreak
             verifiedSource = -1;
             verifiedCut = -1;
 
-            // 1:1 Godot BloomTowerResetStep on streak-breaking restart!
-            var resetReceipt = bloomTowerStore.ApplyReset(Mathf.Max(1, CurrentLevelId), false);
-            RestartCurrentVerifiedLevel();
+            // 1:1 Godot BloomTowerResetStep: only reset tower & win/rank streak when NOT keeping streak via ad!
+            BloomTowerReceipt resetReceipt = keepStreak
+                ? null
+                : bloomTowerStore.ApplyReset(Mathf.Max(1, CurrentLevelId), false);
+            RestartCurrentVerifiedLevel(keepStreak);
             bloomTowerWinAppliedForLevel = false;
             bloomTowerRound.Reset();
             var twAfterReset = bloomTowerStore.ActivateOrRefresh(Mathf.Max(1, CurrentLevelId), false);

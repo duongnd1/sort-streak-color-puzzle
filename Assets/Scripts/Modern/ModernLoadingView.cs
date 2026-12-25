@@ -219,7 +219,7 @@ namespace SortStreak.Modern
             // Localized Sleep Tip text ("Dành 30 phút chơi mỗi ngày sẽ giúp bạn có giấc ngủ ngon và sâu hơn")
             _tipText = CreateTmp("SleepTipText", cardRt, new Vector2(0f, -58f), new Vector2(850f, 108f),
                 GodotLocalization.LoadingSleepTip, 30, Color.white, true);
-            _tipText.enableWordWrapping = true;
+            _tipText.textWrappingMode = TextWrappingModes.Normal;
             _tipText.enableAutoSizing = true;
             _tipText.fontSizeMin = 21f;
             _tipText.fontSizeMax = 32f;

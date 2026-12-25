@@ -691,11 +691,11 @@ namespace SortStreak
                 Mathf.Max(1, verifiedOrder.Count), GetMaxBoardCapacity());
         }
 
-        private void RestartCurrentVerifiedLevel()
+        private void RestartCurrentVerifiedLevel(bool keepStreak = false)
         {
             if(saveFault) return;
             if(TestingLevel) { LoadTestLevel(CurrentLevelId);return; }
-            BreakRankStreak();
+            if(!keepStreak) BreakRankStreak();
             if(SpecialPlaying) LoadSpecial(true);
             else if (mainExpansionIndex >= 0) LoadCampaignBoard(mainExpansionIndex,true);
             else if (pilotIndex >= 0) LoadPilot(pilotIndex);

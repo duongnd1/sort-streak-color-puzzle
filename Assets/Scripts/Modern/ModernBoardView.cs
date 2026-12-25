@@ -1197,7 +1197,7 @@ namespace SortStreak.Modern
                     string[] firstLinks = { "first_link_perfect_match", "first_link_nice_link", "first_link_smart_move", "first_link_full_bloom" };
                     int pickIdx = UnityEngine.Random.Range(0, firstLinks.Length);
                     AudioService.Instance.PlaySfx(firstLinks[pickIdx]);
-                    SpawnTransientSpine("effect_combo_flower_clear", new Vector3(0f, 1.55f, 0f), 0.44f, 1.35f, 92,
+                    SpawnTransientSpine("effect_combo_flower_clear", new Vector3(0f, 1.55f, 0f), 0.66f, 1.35f, 92,
                         "combo_play", false, GodotFirstLinkSkins[pickIdx]);
                 }
 
@@ -1215,7 +1215,7 @@ namespace SortStreak.Modern
                 }
                 else if (FullJuiceEnabled && movedLen == 3 && ev.CupsCollected == 0)
                 {
-                    SpawnTransientSpine("effect_smart_move", new Vector3(0f, 1.35f, 0f), 0.46f, 1.35f, 90,
+                    SpawnTransientSpine("effect_smart_move", new Vector3(0f, 1.35f, 0f), 0.69f, 1.35f, 90,
                         "Animation", false, "Smart Move!");
                     AudioService.Instance.PlaySfx("smart_move");
                 }
@@ -1730,7 +1730,7 @@ namespace SortStreak.Modern
             subTmp.fontSize = 2.65f;
             subTmp.fontStyle = FontStyles.Bold;
             subTmp.alignment = TextAlignmentOptions.Center;
-            subTmp.enableWordWrapping = true;
+            subTmp.textWrappingMode = TextWrappingModes.Normal;
             subTmp.enableAutoSizing = true;
             subTmp.fontSizeMin = 1.8f;
             subTmp.fontSizeMax = 2.75f;
@@ -2537,14 +2537,14 @@ namespace SortStreak.Modern
                     AudioService.Instance.PlayComboSfx(ev.ComboStreak);
                     HapticService.Instance.TriggerCombo(ev.ComboStreak);
                     string comboSkin = GodotComboSkins[Mathf.Clamp(ev.ComboStreak - 2, 0, GodotComboSkins.Length - 1)];
-                    SpawnTransientSpine("Combo_title03", new Vector3(0f, 1.65f, 0f), 0.52f, 1.40f, 94, "Animation", false, comboSkin);
+                    SpawnTransientSpine("Combo_title03", new Vector3(0f, 1.65f, 0f), 0.78f, 1.40f, 94, "Animation", false, comboSkin);
                     if (FullJuiceEnabled && ev.ComboStreak >= 3)
                         SpawnTransientSpine("Combo_confetti5", Vector3.zero, 0.50f, 1.45f, 90, null, false);
                 }
                 else if (!_firstLinkPlayed && FullJuiceEnabled)
                 {
                     _firstLinkPlayed = true;
-                    SpawnTransientSpine("effect_combo_flower_clear", new Vector3(0f, 1.55f, 0f), 0.44f, 1.35f, 92,
+                    SpawnTransientSpine("effect_combo_flower_clear", new Vector3(0f, 1.55f, 0f), 0.66f, 1.35f, 92,
                         "combo_play", false, "fullbloom");
                     AudioService.Instance.PlaySfx("first_link_full_bloom");
                 }

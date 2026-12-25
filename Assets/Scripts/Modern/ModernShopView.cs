@@ -16,8 +16,7 @@ namespace SortStreak.Modern
     ///   1. SPECIAL: Remove Ads ($2.99 & $4.99), Starter Pack (-75%), Piggy Bank (3x), Orchard & Mega Chests.
     ///   2. COINS: 3-column grid (Daily Free, Ad Coin Bag with red counter badge, 6 Coin Packs with progressive AI coin piles, Ad Helper Box).
     ///   3. BOOSTERS: 3-column & featured Coin Booster Shop (Undo, Hint, +1 Rope, Helper Combo).
-    /// - Cozy wooden plank floor footer with Shop Stall icon + Restore Purchases button.
-    /// - Uses the shared bottom reserve and adapts to the device safe area.
+    /// - Full-screen scrollable layout adapting to the device safe area and bottom banner reserve.
     /// </summary>
     public sealed class ModernShopView : MonoBehaviour
     {
@@ -40,10 +39,9 @@ namespace SortStreak.Modern
         private RectTransform _awningRt;
         private RectTransform _headerControlsRt;
         private RectTransform _viewportRt;
-        private RectTransform _floorRt;
-        private RectTransform _floorContentRt;
         private ScrollRect _scroll;
         private RectTransform _content;
+        private VerticalLayoutGroup _contentVlg;
         private TMP_Text _balanceText;
         private TMP_Text _undoStock, _hintStock, _ropeStock;
         private RectTransform _coinPillRt;
@@ -68,9 +66,7 @@ namespace SortStreak.Modern
         private Sprite _btnGraySp;
         private Sprite _awningSp;
         private Sprite _wallStripesSp;
-        private Sprite _woodFloorSp;
         private Sprite _noAdsSp;
-        private Sprite _stallSp;
         private Sprite _sealPurpleSp;
         private Sprite _sealCoralSp;
         private Sprite _videoIconSp;
@@ -127,21 +123,21 @@ namespace SortStreak.Modern
             wallImg.raycastTarget = false;
 
             // === SCROLLABLE MARKET SHELVES (edge-to-edge full width on phones, centered cleanly on tablets) ===
-            _viewportRt = CreateRect("Viewport", _panel, Vector2.zero, Vector2.one, new Vector2(0f, 146f), new Vector2(0f, -242f));
+            _viewportRt = CreateRect("Viewport", _panel, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0f, -242f));
             var vpImg = _viewportRt.gameObject.AddComponent<Image>();
             vpImg.color = new Color(1f, 1f, 1f, 0.004f);
             _viewportRt.gameObject.AddComponent<RectMask2D>();
 
             _content = CreateRect("Content", _viewportRt, new Vector2(0f, 1f), new Vector2(1f, 1f), Vector2.zero, new Vector2(0f, 100f));
             _content.pivot = new Vector2(0.5f, 1f);
-            var vlg = _content.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(28, 28, 14, 28);
-            vlg.spacing = 20f;
-            vlg.childAlignment = TextAnchor.UpperCenter;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
+            _contentVlg = _content.gameObject.AddComponent<VerticalLayoutGroup>();
+            _contentVlg.padding = new RectOffset(28, 28, 14, 180);
+            _contentVlg.spacing = 20f;
+            _contentVlg.childAlignment = TextAnchor.UpperCenter;
+            _contentVlg.childControlWidth = true;
+            _contentVlg.childControlHeight = true;
+            _contentVlg.childForceExpandWidth = true;
+            _contentVlg.childForceExpandHeight = false;
             _content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             _scroll = _viewportRt.gameObject.AddComponent<ScrollRect>();
@@ -188,37 +184,6 @@ namespace SortStreak.Modern
             _coinPillRt.anchoredPosition = new Vector2(-34f, 0f);
             ModernHudView.ApplyCoinArt(cpBg, coinIcon, BoardVisualTheme.FruitSwipeArt);
 
-            // === BOTTOM COZY WOODEN PLANK FLOOR DOCK (100% edge-to-edge full width to screen bottom) ===
-            _floorRt = CreateRect("WoodFloorDock", _panel, new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 146f));
-            var floorImg = _floorRt.gameObject.AddComponent<Image>();
-            floorImg.sprite = _woodFloorSp;
-            floorImg.color = Color.white;
-            floorImg.raycastTarget = true;
-
-            _floorContentRt = CreateRect("FloorContent", _floorRt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-
-            // Left: Cute Shop Stall icon + "SHOP" label cleanly balanced inside left plank
-            CreateIcon("FloorStallIcon", _floorContentRt, new Vector2(-346f, 16f), new Vector2(96f, 96f), _stallSp);
-            var floorTitle = CreateTmp("FloorShopLbl", _floorContentRt, new Vector2(-346f, -46f), new Vector2(220f, 34f), "SHOP", 24, TextAlignmentOptions.Center, Color.white, OutlineStyle.Brown);
-            floorTitle.fontStyle = FontStyles.Bold;
-
-            // Right-Center: Gently-rounded rectangular gold Restore button + caption cleanly balanced over center & right planks
-            var restoreBtn = CreatePillButton(_floorContentRt, new Vector2(148f, 14f), new Vector2(460f, 66f), _btnGoldSp, OutlineStyle.Gold, out _, out var restoreLbl);
-            restoreBtn.onClick.AddListener(() => ShopManager.Instance.RestorePurchases((ok, msg) => ShowToast(msg, ok)));
-            var modeNote = CreateTmp("ModeNote", _floorContentRt, new Vector2(148f, -44f), new Vector2(580f, 32f), "", 19, TextAlignmentOptions.Center, new Color32(255, 236, 200, 235), OutlineStyle.None);
-            modeNote.enableAutoSizing = true; modeNote.fontSizeMin = 14f; modeNote.fontSizeMax = 19f;
-
-            _refreshCallbacks.Add(() =>
-            {
-                bool vi = GodotLocalization.IsVietnamese;
-                floorTitle.text = vi ? "CỬA HÀNG" : "SHOP";
-                restoreLbl.text = vi ? "Khôi phục giao dịch" : "Restore Purchases";
-                bool sim = ShopManager.Instance.Billing == null || ShopManager.Instance.Billing.IsSimulated;
-                modeNote.text = sim
-                    ? (vi ? "Chế độ test IAP mô phỏng (chưa trừ tiền thật)" : "Simulated IAP mode (no real charges)")
-                    : (vi ? "Thanh toán an toàn qua Google Play" : "Secured by Google Play Billing");
-            });
-
             // Floating Toast pill below awning
             _toastRt = CreateRect("ShopToast", _panel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -248f), new Vector2(840f, 60f));
             _toastRt.pivot = new Vector2(0.5f, 1f);
@@ -247,9 +212,7 @@ namespace SortStreak.Modern
 
             _awningSp = LoadRawShopSprite("shop_awning_header");
             _wallStripesSp = LoadRawShopSprite("shop_wall_stripes");
-            _woodFloorSp = LoadRawShopSprite("shop_wood_floor");
             _noAdsSp = LoadRawShopSprite("shop_no_ads");
-            _stallSp = LoadRawShopSprite("shop_stall_icon");
             _sealPurpleSp = LoadRawShopSprite("shop_seal_purple");
             _sealCoralSp = LoadRawShopSprite("shop_seal_coral");
             _videoIconSp = LoadRawShopSprite("shop_video_icon");
@@ -358,21 +321,21 @@ namespace SortStreak.Modern
         private void BuildWideNoAdsCard(ShopItemDef item, bool isPlus)
         {
             if (item == null) return;
-            var card = CreateWoodFrameCard(_content, "Card_" + item.id, isPlus ? 228f : 214f);
+            var card = CreateWoodFrameCard(_content, "Card_" + item.id, isPlus ? 264f : 252f);
 
             // Big iconic red NO AD sign on left (1:1 reference image!)
-            CreateIcon("NoAdSign", card, new Vector2(-268f, 0f), new Vector2(168f, 168f), _noAdsSp);
+            CreateIcon("NoAdSign", card, new Vector2(-268f, 4f), new Vector2(168f, 168f), _noAdsSp);
             if (isPlus)
-                CreateIcon("PlusBonus", card, new Vector2(-174f, -40f), new Vector2(80f, 80f), LoadHomeSprite("chest"));
+                CreateIcon("PlusBonus", card, new Vector2(-174f, -38f), new Vector2(80f, 80f), LoadHomeSprite("chest"));
 
-            var title = CreateTmp("Title", card, new Vector2(106f, 54f), new Vector2(460f, 44f), "", 33, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+            var title = CreateTmp("Title", card, new Vector2(106f, 72f), new Vector2(460f, 44f), "", 33, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             title.fontStyle = FontStyles.Bold;
             title.enableAutoSizing = true; title.fontSizeMin = 22f; title.fontSizeMax = 33f;
 
-            var desc = CreateTmp("Desc", card, new Vector2(106f, 10f), new Vector2(460f, 38f), "", 23, TextAlignmentOptions.Center, InkWarmBody, OutlineStyle.None);
+            var desc = CreateTmp("Desc", card, new Vector2(106f, 22f), new Vector2(460f, 36f), "", 23, TextAlignmentOptions.Center, InkWarmBody, OutlineStyle.None);
             desc.enableAutoSizing = true; desc.fontSizeMin = 16f; desc.fontSizeMax = 23f;
 
-            var btn = CreatePillButton(card, new Vector2(106f, -52f), new Vector2(292f, 68f), _btnGreenSp, OutlineStyle.Green, out var btnImg, out var btnTxt);
+            var btn = CreatePillButton(card, new Vector2(106f, -54f), new Vector2(296f, 68f), _btnGreenSp, OutlineStyle.Green, out var btnImg, out var btnTxt);
             btn.onClick.AddListener(() => OnBuyClicked(item.id));
 
             TMP_Text sealTxt = null;
@@ -404,19 +367,19 @@ namespace SortStreak.Modern
         private void BuildStarterPackCard(ShopItemDef item)
         {
             if (item == null) return;
-            var card = CreateWoodFrameCard(_content, "Card_Starter", 218f);
+            var card = CreateWoodFrameCard(_content, "Card_Starter", 252f);
             _starterCardGo = card.gameObject;
 
-            CreateIcon("ChestIcon", card, new Vector2(-274f, 0f), new Vector2(154f, 154f), LoadHomeSprite("chest"));
+            CreateIcon("ChestIcon", card, new Vector2(-274f, 4f), new Vector2(158f, 158f), LoadHomeSprite("chest"));
             CreateCornerSeal(card, _sealCoralSp, out var sealTxt, 88f);
 
-            var title = CreateTmp("Title", card, new Vector2(84f, 56f), new Vector2(480f, 44f), "", 33, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+            var title = CreateTmp("Title", card, new Vector2(84f, 72f), new Vector2(480f, 44f), "", 33, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             title.fontStyle = FontStyles.Bold;
-            var contents = CreateTmp("Contents", card, new Vector2(84f, 10f), new Vector2(480f, 38f), "", 24, TextAlignmentOptions.Center, new Color32(174, 78, 16, 255), OutlineStyle.None);
+            var contents = CreateTmp("Contents", card, new Vector2(84f, 22f), new Vector2(480f, 36f), "", 24, TextAlignmentOptions.Center, new Color32(174, 78, 16, 255), OutlineStyle.None);
             contents.fontStyle = FontStyles.Bold;
             contents.enableAutoSizing = true; contents.fontSizeMin = 17f; contents.fontSizeMax = 24f;
 
-            var btn = CreatePillButton(card, new Vector2(84f, -52f), new Vector2(292f, 68f), _btnGreenSp, OutlineStyle.Green, out _, out var btnTxt);
+            var btn = CreatePillButton(card, new Vector2(84f, -54f), new Vector2(296f, 68f), _btnGreenSp, OutlineStyle.Green, out _, out var btnTxt);
             btn.onClick.AddListener(() => OnBuyClicked(item.id));
 
             _refreshCallbacks.Add(() =>
@@ -438,18 +401,18 @@ namespace SortStreak.Modern
         private void BuildPiggyBankCard(ShopItemDef item)
         {
             if (item == null) return;
-            var card = CreateWoodFrameCard(_content, "Card_Piggy", 236f);
+            var card = CreateWoodFrameCard(_content, "Card_Piggy", 296f);
 
-            CreateIcon("PiggyIcon", card, new Vector2(-274f, -6f), new Vector2(154f, 154f), LoadHomeSprite("piggy"));
+            CreateIcon("PiggyIcon", card, new Vector2(-274f, -6f), new Vector2(162f, 162f), LoadHomeSprite("piggy"));
             CreateCornerSeal(card, _sealCoralSp, out var sealTxt, 88f);
 
-            var title = CreateTmp("Title", card, new Vector2(82f, 66f), new Vector2(460f, 42f), "", 32, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+            var title = CreateTmp("Title", card, new Vector2(82f, 96f), new Vector2(460f, 42f), "", 32, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             title.fontStyle = FontStyles.Bold;
-            var desc = CreateTmp("Desc", card, new Vector2(82f, 30f), new Vector2(470f, 32f), "", 20, TextAlignmentOptions.Center, InkWarmBody, OutlineStyle.None);
+            var desc = CreateTmp("Desc", card, new Vector2(82f, 52f), new Vector2(470f, 32f), "", 20, TextAlignmentOptions.Center, InkWarmBody, OutlineStyle.None);
             desc.enableAutoSizing = true; desc.fontSizeMin = 15f; desc.fontSizeMax = 20f;
 
             // Cozy wood-rimmed fill progress bar
-            var barBgRt = CreateRect("PiggyBarBg", card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(82f, -8f), new Vector2(420f, 36f));
+            var barBgRt = CreateRect("PiggyBarBg", card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(82f, 4f), new Vector2(420f, 38f));
             var barBg = barBgRt.gameObject.AddComponent<Image>();
             barBg.sprite = _roundedSp;
             barBg.type = Image.Type.Sliced;
@@ -464,12 +427,12 @@ namespace SortStreak.Modern
             var barTxt = CreateTmp("PiggyVal", barBgRt, Vector2.zero, new Vector2(400f, 32f), "0 / 3,000", 21, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             barTxt.fontStyle = FontStyles.Bold;
 
-            var btn = CreatePillButton(card, new Vector2(82f, -64f), new Vector2(292f, 64f), _btnGoldSp, OutlineStyle.Gold, out var btnImg, out var btnTxt);
+            var btn = CreatePillButton(card, new Vector2(82f, -72f), new Vector2(296f, 68f), _btnGoldSp, OutlineStyle.Gold, out var btnImg, out var btnTxt);
             btn.onClick.AddListener(() => OnBuyClicked(item.id));
 
 #if UNITY_EDITOR || SORTSTREAK_QA_TEST
             // Tucked neatly in top-left corner away from the Piggy Bank artwork
-            var qaBtn = CreatePillButton(card, new Vector2(-346f, 82f), new Vector2(126f, 36f), _btnGoldSp, OutlineStyle.Gold, out _, out var qaLbl);
+            var qaBtn = CreatePillButton(card, new Vector2(-346f, 108f), new Vector2(126f, 36f), _btnGoldSp, OutlineStyle.Gold, out _, out var qaLbl);
             qaLbl.fontSize = 17f;
             qaLbl.text = "QA +3000";
             qaBtn.onClick.AddListener(() =>
@@ -762,12 +725,10 @@ namespace SortStreak.Modern
             float pxToCanvas = _lastRootSize.y / Mathf.Max(1f, Screen.height);
             float topSafe = Mathf.Max(0f, (Screen.height - _lastSafeArea.yMax) * pxToCanvas);
             _lastBannerSlot = UiViewportMetrics.BannerSlot;
-            // Restore sits 14 units above the center of the 146-unit footer.
-            float botSafe = UiViewportMetrics.BottomActionCenter - (146f * .5f + 14f);
+            float botPad = UiViewportMetrics.ComputeBottomDockPad(_root) + 28f;
 
-            // Expand awning smoothly over notch & wood floor over OS gesture bar (100% edge-to-edge full screen!)
+            // Expand awning smoothly over notch (100% edge-to-edge full screen)
             float awningH = 242f + topSafe;
-            float floorH = 146f + botSafe;
 
             if (_awningRt != null)
             {
@@ -779,23 +740,22 @@ namespace SortStreak.Modern
                 _headerControlsRt.offsetMax = new Vector2(0f, -topSafe);
                 _headerControlsRt.offsetMin = new Vector2(0f, -(topSafe + 152f));
             }
-            if (_floorRt != null)
-            {
-                _floorRt.offsetMin = Vector2.zero;
-                _floorRt.offsetMax = new Vector2(0f, floorH);
-            }
-            if (_floorContentRt != null)
-            {
-                _floorContentRt.offsetMin = new Vector2(0f, botSafe);
-                _floorContentRt.offsetMax = Vector2.zero;
-            }
 
-            // On wide tablets, keep cards cleanly centered within max 1080px column while wall/awning/floor span 100% full width
+            // On wide tablets, keep cards cleanly centered within max 1080px column while wall/awning span 100% full width
             float sidePad = Mathf.Max(0f, (_lastRootSize.x - 1080f) * 0.5f);
             if (_viewportRt != null)
             {
-                _viewportRt.offsetMin = new Vector2(sidePad, floorH);
+                _viewportRt.offsetMin = new Vector2(sidePad, 0f);
                 _viewportRt.offsetMax = new Vector2(-sidePad, -awningH);
+            }
+            if (_contentVlg != null)
+            {
+                int newBottomPad = Mathf.RoundToInt(botPad);
+                if (_contentVlg.padding.bottom != newBottomPad)
+                {
+                    _contentVlg.padding.bottom = newBottomPad;
+                    LayoutRebuilder.MarkLayoutForRebuild(_content);
+                }
             }
             if (_toastRt != null)
             {
@@ -885,7 +845,7 @@ namespace SortStreak.Modern
             im.raycastTarget = false;
             txt = CreateTmp("SealTxt", rt, Vector2.zero, new Vector2(size * 0.78f, size * 0.58f), "", 18, TextAlignmentOptions.Center, Color.white, OutlineStyle.Brown);
             txt.fontStyle = FontStyles.Bold;
-            txt.enableWordWrapping = true;
+            txt.textWrappingMode = TextWrappingModes.Normal;
             txt.enableAutoSizing = true; txt.fontSizeMin = 11f; txt.fontSizeMax = 18f;
         }
 

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
@@ -60,7 +61,7 @@ namespace SortStreak
         {
             CampaignRegressionTests.Validate();
             Directory.CreateDirectory("Builds");
-            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             string outPath = Path.GetFullPath("Builds/SortStreak_RankCollect_Test.apk");
             var options = new BuildPlayerOptions
@@ -89,7 +90,7 @@ namespace SortStreak
             Directory.CreateDirectory(outDir);
             if (!EditorApplication.isPlaying)
                 EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
-            var gs = UnityEngine.Object.FindObjectOfType<GameScreen>();
+            var gs = UnityEngine.Object.FindFirstObjectByType<GameScreen>();
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(GameScreen).GetMethod("ClearArtCaches", flags)?.Invoke(gs, null);
             typeof(GameScreen).GetField("apkArtLoaded", flags)?.SetValue(gs, false);
@@ -337,7 +338,7 @@ namespace SortStreak
                 return;
 
             captureStep++;
-            var gs = UnityEngine.Object.FindObjectOfType<GameScreen>();
+            var gs = UnityEngine.Object.FindFirstObjectByType<GameScreen>();
             if (gs == null) return;
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
             const int W = 720;
