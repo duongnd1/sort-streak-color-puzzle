@@ -88,6 +88,8 @@ namespace SortStreak.Modern
             // 2. uGUI Views (in exact z-order: Home -> HUD -> Rank -> Finish -> Popups)
             HomeView = gameObject.AddComponent<ModernHomeView>();
             HomeView.Build(uiCanvas.transform, worldFxRoot);
+            HomeView.CanFlipScene = () => ActiveScreen == ModernScreenKind.Home &&
+                !LoadingView.IsVisible && !PopupsView.IsVisible && !ShopView.IsOpen && !TowerView.IsVisible;
 
             HudView = gameObject.AddComponent<ModernHudView>();
             HudView.Build(uiCanvas.transform);
@@ -124,6 +126,9 @@ namespace SortStreak.Modern
 
         private void Update()
         {
+            // The first board is created behind the splash and app-open ad.
+            HudView?.TickFirstLesson(ActiveScreen == ModernScreenKind.Board &&
+                LoadingView != null && !LoadingView.IsVisible && !PopupsView.IsVisible);
             if (_canvasScaler != null && (Screen.width != _lastScreenW || Screen.height != _lastScreenH))
             {
                 _lastScreenW = Screen.width;

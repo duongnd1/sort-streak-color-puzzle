@@ -121,9 +121,10 @@ namespace SortStreak
                 if(id>200)
                 {
                     int k=CampaignGenerator.Kind(id);
-                    tag=id%20==9?"Sunlight":k==4?"Boss":k==3?"Hard":k==2?"Frozen":k==1?"Mystery":"";
+                    tag=id%20==9?"Sunlight":k==2?"Frozen":k==1?"Mystery":"";
                     ice=k==2;
                 }
+                if (tag=="") tag=UiText.DifficultyLabel(LevelIntro.CampaignTier(id));
                 var face=tag==""?new Color32(255,255,255,255):ice?new Color32(187,235,255,255):new Color32(255,227,137,255);
                 Surface(r,id==testId?Leaf:Biscuit,face,12);
                 Text(new Rect(r.x,r.y,r.width,r.height-(tag==""?0:12)),id.ToString(),20,BarkInk,true,TextAnchor.MiddleCenter);

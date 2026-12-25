@@ -14,7 +14,6 @@ namespace SortStreak.Modern
     /// - Exact Godot PopupMotion (0.25s QuadOut appear, 0.28s QuadIn disappear) with safe coroutine cancellation
     /// - Settings (SFX, Music, Haptics, Theme Godot Flower vs FruitSwipeArt, Full-Juice toggle)
     /// - ConfirmRestart / KeepStreak
-    /// - GameDeadToast (Undo / +Rope / Restart)
     /// - Special Challenge (Box_kk_merged Chest Spine + BannerClothWave + Play Special Level / Claim Chest Reward)
     /// - Daily First-Win Check-In (REAL 7-Day Calendar Grid with checkmarks, coins/rope vouchers & live claim)
     /// - World Story Album (REAL 8-Chapter Painting Gallery + Full-Size Preview).
@@ -22,11 +21,9 @@ namespace SortStreak.Modern
     public sealed class ModernPopupsView : MonoBehaviour
     {
         public event Action OnClosePopup;
-        public event Action OnRequestRestart;
+        public event Action<int> OnClaimSceneGift;
         public event Action OnConfirmRestart;
         public event Action OnKeepStreakRestart;
-        public event Action OnDeadUndo;
-        public event Action OnDeadAddRope;
         public event Action OnPlaySpecialChallenge;
         public event Action OnClaimSpecial;
         public event Action OnClaimSpecialDouble;
@@ -41,6 +38,7 @@ namespace SortStreak.Modern
         public event Action<string> OnLanguageChanged;
 
         private RectTransform _scrimRoot;
+        public bool IsVisible => _scrimRoot && _scrimRoot.gameObject.activeInHierarchy;
         private CanvasGroup _scrimGroup;
         private RectTransform _modalCard;
         private Image _modalCardImg;
@@ -62,7 +60,6 @@ namespace SortStreak.Modern
         private float _cardFitScale = 1f;
         private Rect _lastSafeArea;
         private Vector2 _lastScreenSize;
-        private RectTransform _deadMascotRt;
         private CurveTextTMP _titleCurve;
         private NativeAdSlotView _nativeAdSlot;
         private static Material _cachedOutlineMat;
@@ -191,7 +188,6 @@ namespace SortStreak.Modern
 
             ApplyTheme(currentTheme);
             _activeKind = kind;
-            _deadMascotRt = null;
             ClearChildren(_contentRoot);
             ClearChildren(_buttonsRoot);
             ClearChildren(_spineMount);
@@ -239,14 +235,16 @@ namespace SortStreak.Modern
             {
                 case ModernPopupKind.Settings:
                     BuildSettingsPopup(home, board, currentTheme, fullJuice);
+                    if (isReopeningSame)
+                    {
+                        // Switching language pages replaces buttons inside an already visible popup.
+                        foreach (var motion in _modalCard.GetComponentsInChildren<CommonButtonMotion>())
+                            motion.FinishEntrance();
+                    }
                     break;
                 case ModernPopupKind.ConfirmRestart:
                 case ModernPopupKind.KeepStreak:
                     BuildRestartPopup(board?.RestartStreakAtRisk ?? 0);
-                    break;
-
-                case ModernPopupKind.GameDeadToast:
-                    BuildNoMovesLeftPopup();
                     break;
 
                 case ModernPopupKind.SpecialChallenge:
@@ -259,6 +257,9 @@ namespace SortStreak.Modern
 
                 case ModernPopupKind.StoryAlbum:
                     BuildStoryAlbumGallery(home, currentTheme, fullJuice);
+                    break;
+                case ModernPopupKind.SceneComplete:
+                    BuildSceneComplete(home);
                     break;
 
                 case ModernPopupKind.PropUnlock:
@@ -391,20 +392,15 @@ namespace SortStreak.Modern
 
             _contentRoot.anchoredPosition = new Vector2(0f, 152f);
             _contentRoot.sizeDelta = new Vector2(720f, 180f);
-            bool music = AudioService.Instance.MusicEnabled;
-            bool sound = AudioService.Instance.SfxEnabled;
-            bool vibrate = HapticService.Instance.Enabled;
-            void Toggle(Action<bool> change, bool current)
-            {
-                change?.Invoke(!current);
-                Show(ModernPopupKind.Settings, home, board, currentTheme, fullJuice);
-            }
-            AddSettingsToggle(-236f, "FruitSwipeArt/Sprites/UI/ic_music",
-                GodotLocalization.Tr("SETTINGS_MUSIC", "Music"), music, () => Toggle(OnToggleMusic, music));
-            AddSettingsToggle(0f, SettingsArt + (sound ? "ic_sounds_on" : "ic_sounds_off"),
-                GodotLocalization.Tr("SETTINGS_SOUND", "Sound"), sound, () => Toggle(OnToggleSfx, sound));
-            AddSettingsToggle(236f, SettingsArt + (vibrate ? "ic_vibration_on" : "ic_vibration_off"),
-                GodotLocalization.Tr("SETTINGS_VIBRATION", "Vibrate"), vibrate, () => Toggle(OnToggleHaptics, vibrate));
+            AddSettingsToggle(-236f, GodotLocalization.Tr("SETTINGS_MUSIC", "Music"),
+                () => AudioService.Instance.MusicEnabled, value => OnToggleMusic?.Invoke(value),
+                "FruitSwipeArt/Sprites/UI/ic_music");
+            AddSettingsToggle(0f, GodotLocalization.Tr("SETTINGS_SOUND", "Sound"),
+                () => AudioService.Instance.SfxEnabled, value => OnToggleSfx?.Invoke(value),
+                SettingsArt + "ic_sounds_on", SettingsArt + "ic_sounds_off");
+            AddSettingsToggle(236f, GodotLocalization.Tr("SETTINGS_VIBRATION", "Vibrate"),
+                () => HapticService.Instance.Enabled, value => OnToggleHaptics?.Invoke(value),
+                SettingsArt + "ic_vibration_on", SettingsArt + "ic_vibration_off");
 
             _buttonsRoot.anchoredPosition = new Vector2(0f, -182f);
             _buttonsRoot.sizeDelta = new Vector2(SettingsButtonWidth, SettingsButtonHeight * 2f + SettingsButtonGap);
@@ -420,7 +416,8 @@ namespace SortStreak.Modern
                 SettingsGreen, () => OnClosePopup?.Invoke());
         }
 
-        private void AddSettingsToggle(float x, string iconPath, string label, bool isOn, Action onClick)
+        private void AddSettingsToggle(float x, string label, Func<bool> read, Action<bool> change,
+            string onIcon, string offIcon = null)
         {
             var go = new GameObject("SettingsToggle_" + label, typeof(RectTransform), typeof(Image),
                 typeof(Button), typeof(CommonButtonMotion));
@@ -428,17 +425,29 @@ namespace SortStreak.Modern
             rt.SetParent(_contentRoot, false);
             rt.anchoredPosition = new Vector2(x, 0f);
             rt.sizeDelta = new Vector2(176f, 184f);
-            var circle = isOn ? "common_btn_cricle_green" : "common_btn_cricle_grey";
-            GodotThemeCatalog.ApplySprite(go.GetComponent<Image>(),
-                GodotThemeCatalog.LoadResourceSprite(SettingsArt + circle), Color.white, true);
-            go.GetComponent<Button>().onClick.AddListener(() => onClick?.Invoke());
+            var background = go.GetComponent<Image>();
 
             var icon = new GameObject("Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             icon.rectTransform.SetParent(rt, false);
             icon.rectTransform.sizeDelta = new Vector2(92f, 92f);
             icon.rectTransform.anchoredPosition = new Vector2(0f, 2f);
             icon.raycastTarget = false;
-            GodotThemeCatalog.ApplySprite(icon, GodotThemeCatalog.LoadResourceSprite(iconPath), Color.white, true);
+            void RefreshToggle()
+            {
+                bool isOn = read();
+                var circle = isOn ? "common_btn_cricle_green" : "common_btn_cricle_grey";
+                GodotThemeCatalog.ApplySprite(background,
+                    GodotThemeCatalog.LoadResourceSprite(SettingsArt + circle), Color.white, true);
+                GodotThemeCatalog.ApplySprite(icon,
+                    GodotThemeCatalog.LoadResourceSprite(isOn ? onIcon : offIcon ?? onIcon), Color.white, true);
+            }
+
+            RefreshToggle();
+            go.GetComponent<Button>().onClick.AddListener(() =>
+            {
+                change(!read());
+                RefreshToggle();
+            });
 
             var caption = CreateTmp("Label", rt, new Vector2(0f, -119f), new Vector2(222f, 64f),
                 label, 36f, new Color32(100, 79, 73, 255), false);
@@ -564,90 +573,6 @@ namespace SortStreak.Modern
                 _showingLanguagePicker = false;
                 Show(ModernPopupKind.Settings, home, board, currentTheme, fullJuice);
             });
-        }
-
-        private void BuildNoMovesLeftPopup()
-        {
-            AudioService.Instance.PlaySfx("juice_dead");
-
-            // Exact 1:1 custom art from FruitSwipeArt/Sprites/UI/NoMove/ matching reference mockup!
-            const string P = "FruitSwipeArt/Sprites/UI/NoMove/";
-            var cardSp = GodotThemeCatalog.LoadResourceSprite(P + "nomove_card");
-            var ribbonSp = GodotThemeCatalog.LoadResourceSprite(P + "nomove_ribbon");
-            var closeSp = GodotThemeCatalog.LoadResourceSprite(P + "nomove_close");
-            var mascotSp = GodotThemeCatalog.LoadResourceSprite(P + "nomove_strawberry");
-
-            // Wooden-bordered cream card (native ratio 1185x1364 -> 920x1060)
-            _modalCard.sizeDelta = new Vector2(920f, 1060f);
-            if (cardSp != null) GodotThemeCatalog.ApplySprite(_modalCardImg, cardSp, Color.white, false);
-
-            // Top arched orange ribbon overlapping wooden top rim
-            _bannerClothImg.rectTransform.anchoredPosition = new Vector2(0f, 476f);
-            _bannerClothImg.rectTransform.sizeDelta = new Vector2(780f, 222f);
-            if (ribbonSp != null) GodotThemeCatalog.ApplySprite(_bannerClothImg, ribbonSp, Color.white, false);
-            if (_bannerClothMat != null) _bannerClothMat.SetFloat("_HalfWidth", 390f);
-
-            // Curved bold white title inside ribbon (localized from Godot TIMED_CHALLENGE_DEAD_END)
-            _modalTitle.text = GodotLocalization.Tr("TIMED_CHALLENGE_DEAD_END", "No Moves Left").ToUpperInvariant();
-            _modalTitle.fontSize = 46f;
-            _modalTitle.enableAutoSizing = true;
-            _modalTitle.fontSizeMin = 28f;
-            _modalTitle.fontSizeMax = 46f;
-            _modalTitle.rectTransform.anchoredPosition = new Vector2(0f, 20f);
-            if (_titleCurve != null)
-            {
-                _titleCurve.archRadius = 1550f;
-                _titleCurve.enabled = true;
-            }
-
-            // Red glossy Close X button overlapping top-right corner
-            _closeBtnImg.rectTransform.anchoredPosition = new Vector2(416f, 478f);
-            _closeBtnImg.rectTransform.sizeDelta = new Vector2(118f, 118f);
-            if (closeSp != null) GodotThemeCatalog.ApplySprite(_closeBtnImg, closeSp, Color.white, true);
-
-            // Panicked cute strawberry mascot holding tangled rope centered in upper cream area
-            if (mascotSp != null)
-            {
-                var masGo = new GameObject("StrawberryMascot", typeof(RectTransform), typeof(Image));
-                masGo.transform.SetParent(_contentRoot, false);
-                _deadMascotRt = masGo.GetComponent<RectTransform>();
-                _deadMascotRt.anchoredPosition = new Vector2(0f, 165f);
-                _deadMascotRt.sizeDelta = new Vector2(310f, 360f);
-                var masImg = masGo.GetComponent<Image>();
-                masImg.sprite = mascotSp;
-                masImg.preserveAspect = true;
-                masImg.raycastTarget = false;
-            }
-
-            // Warm chocolate-brown bold 2-line subtitle directly beneath the strawberry (Godot JUICE_DEAD_BOOSTER_HINT)
-            string deadHint = GodotLocalization.Tr("JUICE_DEAD_BOOSTER_HINT", "Use a booster to continue or reset")
-                .Replace("%1", "").Replace("%2", "");
-            _modalBody.text = deadHint;
-            _modalBody.fontSize = 33f;
-            _modalBody.enableAutoSizing = true;
-            _modalBody.fontSizeMin = 22f;
-            _modalBody.fontSizeMax = 33f;
-            _modalBody.fontStyle = FontStyles.Bold;
-            _modalBody.color = new Color(0.31f, 0.15f, 0.06f, 1f);
-            _modalBody.rectTransform.anchoredPosition = new Vector2(0f, -6f);
-            _modalBody.rectTransform.sizeDelta = new Vector2(680f, 104f);
-
-            // 3 glossy gold-bordered action buttons sized neatly inside the inner cream frame
-            _buttonsRoot.anchoredPosition = new Vector2(0f, -252f);
-            _buttonsRoot.sizeDelta = new Vector2(640f, 360f);
-            var vlg = _buttonsRoot.GetComponent<VerticalLayoutGroup>();
-            if (vlg != null) vlg.spacing = 14f;
-
-            string undoTxt = GodotLocalization.Tr("JUICE_UNLOCK_UNDO_TITLE", "UNDO");
-            string ropeTxt = GodotLocalization.Tr("JUICE_UNLOCK_ROPE_TITLE", "ROPE");
-            string resetTxt = GodotLocalization.Tr("JUICE_RESET_BADGE", "Reset");
-
-            AddNoMoveActionButton(undoTxt, P + "nomove_btn_blue", P + "nomove_ic_undo",
-                new Color(0.16f, 0.56f, 0.90f, 1f), () => OnDeadUndo?.Invoke());
-            AddNoMoveActionButton("+1 " + ropeTxt, P + "nomove_btn_green", P + "nomove_ic_plus",
-                new Color(0.28f, 0.76f, 0.18f, 1f), () => OnDeadAddRope?.Invoke());
-            AddNoMoveActionButton(resetTxt, P + "nomove_btn_red", P + "nomove_ic_restart",
-                new Color(0.94f, 0.28f, 0.30f, 1f), () => OnRequestRestart?.Invoke());
         }
 
         private void BuildRestartPopup(int streak)
@@ -952,6 +877,54 @@ namespace SortStreak.Modern
             }
         }
 
+        private static Sprite _scenePanel;
+
+        private void BuildSceneComplete(HomeSnapshot home)
+        {
+            const string ui = "FruitSwipeArt/Sprites/UI/";
+            // Keep the rounded edges intact as the panel grows vertically.
+            if (_scenePanel == null)
+            {
+                var tex = GodotThemeCatalog.LoadResourceTexture(ui + "popup_card_cream_lime");
+                if (tex != null)
+                    _scenePanel = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
+                        Vector2.one * .5f, 100f, 0, SpriteMeshType.FullRect, Vector4.one * 64f);
+            }
+            _modalCard.sizeDelta = new Vector2(940f, 1060f);
+            GodotThemeCatalog.ApplySprite(_modalCardImg, _scenePanel, new Color32(255, 243, 213, 255));
+            _modalCardImg.type = Image.Type.Sliced;
+            _modalCardImg.pixelsPerUnitMultiplier = .48f;
+
+            _bannerClothImg.material = null;
+            GodotThemeCatalog.ApplySprite(_bannerClothImg,
+                GodotThemeCatalog.LoadResourceSprite(ui + "NoMove/nomove_ribbon"), Color.red, true);
+            _bannerClothImg.rectTransform.anchoredPosition = new Vector2(0f, 474f);
+            _bannerClothImg.rectTransform.sizeDelta = new Vector2(780f, 264f);
+            _modalTitle.rectTransform.anchoredPosition = new Vector2(0f, 38f);
+            _modalTitle.rectTransform.sizeDelta = new Vector2(490f, 96f);
+            _modalTitle.text = GodotLocalization.IsVietnamese ? "HOÀN THÀNH!" : "SCENE COMPLETE!";
+            _modalTitle.enableAutoSizing = true;
+            _modalTitle.fontSizeMin = 28f;
+            _modalTitle.fontSizeMax = 48f;
+            _titleCurve.archRadius = 1550f;
+            _titleCurve.enabled = true;
+            GodotThemeCatalog.ApplySprite(_closeBtnImg,
+                GodotThemeCatalog.LoadResourceSprite(ui + "NoMove/nomove_close"), Color.red, true);
+            _closeBtnImg.rectTransform.anchoredPosition = new Vector2(410f, 473f);
+            _closeBtnImg.rectTransform.sizeDelta = new Vector2(124f, 124f);
+            _modalBody.rectTransform.anchoredPosition = new Vector2(0f, 329f);
+            _modalBody.fontSize = 36f;
+            _contentRoot.anchoredPosition = Vector2.zero;
+            _buttonsRoot.anchoredPosition = new Vector2(0f, -354f);
+            _buttonsRoot.sizeDelta = new Vector2(620f, 200f);
+
+            int scene = home.ChapterIndex;
+            ShowScenePainting(scene, home.RevealedHexCount, home.TotalHexCount, true);
+            ShowSceneRewards();
+            AddAlbumBlueButton("Claim", GodotThemeCatalog.LoadResourceSprite(ui + "NoMove/nomove_btn_blue"),
+                () => OnClaimSceneGift?.Invoke(scene), true);
+        }
+
         private void BuildStoryAlbumGallery(HomeSnapshot home, BoardVisualTheme currentTheme, bool fullJuice)
         {
             const string P = "FruitSwipeArt/Sprites/UI/Popups/";
@@ -1022,29 +995,10 @@ namespace SortStreak.Modern
                     if (chapters[i].UnlockedPieces >= chapters[i].TotalPieces) completedCh++;
             }
 
-            // Full-size painting preview mode when an unlocked chapter tile was clicked
             if (_previewChapterIndex >= 0 && chapters != null && _previewChapterIndex < chapters.Count)
             {
                 var ch = chapters[_previewChapterIndex];
-                _modalBody.text = $"{GodotLocalization.TrFmt("OUTER_LOOP_SCENE", ch.Index + 1)}: {ch.Title}\n({ch.UnlockedPieces} / {ch.TotalPieces})";
-
-                var frameGo = new GameObject("FullPaintingFrame", typeof(RectTransform), typeof(Image));
-                frameGo.transform.SetParent(_contentRoot, false);
-                var frt = frameGo.GetComponent<RectTransform>();
-                frt.anchoredPosition = new Vector2(0f, 4f);
-                frt.sizeDelta = new Vector2(492f, 492f);
-                var fImg = frameGo.GetComponent<Image>();
-                fImg.color = new Color32(244, 184, 54, 255);
-                fImg.raycastTarget = false;
-
-                var paintGo = new GameObject("FullPainting", typeof(RectTransform), typeof(Image));
-                paintGo.transform.SetParent(frt, false);
-                var prt = paintGo.GetComponent<RectTransform>();
-                prt.anchoredPosition = Vector2.zero;
-                prt.sizeDelta = new Vector2(468f, 468f);
-                GodotThemeCatalog.ApplySprite(paintGo.GetComponent<Image>(),
-                    GodotThemeCatalog.GetChapterPaintingSprite(ch.Index, _theme),
-                    new Color(0.85f, 0.82f, 0.74f, 1f), true);
+                ShowScenePainting(ch.Index, ch.UnlockedPieces, ch.TotalPieces, false);
 
                 AddAlbumBlueButton(GodotLocalization.Tr("DAILY_CHECKIN_OK", "OK"), btnCloseSp, () =>
                 {
@@ -1054,7 +1008,9 @@ namespace SortStreak.Modern
                 return;
             }
 
-            _modalBody.text = $"{GodotLocalization.Tr("RANK_TITLE_ELEMENT_PHOTO", "Colorful Pictures")}: {completedCh} / {Mathf.Max(1, totalCh)}";
+            _modalBody.text = GodotLocalization.IsVietnamese
+                ? $"Đã sưu tầm {completedCh}/{totalCh} tranh\nMở quà mỗi tranh để nhận {RewardEconomy.WorldBonus} vàng và 3 trợ giúp!"
+                : $"{completedCh}/{totalCh} pictures collected\nOpen each gift for {RewardEconomy.WorldBonus} Gold and 3 boosters!";
 
             // Transparent ScrollRect directly over the clean cream card interior (ZERO box border!)
             var scrollGo = new GameObject("AlbumScroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
@@ -1116,14 +1072,13 @@ namespace SortStreak.Modern
                     var irt = itemGo.GetComponent<RectTransform>();
 
                     // Painting Thumbnail fitted snugly inside the arched top window
-                    var thumbGo = new GameObject("Thumb", typeof(RectTransform), typeof(Image));
+                    var thumbGo = new GameObject("Thumb", typeof(RectTransform), typeof(RawImage));
                     thumbGo.transform.SetParent(irt, false);
                     var thRt = thumbGo.GetComponent<RectTransform>();
                     thRt.anchoredPosition = new Vector2(0f, 27f);
-                    thRt.sizeDelta = new Vector2(162f, 152f);
-                    var thImg = thumbGo.GetComponent<Image>();
-                    thImg.raycastTarget = false;
-                    GodotThemeCatalog.ApplySprite(thImg, GodotThemeCatalog.GetChapterPaintingSprite(ch.Index, _theme), new Color(0.75f, 0.75f, 0.75f, 1f), true);
+                    thRt.sizeDelta = new Vector2(152f, 152f);
+                    var thImg = thumbGo.GetComponent<RawImage>();
+                    ModernHomeView.SetScenePainting(thImg, ch.Index, _theme);
 
                     if (!ch.IsUnlocked)
                     {
@@ -1138,9 +1093,7 @@ namespace SortStreak.Modern
                         GodotThemeCatalog.ApplySprite(lkImg, lockSp, Color.white, true);
                     }
 
-                    string caption = ch.IsUnlocked
-                        ? $"{GodotLocalization.TrFmt("OUTER_LOOP_SCENE", ch.Index + 1)} ({ch.UnlockedPieces}/{ch.TotalPieces})"
-                        : GodotLocalization.Tr("JUICE_PROP_UNLOCK_LEVEL_TOAST", "Unlocks at level {N}").Replace("{N}", (ch.Index * 25 + 1).ToString());
+                    string caption = $"{GodotLocalization.TrFmt("OUTER_LOOP_SCENE", ch.Index + 1)} ({ch.UnlockedPieces}/{ch.TotalPieces})";
                     var cap = CreateTmp("Caption", irt, new Vector2(0f, -77f), new Vector2(334f, 38f), caption, 22,
                         new Color32(88, 43, 12, 255), false);
                     cap.enableAutoSizing = true;
@@ -1160,7 +1113,53 @@ namespace SortStreak.Modern
             AddAlbumBlueButton(GodotLocalization.Tr("DAILY_CHECKIN_OK", "OK"), btnCloseSp, () => OnClosePopup?.Invoke());
         }
 
-        private void AddAlbumBlueButton(string label, Sprite btnSp, Action onClick)
+        private void ShowScenePainting(int index, int unlocked, int total, bool celebrating)
+        {
+            _modalBody.text = $"{GodotLocalization.TrFmt("OUTER_LOOP_SCENE", index + 1)}   {unlocked}/{total}";
+            _modalBody.color = new Color32(91, 43, 14, 255);
+            var frame = new GameObject("FullPaintingFrame", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            frame.transform.SetParent(_contentRoot, false);
+            frame.rectTransform.anchoredPosition = new Vector2(0f, celebrating ? 108f : 4f);
+            frame.rectTransform.sizeDelta = Vector2.one * (celebrating ? 350f : 492f);
+            frame.color = new Color32(244, 184, 54, 255);
+            frame.raycastTarget = false;
+
+            var painting = new GameObject("FullPainting", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            painting.transform.SetParent(frame.transform, false);
+            painting.rectTransform.sizeDelta = Vector2.one * (celebrating ? 334f : 468f);
+            ModernHomeView.SetScenePainting(painting, index, _theme);
+        }
+
+        private void ShowSceneRewards()
+        {
+            Image Icon(string path, float x, float y, float size)
+            {
+                var icon = new GameObject(path, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                icon.transform.SetParent(_contentRoot, false);
+                icon.rectTransform.sizeDelta = Vector2.one * size;
+                icon.rectTransform.anchoredPosition = new Vector2(x, y);
+                icon.sprite = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/" + path);
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                return icon;
+            }
+
+            Icon("Fruits/fruit_3_green", -417f, -364f, 124f).transform.localRotation = Quaternion.Euler(0, 0, 26f);
+            Icon("Fruits/fruit_0_red", -377f, -437f, 142f).transform.localRotation = Quaternion.Euler(0, 0, -16f);
+            Icon("Fruits/fruit_5_orange", 412f, -365f, 122f);
+            Icon("Fruits/fruit_4_purple", 376f, -431f, 138f);
+            string[] rewards = { "FruitHome/game_coin_icon", "PlayHud/play_btn_undo",
+                "PlayHud/play_btn_hint", "PlayHud/play_btn_rope" };
+            for (int i = 0; i < rewards.Length; i++)
+            {
+                var icon = Icon("UI/" + rewards[i], (i - 1.5f) * 152, -149, 105);
+                icon.gameObject.AddComponent<IconEntrance>();
+                CreateTmp("Amount", icon.transform, new Vector2(0, -76), new Vector2(148, 48),
+                    i == 0 ? $"+{RewardEconomy.WorldBonus}" : "+1", 36, new Color32(91, 43, 14, 255), false);
+            }
+        }
+
+        private void AddAlbumBlueButton(string label, Sprite btnSp, Action onClick, bool claim = false)
         {
             var go = new GameObject("AlbumBtn_" + label, typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion), typeof(LayoutElement));
             go.transform.SetParent(_buttonsRoot, false);
@@ -1179,19 +1178,19 @@ namespace SortStreak.Modern
             }
 
             var le = go.GetComponent<LayoutElement>();
-            le.preferredHeight = 136f;
-            le.minHeight = 128f;
+            le.preferredHeight = claim ? 200f : 136f;
+            le.minHeight = claim ? 200f : 128f;
+            if (claim) img.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 200f);
             go.GetComponent<Button>().onClick.AddListener(() => onClick?.Invoke());
 
-            var txt = CreateTmp("Text", go.transform, new Vector2(0f, 3f), new Vector2(540f, 84f), label, 46, Color.white, true);
+            var txt = CreateTmp("Text", go.transform, new Vector2(0f, 3f), new Vector2(540f, 84f), label, claim ? 62 : 46, Color.white, true);
             txt.fontStyle = FontStyles.Bold;
         }
 
         private void RefreshNativeAdSlot(ModernPopupKind kind)
         {
             if (_nativeAdSlot == null) return;
-            bool eligible = kind == ModernPopupKind.GameDeadToast
-                || kind == ModernPopupKind.DailyCheckIn
+            bool eligible = kind == ModernPopupKind.DailyCheckIn
                 || kind == ModernPopupKind.SpecialChallenge
                 || kind == ModernPopupKind.Settings;
             if (eligible && GodotAdManager.Instance.TryGetNativeAd(out var payload))
@@ -1226,17 +1225,6 @@ namespace SortStreak.Modern
             {
                 _bannerElapsed += Time.unscaledDeltaTime;
                 _bannerClothMat.SetFloat("_Elapsed", _bannerElapsed);
-            }
-            // Cute lively nervous tremble + gentle breathing on the panicked strawberry mascot
-            if (_deadMascotRt != null && _activeKind == ModernPopupKind.GameDeadToast)
-            {
-                float t = Time.unscaledTime;
-                float shiver = Mathf.Sin(t * 9.5f) * 1.8f;
-                float bobY = Mathf.Sin(t * 3.2f) * 4.5f;
-                float breath = 1f + 0.018f * Mathf.Sin(t * 3.2f);
-                _deadMascotRt.anchoredPosition = new Vector2(0f, 165f + bobY);
-                _deadMascotRt.localRotation = Quaternion.Euler(0f, 0f, shiver);
-                _deadMascotRt.localScale = Vector3.one * breath;
             }
         }
 

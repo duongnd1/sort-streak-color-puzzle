@@ -81,7 +81,8 @@ namespace SortStreak
             Surface(new Rect(24, 204, 372, 330), wine, Cream, 24);
             Surface(new Rect(24, 204, 372, 102), wine, red, 24);
             Flower(new Rect(185, 178, 50, 50), 3);
-            Text(new Rect(46, 229, 328, 58), "Màn khó", 32, Color.white, true, TextAnchor.MiddleCenter);
+            int tier = flow.CurrentMode == Mode.Main ? LevelIntro.CampaignTier(flow.Index + 1) : 1;
+            Text(new Rect(46, 229, 328, 58), UiText.DifficultyLabel(tier), 32, Color.white, true, TextAnchor.MiddleCenter);
 
             string key = AttemptKey();
             int attempts = PlayerPrefs.GetInt(key, 0);

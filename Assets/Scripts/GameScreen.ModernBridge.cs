@@ -15,12 +15,10 @@ namespace SortStreak
 
         private ModernShellController modernShell;
         private ModernScreenKind lastModernScreen = (ModernScreenKind)(-1);
-        private bool restartFromDeadPopup;
         private ModernPopupKind lastModernPopup = ModernPopupKind.None;
         private int lastModernBoardHash = -1;
         private int modernBoardVersion;
         private bool modernShowingRank;
-        private bool modernDeadPopupShown;
         private bool modernAdClaimed;
         private bool modernForceBoardIntro;
         private int modernHintFrom = -1;
@@ -32,7 +30,6 @@ namespace SortStreak
         private Coroutine modernRankFlyRoutine;
         private readonly HashSet<int> modernJustArrived = new HashSet<int>();
         private readonly BloomTowerStore bloomTowerStore = new BloomTowerStore();
-        private readonly BloomTowerRound bloomTowerRound = new BloomTowerRound();
         private bool bloomTowerWinAppliedForLevel;
         private bool bloomTowerPresentationActive;
 
@@ -44,6 +41,7 @@ namespace SortStreak
         private const string VisualThemePrefKey = "SortStreak.VisualTheme";
         private const string FirstTimeEnteredKey = "SortStreak.FirstTimeLevel1Entered";
         private bool modernTutorialActive;
+        private bool tutorialIntroPending;
 
         private void InitModernShell()
         {
@@ -71,6 +69,8 @@ namespace SortStreak
             modernShell.HomeView.OnRankClicked += ModernOpenRank;
             modernShell.HomeView.OnSpecialClicked += ModernOpenTower;
             modernShell.HomeView.OnStoryAlbumClicked += ModernOpenStoryAlbum;
+            modernShell.HomeView.OnSceneGiftClicked += PreviewSceneGift;
+            modernShell.PopupsView.OnClaimSceneGift += ClaimSceneGift;
             modernShell.HomeView.OnSettingsClicked += () => SetModernPopup(ModernPopupKind.Settings);
             modernShell.HomeView.OnShopClicked += () => modernShell?.ShopView?.Show("home");
             modernShell.HudView.OnShopClicked += () => modernShell?.ShopView?.Show("hud");
@@ -116,12 +116,13 @@ namespace SortStreak
 
             // Wire Board & HUD events
             modernShell.BoardView.GetQuotaSlotTargetWorld = modernShell.HudView.GetRankGiftSlotWorldPos;
-            modernShell.BoardView.OnMoveRequested += (from, cut, to) =>
+            modernShell.BoardView.OnMoveRequested += RequestBoardMove;
+            modernShell.HudView.OnTutorialAccepted += () =>
             {
-                if (verifiedPreview == null) return;
-                modernHintFrom = modernHintCut = modernHintTo = -1;
-                AttemptVerified(from, cut, to);
-                RefreshLevel1TutorialGuide();
+                if (!modernTutorialActive || !tutorialIntroPending || !InCampaign) return;
+                PlayerPrefs.SetInt(TutorialKey + ".Intro", 1);
+                PlayerPrefs.Save();
+                tutorialIntroPending = false;
                 modernBoardVersion++;
                 SyncModernShell(true);
             };
@@ -203,26 +204,21 @@ namespace SortStreak
             // Wire Popups events
             modernShell.PopupsView.OnClosePopup += () =>
             {
-                SetModernPopup(restartFromDeadPopup ? ModernPopupKind.GameDeadToast : ModernPopupKind.None);
+                bool sceneReward = lastModernPopup == ModernPopupKind.SceneComplete;
+                SetModernPopup(ModernPopupKind.None);
+                if (sceneReward)
+                {
+                    SyncModernShell(true);
+                    return;
+                }
                 GodotAdManager.Instance.TryShowCollapsibleBanner(Mathf.Max(1, CurrentLevelId), "popup_close");
             };
-            modernShell.PopupsView.OnRequestRestart += () => SetModernPopup(ModernPopupKind.ConfirmRestart);
             modernShell.PopupsView.OnConfirmRestart += () =>
             {
                 SetModernPopup(ModernPopupKind.None);
                 ModernRestartBoard();
             };
             modernShell.PopupsView.OnKeepStreakRestart += ModernRestartBoardKeepStreak;
-            modernShell.PopupsView.OnDeadUndo += () =>
-            {
-                SetModernPopup(ModernPopupKind.None);
-                ModernRequestUndo();
-            };
-            modernShell.PopupsView.OnDeadAddRope += () =>
-            {
-                SetModernPopup(ModernPopupKind.None);
-                ModernRequestAddRope();
-            };
             modernShell.PopupsView.OnPlaySpecialChallenge += ModernPlaySpecialChallenge;
             modernShell.PopupsView.OnClaimSpecial += () => ModernClaimSpecialReward(1);
             modernShell.PopupsView.OnClaimSpecialDouble += () =>
@@ -372,10 +368,11 @@ namespace SortStreak
                     return;
                 }
 
-                TryTriggerTowerWinPresentation();
             }
 
-            if (modernRankFlySequenceActive && desired == ModernScreenKind.Finish)
+            // Keep the finish timeline running through config and inventory refreshes.
+            if (desired == ModernScreenKind.Finish && (modernRankFlySequenceActive ||
+                bloomTowerPresentationActive || modernShell.FinishView.IsShowingFinish))
                 return;
 
             switch (desired)
@@ -398,15 +395,10 @@ namespace SortStreak
                     }
                     modernForceBoardIntro = false;
                     modernJustArrived.Clear();
-                    if (snap.IsDead && !modernDeadPopupShown)
-                    {
-                        modernDeadPopupShown = true;
-                        SetModernPopup(ModernPopupKind.GameDeadToast);
-                    }
                     break;
                 }
                 case ModernScreenKind.Finish:
-                    modernShell.SetScreen(ModernScreenKind.Finish, null, null, BuildFinishSnapshot());
+                    ShowModernWin();
                     break;
                 case ModernScreenKind.Rank:
                     if (screenChanged) GodotAdManager.Instance.HideBanner();
@@ -457,8 +449,8 @@ namespace SortStreak
 
             if (verifiedPreview != null && verifiedPreview.Won && modernShell != null)
             {
-                TryTriggerTowerWinPresentation();
-                modernShell.SetScreen(ModernScreenKind.Finish, null, null, BuildFinishSnapshot());
+                if (!bloomTowerPresentationActive)
+                    ShowModernWin();
             }
         }
 
@@ -475,7 +467,6 @@ namespace SortStreak
 
         private void SetModernPopup(ModernPopupKind popup)
         {
-            restartFromDeadPopup = popup == ModernPopupKind.ConfirmRestart && lastModernPopup == ModernPopupKind.GameDeadToast;
             lastModernPopup = popup;
             if (modernShell != null)
                 modernShell.SetPopup(popup, BuildHomeSnapshot(), verifiedPreview != null ? BuildBoardSnapshot() : null);
@@ -489,13 +480,11 @@ namespace SortStreak
             int nextIdx = NextUnifiedLevelIndex();
             specialMode = false;
             modernShowingRank = false;
-            modernDeadPopupShown = false;
             modernForceBoardIntro = true;
             modernRankRoundCollected = 0;
             modernRankGiftSlot = -1;
             CancelWinRankCollectSequence();
             bloomTowerWinAppliedForLevel = false;
-            bloomTowerRound.Reset();
             flow.OpenMode(Mode.Main);
             OpenExpansionSource(0);
             if (Progress.Count > 0 && mainExpansion != null && mainExpansion.levels != null && nextIdx < ExpansionCount)
@@ -507,9 +496,7 @@ namespace SortStreak
             {
                 StartVerifiedPreview(false, false);
             }
-            var twState = bloomTowerStore.ActivateOrRefresh(Mathf.Max(1, CurrentLevelId), false);
-            bloomTowerRound.PrepareWin(twState != null && !twState.IsEmpty, twState);
-            RefreshLevel1TutorialGuide();
+            RefreshBoardTutorial();
             modernBoardVersion++;
             SyncModernShell(true);
         }
@@ -522,19 +509,17 @@ namespace SortStreak
             EnsureModernRankSeasonReady();
             specialMode = false;
             modernShowingRank = false;
-            modernDeadPopupShown = false;
             modernForceBoardIntro = true;
             modernRankRoundCollected = 0;
             modernHintFrom = modernHintCut = modernHintTo = -1;
             bloomTowerWinAppliedForLevel = false;
-            bloomTowerRound.Reset();
             flow.OpenMode(Mode.Main);
             OpenExpansionSource(0);
             if (mainExpansion != null && mainExpansion.levels != null && ExpansionCount > 0)
                 LoadMainExpansion(0);
             else
                 StartVerifiedPreview(false, false);
-            RefreshLevel1TutorialGuide();
+            RefreshBoardTutorial();
             modernBoardVersion++;
             SyncModernShell(true);
         }
@@ -630,7 +615,6 @@ namespace SortStreak
             EnsureModernRankSeasonReady();
             specialMode = false;
             modernShowingRank = false;
-            modernDeadPopupShown = false;
             modernForceBoardIntro = true;
             modernAdClaimed = false;
             modernRankRoundCollected = 0;
@@ -638,16 +622,13 @@ namespace SortStreak
             modernHintFrom = modernHintCut = modernHintTo = -1;
             CancelWinRankCollectSequence();
             bloomTowerWinAppliedForLevel = false;
-            bloomTowerRound.Reset();
             SetModernPopup(ModernPopupKind.None);
 
             flow.OpenMode(Mode.Main);
             OpenExpansionSource(0);
             LoadMainExpansion(clamped - 1);
 
-            var twState = bloomTowerStore.ActivateOrRefresh(Mathf.Max(1, CurrentLevelId), false);
-            bloomTowerRound.PrepareWin(twState != null && !twState.IsEmpty, twState);
-            RefreshLevel1TutorialGuide();
+            RefreshBoardTutorial();
             modernBoardVersion++;
             SyncModernShell(true);
         }
@@ -662,43 +643,121 @@ namespace SortStreak
             return cleared <= 0 && NextUnifiedLevelIndex() == 0;
         }
 
-        private void RefreshLevel1TutorialGuide()
-        {
-            modernTutorialActive = !SpecialPlaying && verifiedPreview != null && !verifiedPreview.Won && CurrentLevelId == 1;
-            if (!modernTutorialActive) return;
+        private string TutorialKey => "SortStreak.GuidedMechanic." + CurrentLevelId;
 
-            // Auto-show animated hand + curved guide dots for the first 3 moves of Level 1 (100% free, 1:1 Godot!)
-            if (verifiedPreview.Moves < 3)
+        private void RequestBoardMove(int from, int cut, int to)
+        {
+            if (verifiedPreview == null || verifiedPreview.Won || (modernTutorialActive && tutorialIntroPending)) return;
+            if (modernTutorialActive && (from != modernHintFrom || cut != modernHintCut || to != modernHintTo))
             {
-                Board.SegmentMove guideMove;
-                bool found = TryVerifiedGuide(out guideMove);
-                if (!found) found = GodotHintPlanner.FindBestHint(verifiedPreview, out guideMove, 40);
-                if (found && verifiedPreview.Inspect(guideMove) == VerifiedMoveStatus.Applied)
-                {
-                    modernHintFrom = guideMove.Source;
-                    modernHintCut = guideMove.StartIndex;
-                    modernHintTo = guideMove.Destination;
-                }
+                AudioService.Instance.PlaySfx("move_rejected");
+                ClearVerifiedSelection();
             }
             else
             {
                 modernHintFrom = modernHintCut = modernHintTo = -1;
+                AttemptVerified(from, cut, to);
+                RefreshBoardTutorial();
             }
+            modernBoardVersion++;
+            SyncModernShell(true);
         }
 
-        private string GetLevel1TutorialText()
+        private void RefreshBoardTutorial()
         {
-            if (!modernTutorialActive || verifiedPreview == null) return "";
-            switch (verifiedPreview.Moves)
+            modernTutorialActive = false;
+            modernHintFrom = modernHintCut = modernHintTo = -1;
+            if (!InCampaign || verifiedPreview.Won || verifiedPreview.AddedRopes != 0 ||
+                verifiedPosition == VerifiedPositionStatus.NoLegalMove) return;
+
+            bool present = CurrentLevelId switch
             {
-                case 0:
-                    return GodotLocalization.Tr("JUICE_TUTOR_STEP1", "Hold the glowing fruit and drag it with those below onto a matching fruit.");
+                1 => verifiedPreview.Cups == 0,
+                3 => verifiedPreview.Cups == 0,
+                6 => verifiedPreview.ContainsCoveredFlowers(),
+                11 => verifiedOrder.Exists(i => verifiedPreview.Get(i)?.Condition == VerifiedBoard.LockCondition.CollectType),
+                21 => verifiedOrder.Exists(i => verifiedPreview.Get(i)?.Condition == VerifiedBoard.LockCondition.CollectCount),
+                26 => CountBoardIce() > 0,
+                41 => sunColor >= 0 && verifiedOrder.Exists(i => verifiedPreview.Get(i)?.FrozenPot == true),
+                _ => false
+            };
+            if (!present || PlayerPrefs.GetInt(TutorialKey) != 0) return;
+
+            // Follow only the authored lesson prefix. Never choose a move by looking
+            // at hidden fruit, or force a saved game that already took a different path.
+            var guide = PlayingLevel.guide;
+            int step = verifiedPreview.Moves;
+            if (guide == null || step >= guide.Length || guide[step] == null || step != accepted.Count) return;
+            for (int i = 0; i < step; i++)
+            {
+                var action = accepted[i];
+                if (action.source != guide[i].source || action.cut != guide[i].cut ||
+                    action.target != guide[i].destination) return;
+            }
+            var move = guide[step].Move;
+            if (verifiedPreview.Inspect(move) != VerifiedMoveStatus.Applied) return;
+            modernHintFrom = move.Source;
+            modernHintCut = move.StartIndex;
+            modernHintTo = move.Destination;
+            modernTutorialActive = true;
+            tutorialIntroPending = step == 0 && PlayerPrefs.GetInt(TutorialKey + ".Intro") == 0;
+        }
+
+        private void CheckTutorialObjective(MoveFxEvent fx)
+        {
+            bool triggered = CurrentLevelId switch
+            {
+                1 => fx.CupsCollected > 0,
+                3 => fx.ArrivalSlots != null && fx.ArrivalSlots.Length > 0,
+                6 => fx.MysteryRevealed,
+                11 or 21 => fx.LocksOpened > 0,
+                26 => fx.IceShattered,
+                41 => fx.SunlightTriggered,
+                _ => false
+            };
+            if (!triggered) return;
+            modernTutorialActive = false;
+            PlayerPrefs.SetInt(TutorialKey, 1);
+            PlayerPrefs.Save();
+        }
+
+        private string BoardTutorialText()
+        {
+            if (!modernTutorialActive) return "";
+            bool vi = GodotLocalization.IsVietnamese;
+            int source = verifiedOrder.IndexOf(modernHintFrom) + 1;
+            int target = verifiedOrder.IndexOf(modernHintTo) + 1;
+            string instruction = vi ? $"Kéo từ dây {source} sang dây {target}" : $"Drag from rope {source} to rope {target}";
+            return $"<color=#28704B>{instruction}</color>\n" + TutorialGoal(vi);
+        }
+
+        private string TutorialGoal(bool vi)
+        {
+            switch (CurrentLevelId)
+            {
                 case 1:
-                    return GodotLocalization.Tr("JUICE_TUTOR_STEP2", "Match fruits with the same-colored basket.");
-                case 2:
-                    return GodotLocalization.Tr("JUICE_TUTOR_STEP3", "Empty ropes accept any fruit.");
-                default:
-                    return GodotLocalization.Tr("JUICE_TUTOR_FREE", "Harvest the remaining baskets!");
+                    return verifiedPreview.Moves == 0
+                        ? (vi ? "Giữ quả sáng để kéo cả nhóm bên dưới." : "Hold the glowing fruit to move the group below it.")
+                        : (vi ? "Gom đủ quả cùng loại để thu giỏ đầu tiên!" : "Match the fruit to fill your first basket!");
+                case 3:
+                    return vi ? "Làm đầy giỏ theo hướng dẫn để dây mới xuất hiện." : "Follow the hand to fill a basket and bring in a new rope.";
+                case 6:
+                    return vi ? "Dọn các quả dưới hộp quà để lộ quả ẩn." : "Clear the fruit below a gift to reveal what’s inside.";
+                case 11:
+                    return vi ? "Thu giỏ có loại quả trên ổ khóa để mở dây." : "Collect the basket matching the fruit on the lock.";
+                case 21:
+                    int left = verifiedPreview.RemainingCollectionsForLock(verifiedOrder.Find(i =>
+                        verifiedPreview.Get(i)?.Condition == VerifiedBoard.LockCondition.CollectCount)) ?? 1;
+                    return vi ? $"Thu thêm {left} giỏ để mở khóa dây." :
+                        (left == 1 ? "Collect one more basket to unlock the rope." : $"Collect {left} more baskets to unlock the rope.");
+                case 26:
+                    var dest = verifiedPreview.Get(modernHintTo);
+                    if (dest.Count == 0 || !dest.IsIceCube(dest.Count - 1))
+                        return vi ? "Dọn quả bên dưới để tiếp cận khối băng." : "Move the fruit out of the way to reach the ice.";
+                    return vi ? "Ghép quả cùng loại vào quả đóng băng để phá băng." : "Match a fruit with the frozen one to break the ice.";
+                case 41:
+                    return vi ? "Làm đầy giỏ mặt trời để tan băng trên các giỏ còn lại." : "Fill the sun basket to thaw the other baskets.";
+                default: return "";
             }
         }
 
@@ -707,14 +766,12 @@ namespace SortStreak
             if (ledger != null && !saveFault && ledger.Current.special.phase == SpecialChallenge.Phase.WinPending)
                 FinalizeSpecial();
             specialMode = false;
-            modernDeadPopupShown = false;
             modernForceBoardIntro = true;
             modernAdClaimed = false;
             modernRankRoundCollected = 0;
             modernRankGiftSlot = -1;
             CancelWinRankCollectSequence();
             bloomTowerWinAppliedForLevel = false;
-            bloomTowerRound.Reset();
             int nextIndex = mainExpansionIndex >= 0 && mainExpansionSource == 0 ? NextUnifiedLevelIndex() : mainExpansionIndex + 1;
             if (mainExpansion != null && mainExpansion.levels != null && nextIndex < ExpansionCount)
             {
@@ -729,9 +786,7 @@ namespace SortStreak
                 StartVerifiedPreview(false, false);
             }
             EnsureModernRankSeasonReady();
-            var twNextState = bloomTowerStore.ActivateOrRefresh(Mathf.Max(1, CurrentLevelId), false);
-            bloomTowerRound.PrepareWin(twNextState != null && !twNextState.IsEmpty, twNextState);
-            RefreshLevel1TutorialGuide();
+            RefreshBoardTutorial();
             modernBoardVersion++;
             SyncModernShell(true);
         }
@@ -743,7 +798,6 @@ namespace SortStreak
             specialMode = false;
             modernTutorialActive = false;
             modernShowingRank = false;
-            modernDeadPopupShown = false;
             modernRankGiftSlot = -1;
             CancelWinRankCollectSequence();
             SetModernPopup(ModernPopupKind.None);
@@ -796,7 +850,6 @@ namespace SortStreak
 
         private void ExecuteModernRestartBoard(bool keepStreak = false)
         {
-            modernDeadPopupShown = false;
             modernForceBoardIntro = true;
             modernHintFrom = modernHintCut = modernHintTo = -1;
             modernRankRoundCollected = 0;
@@ -811,10 +864,7 @@ namespace SortStreak
                 : bloomTowerStore.ApplyReset(Mathf.Max(1, CurrentLevelId), false);
             RestartCurrentVerifiedLevel(keepStreak);
             bloomTowerWinAppliedForLevel = false;
-            bloomTowerRound.Reset();
-            var twAfterReset = bloomTowerStore.ActivateOrRefresh(Mathf.Max(1, CurrentLevelId), false);
-            bloomTowerRound.PrepareWin(twAfterReset != null && !twAfterReset.IsEmpty, twAfterReset);
-            RefreshLevel1TutorialGuide();
+            RefreshBoardTutorial();
             modernBoardVersion++;
             SyncModernShell(true);
 
@@ -880,6 +930,7 @@ namespace SortStreak
 
         public void ModernRequestUndo()
         {
+            if (modernTutorialActive) return;
             if (verifiedPreview == null || verifiedPreview.Won) return;
             if (!verifiedPreview.CanUndo)
             {
@@ -900,14 +951,14 @@ namespace SortStreak
             UndoVerifiedMove();
             if (stagedBooster != null) { Persist(stagedBooster); stagedBooster = null; }
             InvalidateProgressCache();
-            modernDeadPopupShown = false;
-            RefreshLevel1TutorialGuide();
+            RefreshBoardTutorial();
             modernBoardVersion++;
             SyncModernShell(true);
         }
 
         public void ModernRequestHint()
         {
+            if (modernTutorialActive) return;
             if (verifiedPreview == null || verifiedPreview.Won) return;
 
             // 1:1 Godot: do not double-charge when a hint is already highlighted on the board!
@@ -964,6 +1015,7 @@ namespace SortStreak
 
         public void ModernRequestAddRope()
         {
+            if (modernTutorialActive) return;
             if (verifiedPreview == null || verifiedPreview.Won) return;
 
             // 1:1 Godot rule (juice_board_view.gd has_rope): 1 extra neutral rope per level!
@@ -1013,7 +1065,6 @@ namespace SortStreak
                 if (stagedBooster != null) { Persist(stagedBooster); stagedBooster = null; }
                 InvalidateProgressCache();
                 modernJustArrived.Add(verifiedPreview.Count - 1);
-                modernDeadPopupShown = false;
                 AudioService.Instance.PlaySfx("wood_unlock");
                 HapticService.Instance.Trigger(HapticEvent.CupDone);
                 modernBoardVersion++;
@@ -1083,36 +1134,68 @@ namespace SortStreak
             InvalidateProgressCache();
         }
 
-        private void TryTriggerTowerWinPresentation()
+        private void ShowModernWin()
         {
-            if (bloomTowerWinAppliedForLevel || modernShell == null || modernShell.TowerView == null) return;
-            bloomTowerWinAppliedForLevel = true;
-            int lv = Mathf.Max(1, CurrentLevelId);
-            if (!bloomTowerStore.ApplyWin(lv, false, GrantTowerTierReward, out var after, out _, out bool autoClaimed))
-                return;
-
-            long now = BloomTowerRules.NowLocalSeconds();
-            bloomTowerRound.ConfirmWin(after, now);
-            var receipt = bloomTowerRound.GetCompletion(true, after, now);
-            if (autoClaimed && receipt != null && !bloomTowerPresentationActive)
+            if (modernShell.FinishView.IsShowingFinish) return;
+            BloomTowerTier reward = default;
+            if (!bloomTowerWinAppliedForLevel && AllowRewards && PaidBoard)
             {
-                bloomTowerRound.MarkPresented();
-                bloomTowerPresentationActive = true;
-                modernShell.TowerView.PlayWinPresentation(receipt, bloomTowerStore.ShouldKeepStageOnBreak, () =>
-                {
-                    bloomTowerPresentationActive = false;
-                    SyncModernShell(true);
-                });
+                bloomTowerWinAppliedForLevel = true;
+                // ApplyWin already grants and records each tier. The banner only presents it.
+                bloomTowerStore.ApplyWin(CurrentLevelId, false, GrantTowerTierReward,
+                    out _, out reward, out _);
+                modernShell.HudView.Sync(BuildBoardSnapshot(), modernShell.BoardView.QuotaDisplayLimit);
             }
+            var finish = BuildFinishSnapshot();
+            // Use the settled round order. Refreshing the season here can move bots a second time.
+            if (finish.RankAward > 0 && InCampaign && season != null && rankEvent == season.id &&
+                season.Active(RankNow) && rankOrder != null && rankScores != null && opponents != null)
+                finish.Standings = BuildRankSnapshot(refreshSeason: false);
+            finish.FruitTreeReward = reward;
+            if (bloomTowerStore.IsEnabledForLevel(finish.LevelId))
+                finish.FruitTreeProgress = bloomTowerStore.LoadState()?.Progress ?? 0;
+            modernShell.SetScreen(ModernScreenKind.Finish, finish: finish);
         }
-
         public void ModernOpenStoryAlbum()
         {
-            // Temporarily hidden per UX request (re-enable by restoring SetModernPopup(ModernPopupKind.StoryAlbum))
+            SetModernPopup(ModernPopupKind.StoryAlbum);
+        }
+
+        private void PreviewSceneGift(int scene)
+        {
+            if (ledger == null || saveFault || modernShell.ActiveScreen != ModernScreenKind.Home ||
+                modernShell.ActivePopup != ModernPopupKind.None) return;
+            var home = BuildHomeSnapshot();
+            if (!home.SceneGiftReady || home.ChapterIndex != scene) return;
+            lastModernPopup = ModernPopupKind.SceneComplete;
+            modernShell.SetPopup(lastModernPopup, home);
+        }
+
+        private void ClaimSceneGift(int scene)
+        {
+            if (ledger == null || saveFault || modernShell.ActiveScreen != ModernScreenKind.Home ||
+                modernShell.ActivePopup != ModernPopupKind.SceneComplete) return;
+            var home = BuildHomeSnapshot();
+            if (!home.SceneGiftReady || home.ChapterIndex != scene) return;
+
+            // Clear the gift and grant its contents in the same recoverable transaction.
+            var tx = ledger.Begin();
+            tx.Put(RewardEconomy.SceneGiftKey(scene), 0);
+            tx.Put(StoryProgress.ShownPiecesKey, (scene + 1) * StoryProgress.PiecesPerScene);
+            tx.Put(RewardEconomy.Wallet, Economy.Balance + RewardEconomy.WorldBonus);
+            tx.Put(RewardEconomy.UndoStock, Economy.Undos + 1);
+            tx.Put(RewardEconomy.HintStock, Economy.Hints + 1);
+            tx.Put(RewardEconomy.Tickets, Economy.Vouchers + 1);
+            Persist(tx);
+            if (saveFault) return;
+            InvalidateProgressCache();
+            SetModernPopup(ModernPopupKind.None);
+            SyncModernShell(true);
         }
 
         public void ModernPlaySpecialChallenge()
         {
+            bloomTowerWinAppliedForLevel = false;
             SetModernPopup(ModernPopupKind.None);
             EnsureFlow();
             EnsureUnifiedCampaignLoaded();
@@ -1139,7 +1222,6 @@ namespace SortStreak
             }
 
             modernShowingRank = false;
-            modernDeadPopupShown = false;
             modernForceBoardIntro = true;
             modernRankRoundCollected = 0;
             modernBoardVersion++;
@@ -1252,6 +1334,7 @@ namespace SortStreak
         private void NotifyModernMoveFx(MoveFxEvent ev)
         {
             if (!IsModernBackendActive || modernShell == null) return;
+            if (modernTutorialActive && !ev.Rejected) CheckTutorialObjective(ev);
             if (ev.CollectedRankItem)
                 modernRankGiftSlot = Mathf.Max(0, verifiedPreview.Cups - 1);
             if (ev.ArrivalSlots != null)
@@ -1276,6 +1359,15 @@ namespace SortStreak
             int levels = Progress.Count > 0 ? Progress.Count : Mathf.Max(1, flow != null ? flow.MainCount : 25);
             int cleared = Progress.Count > 0 ? Progress.Cleared : MainClears;
             int sceneIdx = StoryProgress.CurrentScene(levels, cleared);
+            // Keep the oldest completed picture on Home until its gift has been opened.
+            bool giftReady = false;
+            for (int i = 0; i < cleared / StoryProgress.PiecesPerScene; i++)
+            {
+                if (PlayerPrefs.GetInt(RewardEconomy.SceneGiftKey(i), 0) != 1) continue;
+                sceneIdx = i;
+                giftReady = true;
+                break;
+            }
             int unlocked = StoryProgress.Unlocked(levels, cleared, sceneIdx);
             int streak = Mathf.Max(0, PlayerPrefs.GetInt(WinStreakKey, 0));
 
@@ -1333,6 +1425,7 @@ namespace SortStreak
                 WinStreak = streak,
                 StreakMultiplier = streak >= 2 ? 2 : 1,
                 ChapterIndex = sceneIdx,
+                SceneGiftReady = giftReady,
                 ChapterTitle = sceneIdx >= 0 && sceneIdx < HomeEnglish.Length ? HomeEnglish[sceneIdx] : "Sunny Meadow",
                 RevealedHexCount = Mathf.Clamp(unlocked, 0, 25),
                 TotalHexCount = 25,
@@ -1372,7 +1465,7 @@ namespace SortStreak
                     Title = c < StoryTitles.Length ? StoryTitles[c] : $"Chapter {c + 1}",
                     UnlockedPieces = unlockedPieces,
                     TotalPieces = totalPieces,
-                    IsUnlocked = c <= sceneIdx,
+                    IsUnlocked = unlockedPieces >= totalPieces,
                     IsCurrent = c == sceneIdx
                 });
             }
@@ -1380,21 +1473,26 @@ namespace SortStreak
             return snap;
         }
 
+        private int DisplayDifficulty => mainExpansionIndex >= 0 && mainExpansionSource == 0 && !SpecialPlaying
+            ? LevelIntro.CampaignTier(CurrentLevelId) : 0;
+
         private BoardViewSnapshot BuildBoardSnapshot()
         {
             EnsureModernRankColorForBoard();
+            var tree = bloomTowerStore.ActivateOrRefresh(CurrentLevelId);
             bool rankActive = RankUnlocked && InCampaign && season != null && season.item >= 0;
             string rkIcon = rankActive ? RankIcon : "";
             var snap = new BoardViewSnapshot
             {
                 BoardVersion = modernBoardVersion,
                 LevelId = SpecialPlaying ? -(ledger != null ? Mathf.Max(1, ledger.Current.special.number) : 1) : (CurrentLevelId > 0 ? CurrentLevelId : 1),
-                Difficulty = PlayingLevel != null ? PlayingLevel.difficulty : 0,
+                Difficulty = DisplayDifficulty,
                 CupsCollected = verifiedPreview.Cups,
                 CupsGoal = Mathf.Max(1, verifiedPreview.Goal),
                 Moves = verifiedPreview.Moves,
                 Coins = Economy.Balance,
-                WinStreak = Mathf.Max(0, PlayerPrefs.GetInt(WinStreakKey, 0)),
+                ShowFruitTreeStreak = tree != null && !tree.IsEmpty && !BloomTowerRules.IsCompleted(tree),
+                WinStreak = tree?.Progress ?? 0,
                 RestartStreakAtRisk = StreakAtRisk(),
                 ComboStreak = verifiedComboStreak,
                 IqScore = verifiedRoundScoreIq,
@@ -1407,15 +1505,16 @@ namespace SortStreak
                 AddRopeCount = Economy.Vouchers,
                 SelectedSlot = verifiedSource,
                 SelectedCut = verifiedCut,
-                HintFromSlot = modernHintFrom,
-                HintCut = modernHintCut,
-                HintToSlot = modernHintTo,
+                HintFromSlot = modernTutorialActive && tutorialIntroPending ? -1 : modernHintFrom,
+                HintCut = modernTutorialActive && tutorialIntroPending ? -1 : modernHintCut,
+                HintToSlot = modernTutorialActive && tutorialIntroPending ? -1 : modernHintTo,
                 HeaderTitle = SpecialPlaying
                     ? $"{GodotLocalization.Tr("SPECIAL_CHALLENGE_TITLE", "Special")} #{(ledger != null ? Mathf.Max(1, ledger.Current.special.number) : 1)}"
                     : GodotLocalization.TrFmt("LEVEL_NUM", Mathf.Max(1, CurrentLevelId)),
                 ToastMessage = Time.unscaledTime < messageUntil ? verifiedMessage : "",
                 IsTutorialLevel = modernTutorialActive,
-                TutorialText = GetLevel1TutorialText(),
+                ShowTutorialIntro = modernTutorialActive && tutorialIntroPending && !verifiedPreview.Won,
+                TutorialText = tutorialIntroPending ? "" : BoardTutorialText(),
                 SunColor = sunColor,
                 RankCollectColor = rankActive ? rankColor : -1,
                 RankCollectIcon = rkIcon,
@@ -1631,14 +1730,14 @@ namespace SortStreak
 
         private FinishSnapshot BuildFinishSnapshot()
         {
-            int streak = PlayerPrefs.GetInt("SortStreak.WinStreak", 1);
+            int streak = Mathf.Max(0, PlayerPrefs.GetInt(WinStreakKey, 0));
             int baseCoins = Mathf.Max(10, finishCoins);
             int levelId = Mathf.Max(1, CurrentLevelId);
             int targetBaskets = verifiedPreview != null && verifiedPreview.Goal > 0 ? verifiedPreview.Goal : 8;
             return new FinishSnapshot
             {
                 LevelId = levelId,
-                Difficulty = PlayingLevel != null ? PlayingLevel.difficulty : 0,
+                Difficulty = DisplayDifficulty,
                 TargetBaskets = targetBaskets,
                 TotalCoins = PlayerPrefs.GetInt(RewardKey, 0),
                 BaseCoins = baseCoins,
@@ -1661,9 +1760,9 @@ namespace SortStreak
             };
         }
 
-        private RankSnapshot BuildRankSnapshot()
+        private RankSnapshot BuildRankSnapshot(bool refreshSeason = true)
         {
-            EnsureModernRankSeasonReady();
+            if (refreshSeason) EnsureModernRankSeasonReady();
 
             if (season != null && opponents != null && rankOrder != null && rankScores != null)
             {

@@ -26,13 +26,14 @@ namespace SortStreak.Modern
     ///   + Godot NextButton (common_btn_bg_secondary bright blue with white border + steady crisp NEXT text).
     /// - Authentic Godot 0.90s Cart Disappear exit sequence before advancing to next level.
     /// </summary>
-    public sealed class ModernFinishView : MonoBehaviour
+    public sealed partial class ModernFinishView : MonoBehaviour
     {
         public event Action OnNextClicked;
         public event Action<string, int> OnAdRewardClicked;
         public event Action OnHomeClicked;
         public event Action OnPreviewRerollClicked;
         public event Action OnPreviewCloseClicked;
+        internal bool IsShowingFinish => _root != null && _root.gameObject.activeSelf;
 
         private const float ExitUiFadeDur = 0.18f;
         private const float CartExitDur = 0.90f;
@@ -134,7 +135,7 @@ namespace SortStreak.Modern
         private bool _nextRequested;
         private bool _entranceDone;
         private Rect _lastSafeArea;
-        private float _lastBannerSlot;
+        private Vector2 _lastFinishSize;
         private Vector2 _lastScreenSize;
 
         public void Build(Transform canvasParent, Transform worldFxParent)
@@ -264,7 +265,8 @@ namespace SortStreak.Modern
             _praiseTitleTmp = CreateTmp("PraiseTitle", rrt, new Vector2(0f, 745f), new Vector2(980f, 196f), "PERFECT!", 116, Color.white, true);
             _praiseTitleTmp.fontStyle = FontStyles.Bold;
             _praiseTitleTmp.enableAutoSizing = true;
-            _praiseTitleTmp.fontSizeMin = 84;
+            _praiseTitleTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            _praiseTitleTmp.fontSizeMin = 58;
             _praiseTitleTmp.fontSizeMax = 118;
             _praiseTitleTmp.enableVertexGradient = true;
             _praiseTitleTmp.outlineWidth = 0.34f;
@@ -328,8 +330,9 @@ namespace SortStreak.Modern
                 var titleTmp = CreateTmp("Title", crt, new Vector2(0f, 80f), new Vector2(236f, 58f), titles[i], 37, Color.white, true);
                 titleTmp.fontStyle = FontStyles.Bold;
                 titleTmp.enableAutoSizing = true;
-                titleTmp.fontSizeMin = 24;
+                titleTmp.fontSizeMin = 19;
                 titleTmp.fontSizeMax = 37;
+                titleTmp.textWrappingMode = TextWrappingModes.NoWrap;
 
                 // Crisp dark metric value centered cleanly inside white card body
                 var valTmp = CreateTmp("Value", crt, new Vector2(0f, -40f), new Vector2(234f, 110f), "0", 60, new Color(0.18f, 0.22f, 0.30f, 1f), false);
@@ -446,7 +449,7 @@ namespace SortStreak.Modern
             _adButton = GodotFinishAdButton.Create(uirt, new Vector2(0f, -642f), new Vector2(760f, 136f));
             _adButton.OnClaimClicked += (kind, count) =>
             {
-                if (_adClaimed || _nextRequested) return;
+                if (!_entranceDone || _finishAdBusy || _adClaimed || _nextRequested) return;
                 OnAdRewardClicked?.Invoke(kind, count);
             };
 
@@ -468,8 +471,7 @@ namespace SortStreak.Modern
             _nextBtn.colors = ncb;
             _nextBtn.onClick.AddListener(HandleNextClicked);
 
-            // Crisp steady bold white NEXT label (exact match to Godot's clean "Tiếp theo" / "Next", no jitter!)
-            _nextBtnText = CreateTmp("Label", _nextBtnRt, new Vector2(0f, 8f), new Vector2(680f, 108f), GodotLocalization.Tr("NEXT", "Next"), 64, Color.white, true);
+            _nextBtnText = CreateTmp("Label", _nextBtnRt, new Vector2(0f, 8f), new Vector2(680f, 108f), NextLevelLabel, 64, Color.white, true);
             _nextBtnText.fontStyle = FontStyles.Bold;
             _nextBtnText.enableAutoSizing = true;
             _nextBtnText.fontSizeMin = 34f;
@@ -522,6 +524,13 @@ namespace SortStreak.Modern
             if (_adButton != null) _adButton.ApplyTheme(theme);
             if (_iqOverlay != null) _iqOverlay.ApplyTheme(theme);
         }
+
+        private static string NextLevelLabel => GodotLocalization.CurrentLocale switch
+        {
+            "en" => "Next level",
+            "vi" => "Màn tiếp theo",
+            _ => GodotLocalization.Tr("NEXT", "Next level")
+        };
 
         public void Show(FinishSnapshot snap)
         {
@@ -577,7 +586,18 @@ namespace SortStreak.Modern
             }
 
             PrepareMainFinishVisuals(snap);
+            if (snap.FruitTreeReward.Threshold > 0 && !snap.IsPreviewMode)
+            {
+                _mainContainer.gameObject.SetActive(false);
+                _iqOverlay?.HideImmediate();
+                StartCoroutine(PlayFruitTreeReward(snap));
+                return;
+            }
+            ShowFinishIntro(snap);
+        }
 
+        private void ShowFinishIntro(FinishSnapshot snap)
+        {
             // Separate Pre-Finish IQ GENIUS! celebration phase (Godot iq_genius_feedback_step.gd):
             // Plays cleanly on its own canvas for 2.2s BEFORE the Cart rolls in -> ZERO overlap!
             bool triggerIqGenius = snap.IqScore >= 115;
@@ -587,13 +607,13 @@ namespace SortStreak.Modern
                 _iqOverlay.Present(snap.IqScore, _theme, () =>
                 {
                     if (_root != null && _root.gameObject.activeInHierarchy)
-                        BeginMainFinishSequence();
+                        ShowWinStandings(snap);
                 });
             }
             else
             {
                 if (_iqOverlay != null) _iqOverlay.HideImmediate();
-                BeginMainFinishSequence();
+                ShowWinStandings(snap);
             }
         }
 
@@ -675,13 +695,14 @@ namespace SortStreak.Modern
             _cards[1].IsTime = false;
             _cards[1].Badge.Configure(_activeEval.SecondBadge);
 
-            _cards[2].TitleTmp.text = GodotLocalization.Tr("FINISH_DATA_STREAK", "Win Streak");
-            _cards[2].TargetValue = Mathf.Max(1, snap.StreakCount);
+            bool showTree = snap.FruitTreeProgress > 0;
+            _cards[2].TitleTmp.text = showTree ? "Fruit Tree" : GodotLocalization.Tr("FINISH_DATA_STREAK", "Win Streak");
+            _cards[2].TargetValue = showTree ? snap.FruitTreeProgress : Mathf.Max(1, snap.StreakCount);
             _cards[2].IsTime = false;
             _cards[2].Badge.Configure(_activeEval.StreakBadge);
 
             if (_nextBtnText != null)
-                _nextBtnText.text = GodotLocalization.Tr("NEXT", "Next");
+                _nextBtnText.text = NextLevelLabel;
 
             for (int i = 0; i < 3; i++)
             {
@@ -722,6 +743,7 @@ namespace SortStreak.Modern
         private void BeginMainFinishSequence()
         {
             _mainContainer.gameObject.SetActive(true);
+            ApplySafeAreaFit(true);
             _elapsed = 0f;
 
             // Activate theme-appropriate Cart Hero (Fruit animated cart on grass vs Flower SortParad Spine)
@@ -999,20 +1021,29 @@ namespace SortStreak.Modern
             if (_root == null || _mainContainer == null) return;
             Vector2 curScreen = new Vector2(Screen.width, Screen.height);
             Rect curSafe = Screen.safeArea;
-            if (!force && curScreen == _lastScreenSize && curSafe == _lastSafeArea && _lastBannerSlot == UiViewportMetrics.BannerSlot) return;
-            _lastBannerSlot = UiViewportMetrics.BannerSlot;
+            Vector2 layoutSize = _root.rect.size;
+            if (layoutSize.x <= 0 || layoutSize.y <= 0) return;
+            if (!force && curScreen == _lastScreenSize && curSafe == _lastSafeArea && layoutSize == _lastFinishSize) return;
+            _lastFinishSize = layoutSize;
             _lastScreenSize = curScreen;
             _lastSafeArea = curSafe;
 
-            float fitScale = UiViewportMetrics.ComputeSafeFitScale(_root, 1020f, 1840f, 0.96f, out Vector2 centerOffset);
-            float nextY = UiViewportMetrics.BottomActionCenter - _root.rect.height * .5f;
-            centerOffset.y = nextY - _nextBtnRt.anchoredPosition.y * fitScale;
+            // Fit the entire result in one coordinate space, from the arched title
+            // to the Next button's shadow. The gameplay banner is hidden on Finish.
+            UiViewportMetrics.GetSafeInsets(_root, out float width, out float height,
+                out float topSafe, out float bottom, out float left, out float right);
+            float top = topSafe + (_activeSnap != null && _activeSnap.IsPreviewMode ? 100f : 0f);
+            const float titleTop = 884f, buttonBottom = 900f, contentWidth = 1000f;
+            float fitScale = Mathf.Min((width - left - right) / contentWidth,
+                (height - top - bottom) / (titleTop + buttonBottom));
+            if (fitScale <= 0f) return;
+            var centerOffset = new Vector2((left - right) * .5f,
+                (bottom - top + (buttonBottom - titleTop) * fitScale) * .5f);
             _mainContainer.localScale = Vector3.one * fitScale;
             _mainContainer.anchoredPosition = centerOffset;
 
             if (_qaBarGo != null)
             {
-                UiViewportMetrics.GetSafeInsets(_root, out _, out _, out float topSafe, out _, out _, out _);
                 var barRt = _qaBarGo.GetComponent<RectTransform>();
                 if (barRt != null) barRt.anchoredPosition = new Vector2(0f, -14f - topSafe);
             }
@@ -1023,8 +1054,9 @@ namespace SortStreak.Modern
             if (_root == null || !_root.gameObject.activeInHierarchy) return;
             ApplySafeAreaFit();
             if (_iqOverlay != null && _iqOverlay.IsPlaying) return;
+            if (!_mainContainer.gameObject.activeSelf) return;
 
-            if (_entranceDone && !_nextRequested && Input.GetKeyDown(KeyCode.Escape))
+            if (_entranceDone && !_nextRequested && !_finishAdBusy && Input.GetKeyDown(KeyCode.Escape))
             {
                 AudioService.Instance.PlaySfx("button");
                 if (_activeSnap != null && _activeSnap.IsPreviewMode)
@@ -1129,6 +1161,8 @@ namespace SortStreak.Modern
         private void StopAllActiveRoutines()
         {
             StopAllCoroutines();
+            ClearTreeNotice();
+            ClearWinStandings();
             _sequenceRoutine = null;
             _fireworkRoutine = null;
             _exitRoutine = null;

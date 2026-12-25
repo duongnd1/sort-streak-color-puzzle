@@ -19,6 +19,7 @@ namespace SortStreak.Modern
 #endif
 #pragma warning disable CS0067
         public event Action OnStoryAlbumClicked;
+        public event Action<int> OnSceneGiftClicked;
         public event Action OnThemeToggleClicked;
 #pragma warning restore CS0067
 
@@ -26,10 +27,12 @@ namespace SortStreak.Modern
         const string Ui = "FruitSwipeArt/Sprites/UI/";
         static readonly Color Ink = new Color32(33,46,60,255);
         static readonly Color Blue = new Color32(22,69,124,255);
-        RectTransform root, page, header, logo, streak, rankRoot, tower, board, playButton;
+        RectTransform root, page, header, logo, streak, rankRoot, tower, playButton;
+        TMP_Text difficultyLabel;
         float lastBannerSlot;
         TMP_Text coins, level, chapter, progress, wins, position, rankClock, towerClock, profileTitle, profileOk, shopLabel;
         Image trophy, rankBadge, collectible, avatar, reward, sparkle, coinShopDot, shopBtnDot;
+        RectTransform sceneGift, sceneProgress;
         RectTransform picker;
         Image selection;
         const string AvatarPref = "SortStreak.Home.ApkAvatar";
@@ -38,9 +41,12 @@ namespace SortStreak.Modern
         HomeSnapshot model;
         Vector2 lastSize;
         Rect safe;
-        Image[] covers = new Image[25];
-        float[] reveal = new float[25];
-        int lastChapter = -1, lastCount;
+        HomeScenePiece[] covers = new HomeScenePiece[PieceCount];
+        internal Func<bool> CanFlipScene;
+        int lastChapter = -1, shownCount, targetCount;
+        float flipTime, flipDuration;
+        RawImage flipBack;
+        Image flipShadow;
         long lastTick;
         RawImage painting;
         Transform effects;
@@ -150,7 +156,7 @@ namespace SortStreak.Modern
             var pill = ModernHudView.CreateCoinPill(header, () => OnShopClicked?.Invoke(),
                 out var background, out var icon, out coins);
             ModernHudView.ApplyCoinArt(background, icon, BoardVisualTheme.FruitSwipeArt);
-            coinShopDot = Pic(pill, "common_reddot", pill.sizeDelta.x - 33f, -10f, 38f, 38f, true);
+            coinShopDot = Pic(pill, "common_reddot", pill.sizeDelta.x - 38f, 0f, 38f, 38f, true);
             coinShopDot.gameObject.SetActive(false);
 
             float centerY = -pill.anchoredPosition.y + pill.sizeDelta.y * 0.5f;
@@ -185,6 +191,8 @@ namespace SortStreak.Modern
             Click(play,()=>OnPlayClicked?.Invoke());
             level = Label(play.transform,"",72,1,289,108,52,Color.white,Blue);
             Fit(level,31);
+            difficultyLabel = Label(play.transform,"",72,64,289,37,30,Color.white,Blue);
+            Fit(difficultyLabel,18);
             streak = Box(play.transform,"Streak",358,5,54,58);
             streak.pivot = new Vector2(.5f,1);
             streak.gameObject.AddComponent<HomeStreakPennant>().raycastTarget = false;
@@ -197,7 +205,78 @@ namespace SortStreak.Modern
 
         const string NamePref = "SortStreak.Profile.Name";
         const string CountryPref = "SortStreak.Rank.Country";
-        internal static string ProfileName => PlayerPrefs.GetString(NamePref, GodotLocalization.IsVietnamese ? "Bạn" : "You");
+        const string NameInitialized = NamePref + ".Initialized";
+        internal static string ProfileName
+        {
+            get
+            {
+                string saved = PlayerPrefs.GetString(NamePref, "");
+                bool oldDefault = saved.Length == 13 && !PlayerPrefs.HasKey(NameInitialized)
+                    && System.Text.RegularExpressions.Regex.IsMatch(saved, @"^Player_[0-9A-F]{6}$");
+                if (!string.IsNullOrWhiteSpace(saved) && !oldDefault) return saved;
+
+                string generated = GenerateProfileName(GodotLocalization.DetectSystemLocale());
+                PlayerPrefs.SetString(NamePref, generated);
+                PlayerPrefs.SetInt(NameInitialized, 1);
+                PlayerPrefs.Save();
+                return generated;
+            }
+        }
+
+        // Short first names leave room for two digits even on the podium.
+        internal static string GenerateProfileName(string locale)
+        {
+            string pool = locale switch
+            {
+                "vi" => "Minh|Linh|Huy|Thảo|Nam|Mai|Khánh|Hà|Ngọc|Tâm|Phúc|An",
+                "ja" => "さくら|ゆい|ハル|レン|そら|ひな",
+                "ko" => "지우|민준|서연|하늘|유나|도윤",
+                "zh_CN" => "小雨|晨阳|乐乐|小星|晓月|云飞",
+                "zh_TW" => "小雨|晨陽|樂樂|小星|曉月|雲飛",
+                "es" => "Luna|Pablo|Sofía|Diego|Inés|Luis",
+                "fr" => "Léo|Jules|Chloé|Louis|Jade|Léna",
+                "de" => "Lukas|Lena|Felix|Emil|Mia|Anna",
+                "pt_BR" => "João|Bia|Caio|Luísa|Davi|Lara",
+                "pt_PT" => "Inês|João|Rui|Ana|Diogo|Luz",
+                "it" => "Luca|Gino|Giada|Paolo|Sara|Aldo",
+                "ru" => "Миша|Ира|Анна|Лев|Олег|Маша",
+                "th" => "มะลิ|ฟ้า|ดาว|บัว|ก้อง|ต้น",
+                "id" => "Dewi|Rani|Budi|Ayu|Bayu|Dian",
+                "ms" => "Amir|Aina|Nur|Amin|Zara|Adam",
+                "fil" => "Juan|Lito|Mila|Nena|Jose|Tala",
+                "tr" => "Ece|Emre|Can|Ada|Elif|Arda",
+                "pl" => "Ola|Jan|Piotr|Ewa|Kuba|Zosia",
+                "nl" => "Daan|Noor|Bram|Saar|Sem|Fien",
+                "uk" => "Оля|Іван|Іра|Юрій|Леся|Тарас",
+                "sv" => "Alva|Erik|Linn|Axel|Saga|Nils",
+                "nb" => "Ole|Kari|Lars|Ida|Even|Liv",
+                "da" => "Søren|Bo|Freja|Mads|Ida|Lise",
+                "fi" => "Aino|Eero|Onni|Eeva|Mika|Satu",
+                "cs" => "Petr|Eva|Jan|Jana|Jiří|Ema",
+                "ro" => "Ioan|Ana|Radu|Mara|Dan|Elena",
+                "hu" => "Áron|Éva|Béla|Lili|Máté|Anna",
+                "el" => "Άννα|Νίκος|Ζωή|Άρης|Εύα|Ίρις",
+                "bg" => "Иво|Мая|Яна|Иван|Ники|Вера",
+                "sk" => "Ján|Zora|Peter|Ema|Tomáš|Eva",
+                "hr" => "Ivo|Ana|Luka|Maja|Marko|Ema",
+                "sr" => "Ана|Лука|Мила|Вук|Ива|Лазар",
+                "sl" => "Tine|Nika|Žan|Luka|Maja|Neža",
+                "lt" => "Jonas|Ieva|Matas|Lina|Rūta|Tomas",
+                "lv" => "Jānis|Līga|Anna|Māris|Ilze|Rūta",
+                "et" => "Mari|Jüri|Kati|Tõnu|Eha|Jaan",
+                "is" => "Jón|Bára|Ari|Ólafur|Eva|Yrsa",
+                "mt" => "Ġorġ|Marija|Pawlu|Rita|Lina|Toni",
+                "bn" => "রবি|মিতা|রিয়া|নীল|তারা|জয়",
+                "ta" => "கவி|மணி|நிலா|மலர்|ரவி|அருள்",
+                "ar" => "نور|عمر|ليلى|سارة|آدم|ريم",
+                "ur" => "علی|نور|عمر|حنا|احمد|مریم",
+                "he" => "נועה|אורי|יעל|עומר|טל|דנה",
+                _ => "Alex|Sam|Lily|Noah|Ava|Jack|Max|Ella|Mia|Leo|Ivy|Finn"
+            };
+            var names = pool.Split('|');
+            var rng = new System.Random(Guid.NewGuid().GetHashCode());
+            return names[rng.Next(names.Length)] + rng.Next(10, 100);
+        }
         internal static string ProfileCountry(string fallback) => PlayerPrefs.GetString(CountryPref,
             string.IsNullOrEmpty(fallback) ? "VN" : fallback);
         static readonly int[] Choices = {0,1,2,3,4,5,6,7,8,9,10,11};
@@ -206,7 +285,7 @@ namespace SortStreak.Modern
         TMP_Text countryName;
         ScrollRect portraits, countries;
         int pendingAvatar;
-        string pendingCountry, defaultName;
+        string pendingCountry;
         readonly List<string> codes = new List<string>();
         readonly Dictionary<string,string> countryNames = new Dictionary<string,string>();
         readonly List<Image> countryFlags = new List<Image>();
@@ -221,8 +300,7 @@ namespace SortStreak.Modern
             if (profileTitle) profileTitle.text = UiText.Profile;
             if (profileOk) profileOk.text = GodotLocalization.Tr("RANK_AVATAR_CONFIRM", "Confirm");
             RefreshCountryCatalog();
-            if (defaultName == null) defaultName = "Player_"+Guid.NewGuid().ToString("N").Substring(0,6).ToUpperInvariant();
-            nickname.text = PlayerPrefs.GetString(NamePref,defaultName);
+            nickname.text = ProfileName;
             SelectAvatar(SelectedIndex);
             int row = Array.IndexOf(Choices,pendingAvatar)/4;
             portraits.StopMovement();
@@ -393,6 +471,7 @@ namespace SortStreak.Modern
             string name=nickname.text.Trim();
             if (name.Length==0) { nickname.ActivateInputField(); return; }
             PlayerPrefs.SetString(NamePref,name);
+            PlayerPrefs.SetInt(NameInitialized,1);
             PlayerPrefs.SetString(CountryPref,pendingCountry);
             PlayerPrefs.SetInt(AvatarPref,pendingAvatar);
             PlayerPrefs.Save();
@@ -413,44 +492,66 @@ namespace SortStreak.Modern
             label.enableAutoSizing = true;
         }
 
+        const int GridSide = 5;
+        const int PieceCount = GridSide * GridSide;
+
         void BuildBoard()
         {
-            // Keep the native frame and mask in one coordinate system.
-            board = Box(page,"Chapter",15,343,1024,1120);
-            board.localScale = Vector3.one*(555f/1024);
-            var frame = Pic(board,"home_hex_hex_frame",0,0,1024,1120,true);
-            // Colorful Pictures (StoryAlbum) popup temporarily hidden per UX request
-            // Click(frame,()=>OnStoryAlbumClicked?.Invoke());
-            var mask = Pic(frame.transform,"home_hex_hex_mask",48,173,928,856);
-            mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-            painting = Box(mask.transform,"Painting",0,0,928,856).gameObject.AddComponent<RawImage>();
+            const float frameSize = 476f;
+            const float inset = 18f;
+            const float side = frameSize - 2 * inset;
+            const float cell = side / GridSide;
+            var board = Pic(page, "common_btn_bg_secondary", (585f-frameSize)/2, 469, frameSize, frameSize);
+            board.name = "Chapter";
+            board.pixelsPerUnitMultiplier = 2.6f;
+
+            var grid = Box(board.transform, "SceneGrid", inset, inset, side, side);
+            painting = Box(grid, "Painting", 0, 0, side, side).gameObject.AddComponent<RawImage>();
             painting.raycastTarget = false;
 
-            // Six identical sectors around the centre. The trapezoids touch the circular tile.
-            for (int sector=0;sector<6;sector++)
+            // Preserve the existing reveal order and keep the centre for the final unlock.
+            int next = 0;
+            for (int slot = 0; slot < PieceCount; slot++)
             {
-                var part = Box(mask.transform,"Sector"+sector,0,0,928,856);
-                part.pivot = new Vector2(.5f,.5f);
-                part.anchoredPosition = new Vector2(464,-428);
-                part.localRotation = Quaternion.Euler(0,0,60*sector);
-                void Cover(int index,string kind,float x,float y,float w,float h,bool flip=false)
-                {
-                    var im = Pic(part,"home_hex_cover_"+kind,x-w/2,y-h/2,w,h,true);
-                    if (flip) im.rectTransform.localRotation = Quaternion.Euler(0,0,180);
-                    covers[index] = im;
-                }
-                Cover(sector,"trapezoid",464,292,210,124,true);
-                Cover(6+sector,"triangle_out",464,137,203,187);
-                Cover(12+sector,"triangle",351,128,213,187);
-                Cover(18+sector,"triangle",577,128,213,187);
+                int index = slot == PieceCount / 2 ? PieceCount - 1 : next++;
+                var tile = Box(grid, "Piece" + index, 0, 0, cell, cell);
+                tile.pivot = new Vector2(.5f, .5f);
+                tile.anchoredPosition = new Vector2((slot % GridSide + .5f) * cell, -(slot / GridSide + .5f) * cell);
+                covers[index] = tile.gameObject.AddComponent<HomeScenePiece>();
+                covers[index].raycastTarget = false;
             }
-            covers[24] = Pic(mask.transform,"home_hex_cover_circle",386,350,156,156,true);
-            Pic(frame.transform,"home_hex_hex_grid_shadow",48,173,928,856);
-            chapter = Label(frame.transform,"",236,62,552,125,94,Color.white,Blue);
+
+            flipShadow = Box(grid, "FlipShadow", 0, 0, cell, cell).gameObject.AddComponent<Image>();
+            flipShadow.raycastTarget = false;
+            flipShadow.rectTransform.pivot = Vector2.one * .5f;
+            flipShadow.enabled = false;
+            flipBack = Box(grid, "FlipBack", 0, 0, cell, cell).gameObject.AddComponent<RawImage>();
+            flipBack.raycastTarget = false;
+            flipBack.rectTransform.pivot = Vector2.one * .5f;
+            flipBack.enabled = false;
+
+            board.raycastTarget = true;
+            var openAlbum = board.gameObject.AddComponent<Button>();
+            openAlbum.transition = Selectable.Transition.None;
+            openAlbum.onClick.AddListener(() => OnStoryAlbumClicked?.Invoke());
+
+            var title = Pic(board.transform, "common_rank_home_ranks_countdown_bg", 95, -110, 286, 112);
+            chapter = Label(title.transform, "", 20, 22, 246, 68, 46, Color.white, Blue);
             chapter.richText = true;
-            Fit(chapter,64);
-            progress = Label(frame.transform,"",377,1014,270,72,50,Color.white);
+            Fit(chapter, 26);
+            title.raycastTarget = true;
+            var badge = Pic(board.transform, "common_rank_home_ranks_countdown_bg", 162, 456, 152, 72);
+            sceneProgress = badge.rectTransform;
+            progress = Label(badge.transform, "", 10, 14, 132, 44, 30, Color.white, Blue);
+
+            var gift = Pic(board.transform, "FruitRank/ranks_gift_icon_1", 192, 432, 92, 96, true);
+            gift.name = "SceneGift";
+            sceneGift = gift.rectTransform;
+            Pic(sceneGift, "common_reddot", 67, 1, 26, 26, true);
+            Click(gift, () => OnSceneGiftClicked?.Invoke(model.ChapterIndex));
+            sceneGift.gameObject.SetActive(false);
         }
+
 
         void BuildEvents()
         {
@@ -492,8 +593,8 @@ namespace SortStreak.Modern
             lastSize = root.rect.size;
             safe = Screen.safeArea;
             if (lastSize.x<=0 || lastSize.y<=0) return;
-            UiViewportMetrics.GetSafeInsets(null, out _, out _, out float top, out _, out _, out _);
-            header.anchoredPosition = new Vector2(0, -top);
+            UiViewportMetrics.GetSafeInsets(null, out _, out float canvasHeight, out float top, out _, out _, out _);
+            header.anchoredPosition = new Vector2(0, -ModernHudView.HeaderInset(top, canvasHeight));
             lastBannerSlot = UiViewportMetrics.BannerSlot;
             float height = Mathf.Max(1f, lastSize.y - top - UiViewportMetrics.BottomActionCenter);
             float scale = Mathf.Min(lastSize.x/585,height/1064f);
@@ -511,8 +612,12 @@ namespace SortStreak.Modern
             Layout();
             coins.text = snap.Coins.ToString();
             level.text = GodotLocalization.TrFmt("LEVEL_NUM", snap.CurrentLevel);
+            int tier = LevelIntro.CampaignTier(snap.CurrentLevel);
+            level.rectTransform.sizeDelta = new Vector2(289, tier == 0 ? 108 : 68);
+            difficultyLabel.gameObject.SetActive(tier != 0);
+            difficultyLabel.text = UiText.DifficultyLabel(tier);
+            difficultyLabel.color = tier == 2 ? new Color32(255,205,255,255) : new Color32(255,235,130,255);
             chapter.text = GodotLocalization.TrFmt("OUTER_LOOP_SCENE", $"<color=#FFDA43>{snap.ChapterIndex+1}</color>");
-            progress.text = $"{snap.RevealedHexCount}/{snap.TotalHexCount}";
             wins.text = snap.WinStreak.ToString();
             streak.gameObject.SetActive(snap.WinStreak>0);
             position.text = snap.RankPosition.ToString();
@@ -536,38 +641,94 @@ namespace SortStreak.Modern
             RefreshPainting(snap);
         }
 
+        internal static void SetScenePainting(RawImage image, int scene, BoardVisualTheme theme)
+        {
+            var tex = scene == 0 ? Art("orchard")?.texture : GodotThemeCatalog.GetChapterPaintingSprite(scene,theme)?.texture;
+            image.texture = tex;
+            image.raycastTarget = false;
+            if (!tex) return;
+            float side = Mathf.Min(tex.width, tex.height);
+            float w = side / tex.width, h = side / tex.height;
+            image.uvRect = new Rect((1-w)/2, (1-h)/2, w, h);
+        }
+
         void RefreshPainting(HomeSnapshot snap)
         {
-            if (!painting || covers==null) return;
             int scene = snap.ChapterIndex;
-            if (lastChapter!=scene)
+            targetCount = Mathf.Clamp(snap.RevealedHexCount, 0, PieceCount);
+            if (scene != lastChapter || targetCount < shownCount)
             {
-                var tex = scene%8==0 ? Art("orchard")?.texture : GodotThemeCatalog.GetChapterPaintingSprite(scene,theme)?.texture;
-                painting.texture = tex;
-                if (tex)
+                lastChapter = scene;
+                SetScenePainting(painting, scene, theme);
+                int start = scene * PieceCount;
+                // Existing saves have already seen their unlocked pieces.
+                int seen = PlayerPrefs.GetInt(StoryProgress.ShownPiecesKey, start + targetCount);
+                shownCount = Mathf.Clamp(seen - start, 0, targetCount);
+                flipTime = 0;
+                flipBack.enabled = flipShadow.enabled = false;
+                for (int i = 0; i < PieceCount; i++)
                 {
-                    float span = Mathf.Min(1,856f*tex.width/(928f*tex.height));
-                    painting.uvRect = new Rect(0,(1-span)/2,1,span);
+                    var tile = CoverAt(i);
+                    tile.gameObject.SetActive(i >= shownCount);
+                    tile.rectTransform.localRotation = Quaternion.identity;
+                    tile.color = Color.white;
                 }
             }
-            int count = Mathf.Clamp(snap.RevealedHexCount,0,25);
-            painting.enabled = count>0;
-            for (int i=0;i<25;i++)
+            RefreshSceneCounter();
+        }
+
+        HomeScenePiece CoverAt(int order) => covers[order == PieceCount - 1
+            ? order : StoryProgress.PieceAt(lastChapter, PieceCount - 1, order)];
+
+        void RefreshSceneCounter()
+        {
+            progress.text = $"{shownCount}/{model.TotalHexCount}";
+            bool ready = model.SceneGiftReady && shownCount == PieceCount;
+            sceneProgress.gameObject.SetActive(!ready);
+            sceneGift.gameObject.SetActive(ready);
+        }
+
+        void UpdateSceneFlip(float dt)
+        {
+            if (shownCount >= targetCount || (picker && picker.gameObject.activeSelf) ||
+                (CanFlipScene != null && !CanFlipScene())) return;
+
+            var tile = CoverAt(shownCount);
+            var rt = tile.rectTransform;
+            if (flipTime == 0)
             {
-                int index = i==24 ? 24 : StoryProgress.PieceAt(scene,24,i);
-                if (index<0 || index>=covers.Length) continue;
-                var tile = covers[index];
-                if (!tile) continue;
-                bool animate = scene==lastChapter && i>=lastCount && i<count;
-                tile.gameObject.SetActive(i>=count || animate);
-                tile.color = Color.white;
-                tile.rectTransform.localScale = Vector3.one*1.07f;
-                if (reveal!=null && index<reveal.Length) reveal[index] = animate ? .32f : 0;
-                if (animate && effects)
-                    GodotVfxLibrary.SpawnHexCellReveal(effects,effects.InverseTransformPoint(tile.transform.position),96);
+                flipDuration = Mathf.Clamp(2f / (targetCount - shownCount), .17f, .4f);
+                flipBack.rectTransform.anchoredPosition = flipShadow.rectTransform.anchoredPosition = rt.anchoredPosition;
+                flipBack.texture = painting.texture;
+                var uv = painting.uvRect;
+                var center = rt.anchoredPosition / painting.rectTransform.rect.width + Vector2.up;
+                var size = uv.size / GridSide;
+                flipBack.uvRect = new Rect(uv.position + Vector2.Scale(center, uv.size) - size * .5f, size);
+                flipShadow.enabled = true;
+                rt.SetAsLastSibling();
+                flipBack.transform.SetAsLastSibling();
             }
-            lastCount=count;
-            lastChapter=scene;
+
+            flipTime += Mathf.Min(dt, .05f);
+            float t = Mathf.Clamp01(flipTime / flipDuration);
+            float angle = 180f * Mathf.SmoothStep(0, 1, t);
+            float lift = Mathf.Sin(angle * Mathf.Deg2Rad);
+            flipShadow.color = new Color(.16f, .08f, .02f, .65f * lift);
+            bool front = t < .5f;
+            tile.gameObject.SetActive(front);
+            flipBack.enabled = !front;
+            Graphic face = front ? (Graphic)tile : flipBack;
+            face.rectTransform.localRotation = Quaternion.Euler(0, front ? angle : angle - 180f, 0);
+            face.color = Color.Lerp(Color.white, Color.gray, .7f * lift);
+            if (t < 1f) return;
+
+            flipBack.enabled = flipShadow.enabled = false;
+            flipTime = 0;
+            shownCount++;
+            PlayerPrefs.SetInt(StoryProgress.ShownPiecesKey, lastChapter * PieceCount + shownCount);
+            if (shownCount == targetCount) PlayerPrefs.Save();
+            RefreshSceneCounter();
+            if (effects) GodotVfxLibrary.SpawnHexCellReveal(effects, effects.InverseTransformPoint(rt.position), 96);
         }
 
         static string TimeLeft(long seconds) => $"{seconds/3600:00}:{seconds/60%60:00}:{seconds%60:00}";
@@ -593,26 +754,46 @@ namespace SortStreak.Modern
             if (lastTick!=DateTimeOffset.UtcNow.ToUnixTimeSeconds()) UpdateClocks();
             float dt = Time.unscaledDeltaTime;
             elapsed+=dt;
+            if (sceneGift.gameObject.activeSelf)
+            {
+                float t = Mathf.Clamp01(Mathf.Repeat(elapsed, 2f) / .8f);
+                float angle = 12f * Mathf.Sin(t * 6f * Mathf.PI) * Mathf.Sin(t * Mathf.PI);
+                sceneGift.localRotation = Quaternion.Euler(0, 0, angle);
+            }
             logo.anchoredPosition = new Vector2(296.5f,-220.5f+3*Mathf.Sin(elapsed*1.6f));
             streak.localRotation = Quaternion.Euler(0,0,3*Mathf.Sin(elapsed*3));
             float u = Mathf.Repeat(elapsed*.28f,1);
             sparkle.rectTransform.anchoredPosition = new Vector2(34+365*u,-13);
             sparkle.color = new Color(1,1,1,Mathf.Pow(Mathf.Sin(u*Mathf.PI),4));
-            if (covers!=null && reveal!=null)
-            {
-                int len = Mathf.Min(25, Mathf.Min(covers.Length, reveal.Length));
-                for (int i=0;i<len;i++)
-                {
-                    if (reveal[i]<=0 || !covers[i]) continue;
-                    reveal[i] = Mathf.Max(0,reveal[i]-dt);
-                    float a = reveal[i]/.32f;
-                    covers[i].rectTransform.localScale = Vector3.one*(1.07f*Mathf.Sqrt(a));
-                    covers[i].color = new Color(1,1,1,a);
-                    if (a<=0) covers[i].gameObject.SetActive(false);
-                }
-            }
+            UpdateSceneFlip(dt);
         }
     }
+
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class HomeScenePiece : MaskableGraphic
+    {
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            Rect rect = rectTransform.rect;
+            void Layer(float inset, Color top, Color bottom)
+            {
+                int start = mesh.currentVertCount;
+                float left = rect.xMin + inset, right = rect.xMax - inset;
+                float low = rect.yMin + inset, high = rect.yMax - inset;
+                mesh.AddVert(new Vector3(left, low), bottom * color, Vector2.zero);
+                mesh.AddVert(new Vector3(left, high), top * color, Vector2.zero);
+                mesh.AddVert(new Vector3(right, high), top * color, Vector2.zero);
+                mesh.AddVert(new Vector3(right, low), bottom * color, Vector2.zero);
+                mesh.AddTriangle(start, start+1, start+2);
+                mesh.AddTriangle(start, start+2, start+3);
+            }
+            Layer(0, new Color32(234,193,134,255), new Color32(214,159,94,255));
+            Layer(1, Color.white, new Color32(239,190,126,255));
+            Layer(3, new Color32(255,249,235,255), new Color32(255,231,191,255));
+        }
+    }
+
 
     // Draw the streak ribbon independently of its changing number.
     [ExecuteAlways, RequireComponent(typeof(CanvasRenderer))]

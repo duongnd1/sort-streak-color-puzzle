@@ -156,7 +156,7 @@ namespace SortStreak.Modern
             awningImg.raycastTarget = false;
 
             // Inner controls row anchored safely inside awning (shifts down automatically for phone notches)
-            _headerControlsRt = CreateRect("HeaderControls", _awningRt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -152f), Vector2.zero);
+            _headerControlsRt = CreateRect("HeaderControls", _awningRt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -ModernHudView.CoinPillHeight), Vector2.zero);
 
             // Left: Round close button tucked into awning
             var closeRt = CreateRect("BtnClose", _headerControlsRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(92f, 92f));
@@ -180,8 +180,6 @@ namespace SortStreak.Modern
             // Right: Live Coin Balance pill inside awning
             _coinPillRt = ModernHudView.CreateCoinPill(_headerControlsRt, null,
                 out var cpBg, out var coinIcon, out _balanceText);
-            _coinPillRt.anchorMin = _coinPillRt.anchorMax = _coinPillRt.pivot = new Vector2(1f, 0.5f);
-            _coinPillRt.anchoredPosition = new Vector2(-34f, 0f);
             ModernHudView.ApplyCoinArt(cpBg, coinIcon, BoardVisualTheme.FruitSwipeArt);
 
             // Floating Toast pill below awning
@@ -677,7 +675,7 @@ namespace SortStreak.Modern
         private void RefreshAll()
         {
             var mgr = ShopManager.Instance;
-            if (_balanceText != null) _balanceText.text = mgr.Coins.ToString("N0", CultureInfo.InvariantCulture);
+            if (_balanceText != null) _balanceText.text = mgr.Coins.ToString();
             if (_undoStock != null) _undoStock.text = mgr.Undos.ToString();
             if (_hintStock != null) _hintStock.text = mgr.Hints.ToString();
             if (_ropeStock != null) _ropeStock.text = mgr.Ropes.ToString();
@@ -722,8 +720,8 @@ namespace SortStreak.Modern
             _lastSafeArea = Screen.safeArea;
             if (_lastRootSize.x <= 0f || _lastRootSize.y <= 0f) return;
 
-            float pxToCanvas = _lastRootSize.y / Mathf.Max(1f, Screen.height);
-            float topSafe = Mathf.Max(0f, (Screen.height - _lastSafeArea.yMax) * pxToCanvas);
+            UiViewportMetrics.GetSafeInsets(null, out _, out float canvasHeight, out float topSafe, out _, out _, out _);
+            topSafe = ModernHudView.HeaderInset(topSafe, canvasHeight);
             _lastBannerSlot = UiViewportMetrics.BannerSlot;
             float botPad = UiViewportMetrics.ComputeBottomDockPad(_root) + 28f;
 
@@ -738,7 +736,7 @@ namespace SortStreak.Modern
             if (_headerControlsRt != null)
             {
                 _headerControlsRt.offsetMax = new Vector2(0f, -topSafe);
-                _headerControlsRt.offsetMin = new Vector2(0f, -(topSafe + 152f));
+                _headerControlsRt.offsetMin = new Vector2(0f, -(topSafe + ModernHudView.CoinPillHeight));
             }
 
             // On wide tablets, keep cards cleanly centered within max 1080px column while wall/awning span 100% full width

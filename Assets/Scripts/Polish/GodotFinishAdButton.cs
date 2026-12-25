@@ -40,8 +40,8 @@ namespace SortStreak.Polish
         private const float ButtonPeakScale = 1.16f;
         private const float BadgeAppearStart = UpgradeStart;
         private const float BadgeAppearEnd = BadgeAppearStart + 0.04f;
-        private const float BadgePeakScale = 1.85f;
-        private const float BadgeRise = 26f;
+        private const float BadgePeakScale = 1.25f;
+        private const float BadgeRise = 6f;
         private const float BadgeFlashHoldEnd = ButtonPeakTime + 0.04f;
         private const float GlowStart = 2.03f;
         private const float GlowEnd = 2.50f;
@@ -156,8 +156,8 @@ namespace SortStreak.Polish
             _burstGlowImg.color = new Color(1f, 0.9f, 0.4f, 0f);
 
             // 6. NICE / GREAT / LUCKY Tier Badge (+30% larger: 280x114) with SortStreak/FinishAdBadgeFlash shader
-            _badgeBasePos = new Vector2(246f, 62f);
-            _tierBadgeImg = CreateImg("TierBadge", _rt, _badgeBasePos, new Vector2(280f, 114f),
+            _badgeBasePos = new Vector2(285f, 22f);
+            _tierBadgeImg = CreateImg("TierBadge", _rt, _badgeBasePos, new Vector2(220f, 90f),
                 reg != null ? reg.GetSprite("lucky") : null);
             var flSh = reg != null ? reg.GetShader("SortStreak/FinishAdBadgeFlash") : Shader.Find("SortStreak/FinishAdBadgeFlash");
             if (flSh != null)

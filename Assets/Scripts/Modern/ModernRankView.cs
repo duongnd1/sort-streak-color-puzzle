@@ -7,6 +7,113 @@ using UnityEngine.UI;
 
 namespace SortStreak.Modern
 {
+    // Work on the Image's fitted quad so the face follows the cup at any aspect ratio.
+    public sealed class FruitCupExpression : BaseMeshEffect
+    {
+        readonly struct Face
+        {
+            public readonly Vector2 Size, Left, Right, Mouth;
+            public readonly float Radius;
+            public Face(int w,int h,int lx,int ly,int rx,int ry,int radius,int mx,int my)
+            {
+                Size = new Vector2(w,h);
+                Left = new Vector2(lx,ly);
+                Right = new Vector2(rx,ry);
+                Radius = radius;
+                Mouth = new Vector2(mx,my);
+            }
+        }
+
+        // Eye and smile centers measured from the top left of the seven trophy sprites.
+        static readonly Face[] Faces = {
+            new Face(215,332,65,119,142,119,26,104,149),
+            new Face(171,362,50,146,124,146,13,88,173),
+            new Face(203,350,93,138,162,134,21,133,163),
+            new Face(199,358,70,141,141,140,22,106,171),
+            new Face(192,363,59,157,132,157,20,96,188),
+            new Face(192,359,63,141,131,136,16,101,165),
+            new Face(251,366,92,151,173,151,19,134,177)
+        };
+        Sprite current;
+        int index;
+        float started, blink, smile;
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            current = null;
+            index = -1;
+            blink = smile = 0f;
+        }
+
+        void Update()
+        {
+            var sprite = ((Image)graphic).sprite;
+            if (sprite != current)
+            {
+                current = sprite;
+                string key = sprite ? sprite.name : "";
+                index = key.Length == 8 && key.StartsWith("trophy_",StringComparison.Ordinal)
+                    ? key[7] - '1' : -1;
+                started = Time.unscaledTime + .12f * (index % 3);
+                blink = smile = 0f;
+                graphic.SetVerticesDirty();
+            }
+            if ((uint)index >= Faces.Length) return;
+            float t = Mathf.Repeat(Time.unscaledTime-started, 3.4f + .23f*index);
+            float close = Mathf.SmoothStep(0f,1f,1f-Mathf.Abs(t-.65f)/.14f);
+            float grin = Mathf.SmoothStep(0f,1f,1f-Mathf.Abs(t-.76f)/.46f);
+            if (blink == close && smile == grin) return;
+            blink = close;
+            smile = grin;
+            graphic.SetVerticesDirty();
+        }
+
+        public override void ModifyMesh(VertexHelper mesh)
+        {
+            if (!IsActive() || smile <= 0f || mesh.currentVertCount != 4 || (uint)index >= Faces.Length) return;
+            var face = Faces[index];
+            UIVertex lo = default, hi = default;
+            mesh.PopulateUIVertex(ref lo,0);
+            mesh.PopulateUIVertex(ref hi,2);
+            mesh.Clear();
+            // Only subdivide the facial strip. Leave the crown, props and plinth still.
+            const int columns = 36, rows = 36;
+            float top = Mathf.Min(face.Left.y,face.Right.y)-face.Radius-15f;
+            float bottom = face.Mouth.y+26f;
+            for (int row=0; row<=rows; row++)
+            {
+                float y = row==0 ? 0 : row==rows ? face.Size.y : Mathf.Lerp(top,bottom,(row-1f)/(rows-2));
+                for (int col=0; col<=columns; col++)
+                {
+                    float u = col/(float)columns;
+                    float x = u*face.Size.x;
+                    Vector2 eye = x < (face.Left.x+face.Right.x)*.5f ? face.Left : face.Right;
+                    float dx = (x-eye.x)/face.Radius;
+                    float dy = y-eye.y;
+                    float mask = Mathf.SmoothStep(1f,0f,(Mathf.Abs(dx)-.85f)/.54f)
+                               * Mathf.SmoothStep(1f,0f,(Mathf.Abs(dy)-face.Radius)/14f);
+                    // Pineapple already smiles with closed eyes, and the orange is winking.
+                    bool closed = index==1 || (index==2 && eye.x==face.Right.x);
+                    float lift = closed ? -3f*smile : blink*(face.Radius*.18f*(dx*dx-.5f)-dy*.87f);
+                    float mx = x-face.Mouth.x, my = y-face.Mouth.y;
+                    float laugh = smile * (1f-mask) * Mathf.SmoothStep(1f,0f,Mathf.Abs(mx)/35f)
+                                       * Mathf.SmoothStep(1f,0f,Mathf.Abs(my)/25f);
+                    var v = lo;
+                    v.position.x = Mathf.Lerp(lo.position.x,hi.position.x,u+mx*.26f*laugh/face.Size.x);
+                    v.position.y = Mathf.Lerp(hi.position.y,lo.position.y,(y+mask*lift+my*.42f*laugh)/face.Size.y);
+                    v.uv0.x = Mathf.Lerp(lo.uv0.x,hi.uv0.x,u);
+                    v.uv0.y = Mathf.Lerp(hi.uv0.y,lo.uv0.y,y/face.Size.y);
+                    mesh.AddVert(v);
+                    if (row==0 || col==0) continue;
+                    int i = row*(columns+1)+col;
+                    mesh.AddTriangle(i-columns-2,i-columns-1,i);
+                    mesh.AddTriangle(i-columns-2,i,i-1);
+                }
+            }
+        }
+    }
+
     public sealed class ModernRankView : MonoBehaviour
     {
         public event Action OnCloseClicked;
@@ -135,40 +242,44 @@ namespace SortStreak.Modern
             arch = Box(page,"Arch",0,0,585,482);
             arch.gameObject.AddComponent<RectMask2D>();
             backdrop = Pic(arch,"rank_header_bg",0,0,585,590).rectTransform;
-            header = Box(page,"Stage",0,0,585,495);
-            header.localScale = new Vector3(1f,StageScale,1f);
-            Pic(header,"rank_list_divider",0,472,585,28);
-            Pic(header,"fruit_left",-13,441,133,59,true);
-            Pic(header,"fruit_right",462,440,141,61,true);
+            // Compress the stage layout only. The page supplies a uniform screen scale.
+            header = Box(page,"Stage",0,0,585,495*StageScale);
+            Pic(header,"rank_list_divider",0,425,585,25);
+            Pic(header,"fruit_left",-13,397,133,53,true);
+            Pic(header,"fruit_right",462,396,141,55,true);
             for (int i=0;i<petals.Length;i++)
                 petals[i] = Pic(header,"petal_"+i,0,0,11,12,true).rectTransform;
-            Click(Pic(header,"rank_back_button",1,36,85,85),()=>OnCloseClicked?.Invoke());
-            titleLabel = Label(header,GodotLocalization.Tr("RANK_LEADERBOARD_TITLE","Leaderboard"),78,51,429,64,45,Color.white,new Color32(47,82,17,255));
+            Click(Pic(header,"rank_back_button",3,32,81,81,true),()=>OnCloseClicked?.Invoke());
+            titleLabel = Label(header,GodotLocalization.Tr("RANK_LEADERBOARD_TITLE","Leaderboard"),86,41,413,62,45,Color.white,new Color32(47,82,17,255));
             titleLabel.enableAutoSizing = true;
             titleLabel.fontSizeMin = 24;
             titleLabel.fontSizeMax = 45;
-            Pic(header,Clock+"time_bg",223,110,135,35);
-            Pic(header,Clock+"board",224,112,28,28);
-            Pic(header,Clock+"bg",216,105,44,44);
-            hand = Pic(header,Clock+"point",235,113,6,14).rectTransform;
+            var clock = Box(header,"Countdown",216,93,142,44);
+            Pic(clock,Clock+"time_bg",7,5,135,35,true);
+            Pic(clock,Clock+"board",8,8,28,28,true);
+            Pic(clock,Clock+"bg",0,0,44,44,true);
+            hand = Pic(clock,Clock+"point",19,8,6,14,true).rectTransform;
             hand.pivot = new Vector2(.5f,0);
-            hand.anchoredPosition = new Vector2(238,-127);
-            Pic(header,Clock+"center_dot",234,123,8,8);
-            timer = Label(header,"",256,111,93,30,17,Color.white);
-            Pic(header,"shadow",186,372,213,42);
-            previous = Pic(header,"trophy_1",30,228,144,211,true);
-            next = Pic(header,"locked_2",410,228,144,211,true);
-            padlock = Pic(header,"badge_tier_lock",459,295,47,55,true);
-            ring = Pic(header,"sparkle_ring",146,142,286,275,true).rectTransform;
+            hand.anchoredPosition = new Vector2(22,-22);
+            Pic(clock,Clock+"center_dot",18,18,8,8,true);
+            timer = Label(clock,"",40,7,93,30,17,Color.white);
+            Pic(header,"shadow",186,335,213,38);
+            previous = Pic(header,"trophy_1",30,205,144,190,true);
+            next = Pic(header,"locked_2",410,205,144,190,true);
+            padlock = Pic(header,"badge_tier_lock",459,263,47,55,true);
+            ring = Pic(header,"sparkle_ring",146,128,286,248,true).rectTransform;
             ring.GetComponent<Image>().color = new Color(1,1,1,.18f);
-            trophy = Pic(header,"trophy_1",171,149,234,253,true);
+            trophy = Pic(header,"trophy_1",171,137,234,225,true);
             trophy.gameObject.AddComponent<IconEntrance>();
-            tier = Label(header,"",157,400,264,47,30,Color.white,new Color32(99,54,22,255));
-            left = Pic(header,"btn_tier_arrow",6,233,48,60,true);
+            trophy.gameObject.AddComponent<FruitCupExpression>();
+            previous.gameObject.AddComponent<FruitCupExpression>();
+            next.gameObject.AddComponent<FruitCupExpression>();
+            tier = Label(header,"",157,360,264,43,30,Color.white,new Color32(99,54,22,255));
+            left = Pic(header,"btn_tier_arrow",9,207,48,60,true);
             left.rectTransform.pivot = new Vector2(.5f,.5f);
-            left.rectTransform.anchoredPosition = new Vector2(33,-263);
+            left.rectTransform.anchoredPosition = new Vector2(33,-237);
             left.rectTransform.localScale = new Vector3(-1,1,1);
-            right = Pic(header,"btn_tier_arrow",531,233,48,60,true);
+            right = Pic(header,"btn_tier_arrow",531,207,48,60,true);
             Click(left,()=>SelectTier(selected-1));
             Click(right,()=>SelectTier(selected+1));
             Click(previous,()=>SelectTier(selected-1));
@@ -235,7 +346,7 @@ namespace SortStreak.Modern
             if (selected>1) previous.sprite = Art(Key(selected-1));
             if (selected<Titles.Length) next.sprite = Art(Key(selected+1));
             padlock.gameObject.SetActive(selected>data.Tier || (selected==data.Tier && selected<Titles.Length));
-            padlock.rectTransform.anchoredPosition = selected>data.Tier ? new Vector2(288,-274) : new Vector2(484,-322);
+            padlock.rectTransform.anchoredPosition = selected>data.Tier ? trophy.rectTransform.anchoredPosition : next.rectTransform.anchoredPosition;
             padlock.transform.SetAsLastSibling();
             ring.gameObject.SetActive(selected==data.Tier);
         }
@@ -301,7 +412,7 @@ namespace SortStreak.Modern
             for (int i=0;i<petals.Length;i++)
             {
                 float u = Mathf.Repeat(t*.14f+i*.33f,1);
-                petals[i].anchoredPosition = new Vector2(94+i*185+25*Mathf.Sin(t+i),-u*455);
+                petals[i].anchoredPosition = new Vector2(94+i*185+25*Mathf.Sin(t+i),-u*455*StageScale);
                 petals[i].localRotation = Quaternion.Euler(0,0,t*62+i*117);
             }
         }
@@ -350,7 +461,7 @@ namespace SortStreak.Modern
             var name = Label(r,row.Name,207,33,nameWidth,42,25,Ink);
             name.alignment = TextAlignmentOptions.MidlineLeft;
             if (!row.IsPlayer) name.text = BotLabel(row.Name,name,nameWidth);
-            name.fontSizeMin = 20;
+            name.fontSizeMin = row.IsPlayer ? 14 : 20;
             name.fontSizeMax = 25;
             name.enableAutoSizing = true;
             if (!string.IsNullOrEmpty(row.CountryCode))

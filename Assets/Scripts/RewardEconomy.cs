@@ -85,7 +85,10 @@ namespace SortStreak
             return true;
         }
 
-        public int Finish(int id, int clearedBefore, out bool chapter, out bool world, int cups=1, bool doubled=false)
+        internal static string SceneGiftKey(int scene) => "SortStreak.SceneGift.Pending." + scene;
+
+        public int Finish(int id, int clearedBefore, out bool chapter, out bool world, int cups=1, bool doubled=false,
+            bool deferSceneGift=false)
         {
             chapter = world = false;
             string key = CampaignProgress.ClearKey(id);
@@ -100,6 +103,12 @@ namespace SortStreak
                     if (read(CampaignProgress.ClearKey(i)) == 0) chapter = false;
                 world = (clearedBefore + 1) % StoryProgress.PiecesPerScene == 0;
                 if (chapter) reward += ChapterBonus;
+                if (world && deferSceneGift)
+                {
+                    // Record eligibility with the first clear. Older saves already received their gold.
+                    write(SceneGiftKey(clearedBefore / StoryProgress.PiecesPerScene), 1);
+                    world = false;
+                }
                 if (world) reward += WorldBonus;
                 write(Wallet,Balance + reward);
             }
