@@ -101,6 +101,7 @@ namespace SortStreak.Modern
         public int[] MovedColors;
         public bool[] MovedCovered;
         public int CupsCollected;
+        public int TotalCupsAfterMove;
         public int ComboStreak;
         public int LocksOpened;
         public bool IceShattered;

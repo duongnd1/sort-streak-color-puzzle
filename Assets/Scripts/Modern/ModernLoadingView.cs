@@ -18,7 +18,7 @@ namespace SortStreak.Modern
     /// </summary>
     public sealed class ModernLoadingView : MonoBehaviour
     {
-        public const string LoadingBgResourcePath = "FruitSwipeArt/Sprites/UI/Loading/loading_bg";
+        public const string LoadingBgResourcePath = GodotThemeCatalog.LoadingBackgroundPath;
         private const string LogoResourcePath = "FruitSwipeArt/Sprites/UI/game_logo";
         private const string CardBgResourcePath = "FruitSwipeArt/Sprites/UI/Loading/loading_card_bg";
         private const string BarTrackResourcePath = "FruitSwipeArt/Sprites/UI/Loading/loading_bar_track";
@@ -365,10 +365,9 @@ namespace SortStreak.Modern
 
             _isBooting = false;
             _bootRoutine = null;
+            onFinished?.Invoke();
             if (!_flashBackdropActive)
                 yield return FadeOutAndHide(0.28f);
-
-            onFinished?.Invoke();
         }
 
         private IEnumerator FadeOutAndHide(float dur)

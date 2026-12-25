@@ -95,11 +95,11 @@ namespace SortStreak.EditorTools
             Debug.Log("[AdsConfigSetup] Added SORTSTREAK_ADMOB for Android & iOS. Make sure GoogleMobileAds Unity package is imported.");
         }
 
-        [MenuItem("SortStreak/Ads/Use Mock Ad Simulator (Remove SORTSTREAK_ADMOB)", false, 31)]
+        [MenuItem("SortStreak/Ads/Disable AdMob in mobile builds", false, 31)]
         public static void DisableAdMobDefine()
         {
             SetDefineForMobile(AdMobDefine, false);
-            Debug.Log("[AdsConfigSetup] Removed SORTSTREAK_ADMOB -> using interactive MockAdProvider simulator.");
+            Debug.Log("[AdsConfigSetup] Disabled AdMob in mobile builds. Play Mode still uses Google test ads.");
         }
 
         [MenuItem("SortStreak/Ads/Enable Firebase Remote Config + Analytics", false, 40)]

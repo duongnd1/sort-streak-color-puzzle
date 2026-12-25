@@ -18,10 +18,35 @@ namespace SortStreak.Polish
         public const float ReferenceAspect = ReferenceWidth / ReferenceHeight; // 0.5625 (9:16)
 
         /// <summary>
-        /// Guaranteed minimum bottom safe reserve (11% of screen height) across ALL UI screens
-        /// so bottom banners, collapsible ads, and OS gesture bars never overlap interactive controls.
+        /// Convert the physical bottom margin to the current layout's coordinate space.
         /// </summary>
-        public const float MinBottomReserveRatio = 0.11f;
+        public const float MinBottomPixels = 75f;
+        public const float BoosterCenter = 108f;
+        // Includes space for the price pill that extends below the circular button.
+        private const float DockGap = 22f;
+        public static float BannerSlot { get; private set; } = 162f;
+
+        public static void InitializeBannerSlot()
+        {
+            GetCanvasSize(null, out _, out float canvasHeight);
+            string key = $"SortStreak.AdaptiveBanner.v1.{Application.platform}.{Screen.width}x{Screen.height}.{Mathf.RoundToInt(Screen.dpi)}";
+            float pixels = PlayerPrefs.GetFloat(key, 0f);
+            if (!(pixels > 0f && pixels < Screen.height * .35f))
+            {
+                pixels = Ads.GodotAdManager.GetLayoutBannerHeightPixels();
+                if (!(pixels > 0f && pixels < Screen.height * .35f))
+                {
+                    // Do not persist an estimate if the native SDK is unavailable.
+                    BannerSlot = 162f;
+                    return;
+                }
+                PlayerPrefs.SetFloat(key, pixels);
+                PlayerPrefs.Save();
+            }
+            BannerSlot = Mathf.Ceil(pixels * canvasHeight / Mathf.Max(1, Screen.height));
+        }
+        public static float BottomReserve(float layoutHeight) =>
+            MinBottomPixels * layoutHeight / Mathf.Max(1, Screen.height);
 
         public static void ApplyExpandScaler(CanvasScaler scaler)
         {
@@ -95,20 +120,21 @@ namespace SortStreak.Polish
             rightSafe = ((sw - xMax) / sw) * canvasW;
             float rawBottom = (yMin / sh) * canvasH;
             bottomSafe = includeBottomReserve
-                ? Mathf.Max(rawBottom, canvasH * MinBottomReserveRatio)
+                ? Mathf.Max(rawBottom, BottomReserve(canvasH))
                 : rawBottom;
             topSafe = ((sh - yMax) / sh) * canvasH;
         }
 
         /// <summary>
-        /// Returns bottom dock clearance that guarantees at least 11% screen height WITHOUT double-stacking
-        /// an active banner on top of the 11% reserve (only expands further if rawBottom + banner exceeds 11%).
+        /// The safe area and banner share the minimum margin.
         /// </summary>
-        public static float ComputeBottomDockPad(RectTransform anyChildOrRoot, float activeBannerCanvasPx)
+        public static float ComputeBottomDockPad(RectTransform anyChildOrRoot)
         {
             GetSafeInsets(anyChildOrRoot, out _, out float canvasH, out _, out float rawBottom, out _, out _, includeBottomReserve: false);
-            return Mathf.Max(rawBottom + Mathf.Max(0f, activeBannerCanvasPx), canvasH * MinBottomReserveRatio);
+            return Mathf.Max(rawBottom + BannerSlot + DockGap, BottomReserve(canvasH));
         }
+
+        public static float BottomActionCenter => ComputeBottomDockPad(null) + BoosterCenter;
 
         public static float ComputeSafeFitScale(
             RectTransform anyChildOrRoot,
@@ -117,7 +143,8 @@ namespace SortStreak.Polish
             float fillRatio,
             out Vector2 safeCenterOffset)
         {
-            GetSafeInsets(anyChildOrRoot, out float cw, out float ch, out float top, out float bot, out float left, out float right);
+            GetSafeInsets(anyChildOrRoot, out float cw, out float ch, out float top, out _, out float left, out float right);
+            float bot = ComputeBottomDockPad(anyChildOrRoot);
             float safeW = Mathf.Max(200f, cw - left - right);
             float safeH = Mathf.Max(200f, ch - top - bot);
             safeCenterOffset = new Vector2((left - right) * 0.5f, (bot - top) * 0.5f);
