@@ -797,7 +797,7 @@ namespace SortStreak.Polish
                 stageRoot = rootGo.transform;
             }
 
-            if (FindObjectOfType<EventSystem>() == null)
+            if (FindFirstObjectByType<EventSystem>() == null)
             {
                 var es = new GameObject("EventSystem");
                 es.AddComponent<EventSystem>();

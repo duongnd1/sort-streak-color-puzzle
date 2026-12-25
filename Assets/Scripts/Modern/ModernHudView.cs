@@ -369,7 +369,7 @@ namespace SortStreak.Modern
             _tutorialRt = CreateAlignedPanel("TutorialBanner", _root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 268f), new Vector2(880f, 94f), out _tutorialBgImg);
             _tutorialBgImg.raycastTarget = false;
             _tutorialText = CreateTmp("TutorialText", _tutorialRt, Vector2.zero, Vector2.zero, "", 27, TextAlignmentOptions.Center, InkDeepCocoa, false);
-            _tutorialText.enableWordWrapping = true;
+            _tutorialText.textWrappingMode = TextWrappingModes.Normal;
             _tutorialText.enableAutoSizing = true;
             _tutorialText.fontSizeMin = 19f;
             _tutorialText.fontSizeMax = 27f;

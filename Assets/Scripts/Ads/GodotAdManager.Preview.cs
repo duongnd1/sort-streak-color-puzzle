@@ -8,11 +8,11 @@ namespace SortStreak.Ads
     {
         private const string PreviewMenu = "SortStreak/Ads/Play Mode/";
 
-        private static bool CanPreview()
+        private static bool CanPreview(bool isForcedAd = true)
         {
             if (!Application.isPlaying || _instance == null)
                 Debug.LogWarning("[Ads] Enter Play Mode and wait for the game to start.");
-            else if (GodotAdPolicy.ShouldSuppressAds)
+            else if (isForcedAd && GodotAdPolicy.ShouldSuppressAds)
                 Debug.LogWarning("[Ads] No Ads is active. Check the purchase or Debug No-Ads setting.");
             else if (!_instance._ready || _instance._showing || !_instance._launchFinished)
                 Debug.LogWarning("[Ads] Wait for startup to finish and close any open ad first.");
@@ -23,7 +23,7 @@ namespace SortStreak.Ads
         [MenuItem(PreviewMenu + "Rewarded", false, 10)]
         private static void PreviewReward()
         {
-            if (!CanPreview()) return;
+            if (!CanPreview(false)) return;
             if (!_instance.CheckRewardAvailable("editor_preview"))
             {
                 Debug.LogWarning("[Ads] Rewarded is disabled or still loading.");

@@ -139,7 +139,7 @@ namespace SortStreak
                 if (frame % 30 == 0) Debug.Log("[Motion] frame=" + frame + " time=" + Time.unscaledTime);
                 if (screen == null)
                 {
-                    screen = UnityEngine.Object.FindObjectOfType<GameScreen>();
+                    screen = UnityEngine.Object.FindFirstObjectByType<GameScreen>();
                     if (screen == null) return;
                     screen.PreviewWithoutRewards = true;
                     output = "Builds/QA140/" + Application.version;

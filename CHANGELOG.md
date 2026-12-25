@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.5.1] - 2026-12-25
+### Added & Changed
+- **Shop & Settings UI Polish** ([ModernShopView.cs](Assets/Scripts/Modern/ModernShopView.cs), [ModernPopupsView.cs](Assets/Scripts/Modern/ModernPopupsView.cs)):
+  - Removed the bottom wooden footer bar (`SHOP` dock / `Restore Purchases` / simulated IAP note) from Shop so scrollable shelves extend edge-to-edge with dynamic bottom safe-area & banner padding (`UiViewportMetrics.ComputeBottomDockPad + 28f`).
+  - Expanded card heights and vertical spacing on `Remove Ads` (`252`), `No Ads + Bundle` (`264`), `Starter Pack` (`252`), and `Piggy Bank` (`296`) so titles, descriptions, progress bar, and buttons sit cleanly separated.
+  - Removed `Restore purchases` from the Settings popup and compacted the standard Settings modal height (`1080 -> 920`) for balanced `Language` + `OK` layout.
+- **Gameplay, Finish & Rewarded Ads 1:1 Godot Parity** ([ModernBoardView.cs](Assets/Scripts/Modern/ModernBoardView.cs), [ModernFinishView.cs](Assets/Scripts/Modern/ModernFinishView.cs), [ModernPopupsView.cs](Assets/Scripts/Modern/ModernPopupsView.cs), [GameScreen.ModernBridge.cs](Assets/Scripts/GameScreen.ModernBridge.cs), [GameScreen.Verified.cs](Assets/Scripts/GameScreen.Verified.cs), [GodotAdManager.cs](Assets/Scripts/Ads/GodotAdManager.cs), [GodotAdManager.Mobile.cs](Assets/Scripts/Ads/GodotAdManager.Mobile.cs), [GodotAdManager.Preview.cs](Assets/Scripts/Ads/GodotAdManager.Preview.cs), [AdsRemoteConfig.cs](Assets/Scripts/Ads/AdsRemoteConfig.cs), [AdsConfig.asset](Assets/Resources/Ads/AdsConfig.asset)):
+  - Scaled all in-game combo & praise callout wordmarks (`Nice!`, `Great!`, `Excellent!`, `Amazing!`, `Incredible!`, `Unstoppable!`, `Legendary!`, `Smart Move!`, `Full Basket!`, etc.) up by **+50% (×1.5)**.
+  - Removed the legacy purple `RankChip` badge floating over `PERFECT!` on Finish to match Godot 1:1 (Rank collectibles are handled exclusively by the pre-Finish sliding `RankCollectBar` sequence).
+  - Decoupled **Remove Ads (`No Ads`)** from opt-in **Rewarded Ads** so owning No Ads only suppresses forced ads (Banner, Interstitial, App Open, Native) while keeping Rewarded Ads available across Finish, Shop, Boosters, Special Challenge, and Keep Streak.
+  - Set `finish_ad_only_hard_or_endless = true` (`1`) in `AdsRemoteConfig` & `AdsConfig.asset` to match Godot's Hard/Super Hard Finish Ad Reward rule.
+  - Added the **Keep Streak (`keep_streak`)** Rewarded Ad option to the Restart popup whenever `WinStreak > 0`, letting players watch a Rewarded Ad to restart while preserving Win Streak, Rank streak multiplier, and Bloom Tower streak.
+- **Unity 6.3 (`6000.3.30f1`) Zero-Warning API Modernization** (17 runtime & editor scripts):
+  - Resolved all 32 `CS0618` deprecation warnings: migrated `TMP_Text.enableWordWrapping` → `textWrappingMode`, `Object.FindObjectOfType<T>()` → `FindFirstObjectByType<T>()`, `PlayerSettings` Android scripting/icon APIs → `NamedBuildTarget.Android` (`Adaptive` icons), and minimum Android API → `AndroidApiLevel25`.
+
 ## [1.5.0] - 2026-12-24
 ### Added & Changed
 - **Full-Screen Market-Stall Shop & Piggy Bank System (Phase 1)** ([ShopCatalog.json](Assets/Resources/Shop/ShopCatalog.json), [ShopCatalog.cs](Assets/Scripts/Shop/ShopCatalog.cs), [IShopBillingProvider.cs](Assets/Scripts/Shop/IShopBillingProvider.cs), [ShopManager.cs](Assets/Scripts/Shop/ShopManager.cs), [ModernShopView.cs](Assets/Scripts/Modern/ModernShopView.cs), `Assets/Resources/FruitSwipeArt/Sprites/UI/Shop/`):

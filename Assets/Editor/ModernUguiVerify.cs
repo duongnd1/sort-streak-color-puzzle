@@ -104,7 +104,7 @@ namespace SortStreak.EditorTools
                 }
 
                 // 2. Verify GameScreen + ModernShellController in Main.unity
-                var screen = UnityEngine.Object.FindObjectOfType<GameScreen>();
+                var screen = UnityEngine.Object.FindFirstObjectByType<GameScreen>();
                 if (screen == null) throw new InvalidOperationException("GameScreen missing in Main.unity.");
                 screen.PreviewWithoutRewards = true; // Keep PlayerPrefs & campaign ledger clean during automated tests!
                 if (!screen.IsModernBackendActive) throw new InvalidOperationException("Expected RenderBackendMode.ModernUGUI active.");

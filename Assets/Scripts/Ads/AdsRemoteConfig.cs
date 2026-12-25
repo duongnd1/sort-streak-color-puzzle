@@ -12,6 +12,6 @@ namespace SortStreak.Ads
         public bool enable_rewarded = true;
         public bool enable_native = false;
         public bool IsFinishAdRewardEnabled = true;
-        public bool finish_ad_only_hard_or_endless = false;
+        public bool finish_ad_only_hard_or_endless = true;
     }
 }

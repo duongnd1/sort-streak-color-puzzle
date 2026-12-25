@@ -90,7 +90,7 @@ namespace SortStreak.Modern
             if (reg && reg.primaryFont) t.font = reg.primaryFont;
             t.raycastTarget = false;
             t.alignment = TextAlignmentOptions.Center;
-            t.enableWordWrapping = false;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
             t.overflowMode = TextOverflowModes.Ellipsis;
             t.richText = false;
             t.fontSize = size;

@@ -226,7 +226,7 @@ namespace SortStreak.Polish
                 trt.anchoredPosition = new Vector2(54f, 0f);
                 trt.sizeDelta = new Vector2(210f, 72f);
                 _rowA.CountTxt.alignment = TextAlignmentOptions.Left;
-                _rowA.CountTxt.enableWordWrapping = false;
+                _rowA.CountTxt.textWrappingMode = TextWrappingModes.NoWrap;
                 _rowA.CountTxt.enableAutoSizing = true;
                 _rowA.CountTxt.fontSizeMin = 24f;
                 _rowA.CountTxt.fontSizeMax = 48f;
@@ -275,7 +275,7 @@ namespace SortStreak.Polish
                 trt.anchoredPosition = Vector2.zero;
                 trt.sizeDelta = new Vector2(560f, 72f);
                 _rowA.CountTxt.alignment = TextAlignmentOptions.Center;
-                _rowA.CountTxt.enableWordWrapping = false;
+                _rowA.CountTxt.textWrappingMode = TextWrappingModes.NoWrap;
                 _rowA.CountTxt.enableAutoSizing = true;
                 _rowA.CountTxt.fontSizeMin = 24f;
                 _rowA.CountTxt.fontSizeMax = 44f;
@@ -540,7 +540,7 @@ namespace SortStreak.Polish
             if (reg != null && reg.primaryFont != null) tmp.font = reg.primaryFont;
             tmp.text = "x1500";
             tmp.fontSize = 48f;
-            tmp.enableWordWrapping = false;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.enableAutoSizing = true;
             tmp.fontSizeMin = 24f;
             tmp.fontSizeMax = 48f;

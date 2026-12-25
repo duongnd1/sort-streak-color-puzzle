@@ -264,7 +264,7 @@ namespace SortStreak
         {
             try
             {
-                var screen = UnityEngine.Object.FindObjectOfType<GameScreen>();
+                var screen = UnityEngine.Object.FindFirstObjectByType<GameScreen>();
                 Require(screen != null, "Main scene");
                 screen.PreviewWithoutRewards = true;
                 const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;

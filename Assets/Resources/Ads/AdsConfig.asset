@@ -19,4 +19,4 @@ MonoBehaviour:
   enable_rewarded: 1
   enable_native: 0
   IsFinishAdRewardEnabled: 1
-  finish_ad_only_hard_or_endless: 0
+  finish_ad_only_hard_or_endless: 1

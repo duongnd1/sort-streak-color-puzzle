@@ -88,12 +88,9 @@ namespace SortStreak.Modern
         private RectTransform _dataRowRt;
         private readonly DataCardSlot[] _cards = new DataCardSlot[3];
 
-        // Encouragement + Optional Rank pill + 9-cell ClearProgressReward & Tooltip
+        // Encouragement + 9-cell ClearProgressReward & Tooltip
         private CanvasGroup _encourageGroup;
         private TMP_Text _encourageTmp;
-        private GameObject _rankBannerGo;
-        private Image _rankIconImg;
-        private TMP_Text _rankBannerText;
 
         private RectTransform _clearProgressRt;
         private Image _cpTrackImg;
@@ -366,26 +363,10 @@ namespace SortStreak.Modern
             _encourageTmp = CreateTmp("Text", encRt, Vector2.zero, new Vector2(880f, 128f),
                 "You found your rhythm!\nYour streak beats <color=#F19E15>92%</color> of players!", 46, Color.white, true);
             _encourageTmp.fontStyle = FontStyles.Bold;
-            _encourageTmp.enableWordWrapping = true;
+            _encourageTmp.textWrappingMode = TextWrappingModes.Normal;
             _encourageTmp.enableAutoSizing = true;
             _encourageTmp.fontSizeMin = 30;
             _encourageTmp.fontSizeMax = 48;
-
-            // Optional compact Rank Award pill (only shown when Rank event points were earned, tucked neatly at top-right)
-            _rankBannerGo = new GameObject("RankChip", typeof(RectTransform), typeof(Image));
-            _rankBannerGo.transform.SetParent(uirt, false);
-            var rbRt = _rankBannerGo.GetComponent<RectTransform>();
-            rbRt.anchorMin = new Vector2(0.5f, 1f);
-            rbRt.anchorMax = new Vector2(0.5f, 1f);
-            rbRt.pivot = new Vector2(0.5f, 1f);
-            rbRt.anchoredPosition = new Vector2(0f, -118f);
-            rbRt.sizeDelta = new Vector2(360f, 52f);
-            var rbBg = _rankBannerGo.GetComponent<Image>();
-            rbBg.color = new Color(0.36f, 0.22f, 0.62f, 0.88f);
-            rbBg.raycastTarget = false;
-            _rankIconImg = CreateImg("RankIcon", rbRt, new Vector2(-138f, 0f), new Vector2(40f, 40f), null);
-            _rankBannerText = CreateTmp("RankTxt", rbRt, new Vector2(20f, 0f), new Vector2(270f, 46f), "+4  |  #50 -> #48", 26, Color.white, true);
-            _rankBannerGo.SetActive(false);
 
             // 3. 9-cell Godot ClearProgressReward Track (exact Godot proportions: 9 square cells + right-end Gift!)
             var cpGo = new GameObject("ClearProgressReward", typeof(RectTransform));
@@ -713,16 +694,6 @@ namespace SortStreak.Modern
             // Encouragement text (clean 2-line Godot layout, no coin box clutter!)
             _encourageTmp.text = _activeEval.EncouragementRichText;
             _encourageGroup.alpha = 0f;
-
-            // Optional Rank chip
-            bool hasRank = snap.RankAward > 0;
-            _rankBannerGo.SetActive(hasRank);
-            if (hasRank)
-            {
-                GodotThemeCatalog.ApplySprite(_rankIconImg, GodotThemeCatalog.GetRankCollectSprite(snap.RankCollectIcon), Color.white, true);
-                string multStr = snap.RankMultiplier > 1 ? $" (x{snap.RankMultiplier})" : "";
-                _rankBannerText.text = $"+{snap.RankAward}{multStr}  |  #{snap.RankBefore} -> #{snap.RankAfter}";
-            }
 
             // 9-cell Clear Progress bar (exact Godot ClearProgressRewardView!)
             int maxP = ProgressCellCount;
