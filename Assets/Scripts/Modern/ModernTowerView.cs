@@ -123,7 +123,7 @@ namespace SortStreak.Modern
         private RectTransform _closeBtnRt;
         private RectTransform _playBtnRt;
         private float _topSafeInset;
-        private float _bottomSafeInset;
+        private float _lastBannerSlot;
         private Rect _lastSafeArea;
         private Vector2 _lastScreenSize;
         private Image _playBtnImg;
@@ -1317,14 +1317,16 @@ namespace SortStreak.Modern
             if (_root == null) return;
             Vector2 curScreen = new Vector2(Screen.width, Screen.height);
             Rect curSafe = Screen.safeArea;
-            if (!force && curScreen == _lastScreenSize && curSafe == _lastSafeArea) return;
+            if (!force && curScreen == _lastScreenSize && curSafe == _lastSafeArea && _lastBannerSlot == UiViewportMetrics.BannerSlot) return;
+            _lastBannerSlot = UiViewportMetrics.BannerSlot;
             _lastScreenSize = curScreen;
             _lastSafeArea = curSafe;
 
-            UiViewportMetrics.GetSafeInsets(_root, out _, out _, out _topSafeInset, out _bottomSafeInset, out _, out _);
+            UiViewportMetrics.GetSafeInsets(_root, out _, out _, out _topSafeInset, out _, out _, out _);
             if (_closeBtnRt != null) _closeBtnRt.anchoredPosition = new Vector2(-28f, -34f - _topSafeInset);
             if (_infoBtnRt != null) _infoBtnRt.anchoredPosition = new Vector2(-144f, -34f - _topSafeInset);
-            if (_playBtnRt != null) _playBtnRt.anchoredPosition = new Vector2(0f, 16f + _bottomSafeInset);
+            if (_playBtnRt != null) _playBtnRt.anchoredPosition = new Vector2(0f,
+                UiViewportMetrics.BottomActionCenter - _playBtnRt.rect.height * .5f);
         }
 
         private void Update()

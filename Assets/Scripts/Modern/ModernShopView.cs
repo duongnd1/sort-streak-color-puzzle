@@ -17,7 +17,7 @@ namespace SortStreak.Modern
     ///   2. COINS: 3-column grid (Daily Free, Ad Coin Bag with red counter badge, 6 Coin Packs with progressive AI coin piles, Ad Helper Box).
     ///   3. BOOSTERS: 3-column & featured Coin Booster Shop (Undo, Hint, +1 Rope, Helper Combo).
     /// - Cozy wooden plank floor footer with Shop Stall icon + Restore Purchases button.
-    /// - Respects 11% bottom reserve (UiViewportMetrics) and adapts cleanly across all aspect ratios.
+    /// - Uses the shared bottom reserve and adapts to the device safe area.
     /// </summary>
     public sealed class ModernShopView : MonoBehaviour
     {
@@ -45,7 +45,7 @@ namespace SortStreak.Modern
         private ScrollRect _scroll;
         private RectTransform _content;
         private TMP_Text _balanceText;
-        private TMP_Text _stockText;
+        private TMP_Text _undoStock, _hintStock, _ropeStock;
         private RectTransform _coinPillRt;
         private RectTransform _toastRt;
         private Image _toastBg;
@@ -53,6 +53,7 @@ namespace SortStreak.Modern
         private float _toastTimer;
         private float _balancePulse;
         private Vector2 _lastRootSize;
+        private float _lastBannerSlot;
         private Rect _lastSafeArea;
         private bool _built;
 
@@ -171,26 +172,21 @@ namespace SortStreak.Modern
             closeRt.gameObject.AddComponent<CommonButtonMotion>();
 
             // Center: Compact Booster Stock pill inside awning
-            var stockPill = CreateRect("BoosterStockPill", _headerControlsRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-42f, 0f), new Vector2(356f, 72f));
+            var stockPill = CreateRect("BoosterStockPill", _headerControlsRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-72f, 0f), new Vector2(438f, 80f));
             var spImg = stockPill.gameObject.AddComponent<Image>();
             spImg.sprite = _roundedSp;
             spImg.type = Image.Type.Sliced;
             spImg.color = new Color32(255, 248, 226, 244);
-            _stockText = CreateTmp("StockText", stockPill, Vector2.zero, new Vector2(336f, 54f), "", 25, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
-            _stockText.fontStyle = FontStyles.Bold;
-            _stockText.enableAutoSizing = true; _stockText.fontSizeMin = 17f; _stockText.fontSizeMax = 25f;
+            _undoStock = CreateStockCounter(stockPill, "undo", -140f);
+            _hintStock = CreateStockCounter(stockPill, "hint", 0f);
+            _ropeStock = CreateStockCounter(stockPill, "rope", 140f);
 
             // Right: Live Coin Balance pill inside awning
-            _coinPillRt = CreateRect("AwningCoinPill", _headerControlsRt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-34f, 0f), new Vector2(284f, 76f));
-            _coinPillRt.pivot = new Vector2(1f, 0.5f);
-            var cpBg = _coinPillRt.gameObject.AddComponent<Image>();
-            cpBg.sprite = _roundedSp;
-            cpBg.type = Image.Type.Sliced;
-            cpBg.color = new Color32(255, 248, 226, 250);
-            CreateIcon("CoinIcon", _coinPillRt, new Vector2(-98f, 0f), new Vector2(64f, 64f), LoadHomeSprite("game_coin_icon"));
-            _balanceText = CreateTmp("BalanceText", _coinPillRt, new Vector2(28f, 0f), new Vector2(186f, 56f), "0", 36, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
-            _balanceText.fontStyle = FontStyles.Bold;
-            _balanceText.enableAutoSizing = true; _balanceText.fontSizeMin = 22f; _balanceText.fontSizeMax = 36f;
+            _coinPillRt = ModernHudView.CreateCoinPill(_headerControlsRt, null,
+                out var cpBg, out var coinIcon, out _balanceText);
+            _coinPillRt.anchorMin = _coinPillRt.anchorMax = _coinPillRt.pivot = new Vector2(1f, 0.5f);
+            _coinPillRt.anchoredPosition = new Vector2(-34f, 0f);
+            ModernHudView.ApplyCoinArt(cpBg, coinIcon, BoardVisualTheme.FruitSwipeArt);
 
             // === BOTTOM COZY WOODEN PLANK FLOOR DOCK (100% edge-to-edge full width to screen bottom) ===
             _floorRt = CreateRect("WoodFloorDock", _panel, new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 146f));
@@ -702,17 +698,26 @@ namespace SortStreak.Modern
             });
         }
 
+        private TMP_Text CreateStockCounter(RectTransform parent, string key, float centerX)
+        {
+            CreateIcon(key + "Icon", parent, new Vector2(centerX - 32f, 0f),
+                new Vector2(62f, 62f), ResolveBoosterIcon(key));
+            var count = CreateTmp(key + "Count", parent, new Vector2(centerX + 32f, 0f),
+                new Vector2(64f, 54f), "0", 32, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+            count.fontStyle = FontStyles.Bold;
+            count.enableAutoSizing = true;
+            count.fontSizeMin = 14f;
+            count.fontSizeMax = 32f;
+            return count;
+        }
+
         private void RefreshAll()
         {
-            bool vi = GodotLocalization.IsVietnamese;
             var mgr = ShopManager.Instance;
             if (_balanceText != null) _balanceText.text = mgr.Coins.ToString("N0", CultureInfo.InvariantCulture);
-            if (_stockText != null)
-            {
-                _stockText.text = vi
-                    ? $"U:{mgr.Undos}  |  H:{mgr.Hints}  |  Dây:{mgr.Ropes}"
-                    : $"U:{mgr.Undos}  |  H:{mgr.Hints}  |  R:{mgr.Ropes}";
-            }
+            if (_undoStock != null) _undoStock.text = mgr.Undos.ToString();
+            if (_hintStock != null) _hintStock.text = mgr.Hints.ToString();
+            if (_ropeStock != null) _ropeStock.text = mgr.Ropes.ToString();
             for (int i = 0; i < _refreshCallbacks.Count; i++)
                 _refreshCallbacks[i]?.Invoke();
         }
@@ -729,7 +734,7 @@ namespace SortStreak.Modern
         private void Update()
         {
             if (!IsOpen) return;
-            if (_root.rect.size != _lastRootSize || Screen.safeArea != _lastSafeArea)
+            if (_root.rect.size != _lastRootSize || Screen.safeArea != _lastSafeArea || _lastBannerSlot != UiViewportMetrics.BannerSlot)
                 UpdateLayout();
 
             if (_toastTimer > 0f)
@@ -756,7 +761,9 @@ namespace SortStreak.Modern
 
             float pxToCanvas = _lastRootSize.y / Mathf.Max(1f, Screen.height);
             float topSafe = Mathf.Max(0f, (Screen.height - _lastSafeArea.yMax) * pxToCanvas);
-            float botSafe = Mathf.Max(0f, _lastSafeArea.yMin * pxToCanvas);
+            _lastBannerSlot = UiViewportMetrics.BannerSlot;
+            // Restore sits 14 units above the center of the 146-unit footer.
+            float botSafe = UiViewportMetrics.BottomActionCenter - (146f * .5f + 14f);
 
             // Expand awning smoothly over notch & wood floor over OS gesture bar (100% edge-to-edge full screen!)
             float awningH = 242f + topSafe;
@@ -903,8 +910,9 @@ namespace SortStreak.Modern
             t.fontSize = fontSize;
             t.alignment = align;
             t.color = color;
-            t.enableWordWrapping = false;
-            t.overflowMode = TextOverflowModes.Ellipsis;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            // The shop font has no ellipsis glyph. Keep labels within their own cells.
+            t.overflowMode = TextOverflowModes.Truncate;
             t.raycastTarget = false;
             if (outline != OutlineStyle.None && t.font != null)
             {
@@ -960,8 +968,8 @@ namespace SortStreak.Modern
             return rt;
         }
 
-        private static Sprite LoadHomeSprite(string key) => Resources.Load<Sprite>(HomeArt + key);
-        private static Sprite LoadHudSprite(string key) => Resources.Load<Sprite>(HudArt + key);
+        private static Sprite LoadHomeSprite(string key) => GodotThemeCatalog.LoadResourceSprite(HomeArt + key);
+        private static Sprite LoadHudSprite(string key) => GodotThemeCatalog.LoadResourceSprite(HudArt + key);
 
         private static Sprite LoadRawShopSprite(string key)
         {

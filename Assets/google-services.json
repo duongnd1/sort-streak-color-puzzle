@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "561945871646",
-    "project_id": "chpwatersort",
-    "storage_bucket": "chpwatersort.firebasestorage.app"
+    "project_number": "767631116157",
+    "project_id": "fruit-streak-9f810",
+    "storage_bucket": "fruit-streak-9f810.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:561945871646:android:daeb12d2b2a4025a86f50f",
+        "mobilesdk_app_id": "1:767631116157:android:abac77b7f68b62fd746e14",
         "android_client_info": {
-          "package_name": "com.chp.watersort"
+          "package_name": "com.chp.fruitstreak"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyD81YPZ28trKS933kqrpFmsVkQXtcq5VOw"
+          "current_key": "AIzaSyBku9fwP-LiKjpad0-FuDQ6nIZ__--2iag"
         }
       ],
       "services": {

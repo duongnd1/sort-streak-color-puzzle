@@ -435,6 +435,62 @@ namespace SortStreak.Polish
         private static readonly int PropMainTex = Shader.PropertyToID("_MainTex");
         private static readonly int PropColor = Shader.PropertyToID("_Color");
 
+        private Material _ownedMaterial;
+        private MeshRenderer _shadow;
+        private SpriteRenderer _top, _bottom, _topShadow, _bottomShadow;
+
+        public void EnableShadow(SpriteRenderer top, SpriteRenderer bottom)
+        {
+            if (_shadow != null) return;
+            _top = top;
+            _bottom = bottom;
+            var root = new GameObject("RopeShadow");
+            root.transform.SetParent(transform, false);
+            root.transform.localPosition = new Vector3(0.026f, -0.032f, 0f);
+            root.AddComponent<MeshFilter>().sharedMesh = _mesh;
+            _shadow = root.AddComponent<MeshRenderer>();
+            _shadow.sharedMaterial = _mr.sharedMaterial;
+            _shadow.sortingOrder = _mr.sortingOrder - 1;
+            _topShadow = CreateCapShadow();
+            _bottomShadow = CreateCapShadow();
+        }
+
+        private SpriteRenderer CreateCapShadow()
+        {
+            var cap = new GameObject("KnotShadow").AddComponent<SpriteRenderer>();
+            cap.transform.SetParent(_shadow.transform, false);
+            cap.sortingOrder = _shadow.sortingOrder;
+            return cap;
+        }
+
+        private void LateUpdate()
+        {
+            if (_shadow == null) return;
+            // Reuse the final bend and unroll controls, including during refill.
+            _mr.GetPropertyBlock(_mpb);
+            var tint = new Color(0.14f, 0.07f, 0.05f, 0.12f * _mpb.GetColor(PropColor).a);
+            _mpb.SetColor(PropColor, tint);
+            _shadow.SetPropertyBlock(_mpb);
+            SyncCapShadow(_top, _topShadow, tint);
+            SyncCapShadow(_bottom, _bottomShadow, tint);
+        }
+
+        private static void SyncCapShadow(SpriteRenderer cap, SpriteRenderer shadow, Color tint)
+        {
+            shadow.enabled = cap.enabled && cap.gameObject.activeSelf;
+            if (!shadow.enabled) return;
+            shadow.sprite = cap.sprite;
+            shadow.color = tint;
+            shadow.transform.SetLocalPositionAndRotation(cap.transform.localPosition, cap.transform.localRotation);
+            shadow.transform.localScale = cap.transform.localScale;
+        }
+
+        private void OnDestroy()
+        {
+            if (_mesh != null) Destroy(_mesh);
+            if (_ownedMaterial != null) Destroy(_ownedMaterial);
+        }
+
         private MeshFilter _mf;
         private MeshRenderer _mr;
         private Mesh _mesh;
@@ -536,7 +592,7 @@ namespace SortStreak.Polish
                 var reg = PolishMaterialRegistry.Instance;
                 var sh = reg != null ? reg.GetShader("SortStreak/RopeDeformAA") : Shader.Find("SortStreak/RopeDeformAA");
                 if (sh != null)
-                    _mr.sharedMaterial = new Material(sh);
+                    _mr.sharedMaterial = _ownedMaterial = new Material(sh);
             }
 
             _mr.sortingOrder = sortingOrder;

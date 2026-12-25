@@ -26,7 +26,8 @@ namespace SortStreak.Modern
         const string Ui = "FruitSwipeArt/Sprites/UI/";
         static readonly Color Ink = new Color32(33,46,60,255);
         static readonly Color Blue = new Color32(22,69,124,255);
-        RectTransform root, page, sky, logo, streak, rankRoot, tower, board;
+        RectTransform root, page, header, logo, streak, rankRoot, tower, board, playButton;
+        float lastBannerSlot;
         TMP_Text coins, level, chapter, progress, wins, position, rankClock, towerClock, profileTitle, profileOk, shopLabel;
         Image trophy, rankBadge, collectible, avatar, reward, sparkle, coinShopDot, shopBtnDot;
         RectTransform picker;
@@ -132,39 +133,53 @@ namespace SortStreak.Modern
             root = Box(canvasParent,"ModernHomeView",0,0,0,0);
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
-            sky = Pic(root,"common_homepage_bg",0,0,585,1280).rectTransform;
-            sky.anchorMin = sky.anchorMax = sky.pivot = new Vector2(.5f,.5f);
-            sky.anchoredPosition = Vector2.zero;
+            var sky = Box(root,"HomeBackground",0,0,0,0);
+            sky.pivot = new Vector2(.5f,.5f);
+            var art = sky.gameObject.AddComponent<Image>();
+            art.sprite = GodotThemeCatalog.GetHomeBackgroundSprite();
+            art.raycastTarget = false;
+            var fitter = sky.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fitter.aspectRatio = art.sprite ? art.sprite.rect.width / art.sprite.rect.height : 9f / 16f;
             page = Box(root,"HomePage",0,0,585,1135);
             page.anchorMin = page.anchorMax = page.pivot = new Vector2(.5f,1);
 
-            avatar = Pic(page,"common_rank_avatar_animal_06",26,57,72,72,true);
-            var frame = Pic(page,"common_rank_avatar_frame_current",20,51,84,84,true);
+            // Keep the header in HUD canvas units while the chapter page scales independently.
+            header = Box(root, "HomeHeader", 0, 0, 0, 0);
+            header.anchorMax = Vector2.one;
+            var pill = ModernHudView.CreateCoinPill(header, () => OnShopClicked?.Invoke(),
+                out var background, out var icon, out coins);
+            ModernHudView.ApplyCoinArt(background, icon, BoardVisualTheme.FruitSwipeArt);
+            coinShopDot = Pic(pill, "common_reddot", pill.sizeDelta.x - 33f, -10f, 38f, 38f, true);
+            coinShopDot.gameObject.SetActive(false);
+
+            float centerY = -pill.anchoredPosition.y + pill.sizeDelta.y * 0.5f;
+            avatar = Pic(header, "common_rank_avatar_animal_06", 34, centerY - 50, 100, 100, true);
+            avatar.gameObject.AddComponent<IconEntrance>();
+            var frame = Pic(header, "common_rank_avatar_frame_current", 26, centerY - 58, 116, 116, true);
             Click(frame,OpenAvatars);
-            Click(Pic(page,"common_nav_round_bg",342,51,85,85,true),()=>OnSettingsClicked?.Invoke());
-            Pic(page,"common_setting",360,69,48,48,true);
+            var settings = Pic(header, "common_nav_round_bg", 0, 0, 134, 134, true);
+            settings.rectTransform.anchorMin = settings.rectTransform.anchorMax = Vector2.one;
+            settings.rectTransform.anchoredPosition = new Vector2(pill.anchoredPosition.x - pill.sizeDelta.x - 76f, -centerY);
+            Pic(settings.transform, "common_setting", 30, 30, 74, 74, true);
+            Click(settings, () => OnSettingsClicked?.Invoke());
 #if UNITY_EDITOR || SORTSTREAK_QA_TEST
             // QA Test Mode level picker pill tucked cleanly in top bar between Avatar and Settings
-            var qaBtnGo = Box(page, "BtnQaHomeLevel", 142, 62, 168, 56).gameObject;
+            var qaBtnGo = Box(header, "BtnQaHomeLevel", 230, centerY - 44, 286, 88).gameObject;
             var qaBtnImg = qaBtnGo.AddComponent<Image>();
             qaBtnImg.color = new Color32(36, 134, 224, 238);
             Click(qaBtnImg, () => OnQaPickerClicked?.Invoke());
-            Label(qaBtnGo.transform, "QA: CHON LV", 4, 4, 160, 48, 21, Color.white, Blue);
+            Label(qaBtnGo.transform, "QA: CHON LV", 0, 0, 286, 88, 34, Color.white, Blue);
 #endif
-            var coinPillImg = Pic(page,"game_coin_pill",415,52,168,84);
-            Click(coinPillImg, () => OnShopClicked?.Invoke());
-            Pic(page,"game_coin_icon",435,66,53,53,true);
-            coins = Label(page,"0",483,67,79,49,31,Ink);
-            Fit(coins,16);
-            coinShopDot = Pic(page, "common_reddot", 554, 48, 24, 24, true);
-            coinShopDot.gameObject.SetActive(false);
 
             var brand = Pic(page,"game_logo",125.5f,124f,342f,194f,true);
             logo = brand.rectTransform;
+            brand.gameObject.AddComponent<IconEntrance>();
             BuildBoard();
             BuildEvents();
 
             var play = Pic(page,"common_btn_bg_secondary",75,1004,435,120);
+            playButton = play.rectTransform;
             play.rectTransform.pivot = new Vector2(.5f,.5f);
             play.rectTransform.anchoredPosition = new Vector2(292.5f,-1064);
             Click(play,()=>OnPlayClicked?.Invoke());
@@ -477,15 +492,16 @@ namespace SortStreak.Modern
             lastSize = root.rect.size;
             safe = Screen.safeArea;
             if (lastSize.x<=0 || lastSize.y<=0) return;
-            sky.sizeDelta = new Vector2(1752,2336)*Mathf.Max(lastSize.x/1752,lastSize.y/2336);
-            float px = lastSize.y/Mathf.Max(1,Screen.height);
-            float top = Mathf.Max(0,(Screen.height-safe.yMax)*px);
-            float bottom = Mathf.Max(safe.yMin*px, lastSize.y*UiViewportMetrics.MinBottomReserveRatio);
-            float height = lastSize.y-top-bottom;
-            float scale = Mathf.Min(lastSize.x/585,height/1140);
+            UiViewportMetrics.GetSafeInsets(null, out _, out _, out float top, out _, out _, out _);
+            header.anchoredPosition = new Vector2(0, -top);
+            lastBannerSlot = UiViewportMetrics.BannerSlot;
+            float height = Mathf.Max(1f, lastSize.y - top - UiViewportMetrics.BottomActionCenter);
+            float scale = Mathf.Min(lastSize.x/585,height/1064f);
             page.localScale = Vector3.one*scale;
             if (picker) picker.GetChild(0).localScale = page.localScale;
-            page.anchoredPosition = new Vector2(0,-top);
+            float extra = Mathf.Max(0f, height - 1064f * scale) * .5f;
+            page.anchoredPosition = new Vector2(0,-top - extra);
+            playButton.anchoredPosition = new Vector2(292.5f, -(height-extra)/scale);
         }
 
         public void Sync(HomeSnapshot snap)
@@ -573,7 +589,7 @@ namespace SortStreak.Modern
         void Update()
         {
             if (!root || !root.gameObject.activeInHierarchy || model==null) return;
-            if (root.rect.size!=lastSize || Screen.safeArea!=safe) Layout();
+            if (root.rect.size!=lastSize || Screen.safeArea!=safe || lastBannerSlot != UiViewportMetrics.BannerSlot) Layout();
             if (lastTick!=DateTimeOffset.UtcNow.ToUnixTimeSeconds()) UpdateClocks();
             float dt = Time.unscaledDeltaTime;
             elapsed+=dt;
