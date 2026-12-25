@@ -50,7 +50,6 @@ namespace SortStreak.Modern
             public SpriteRenderer DropTick;
             public Transform PotTransform;
             public SpriteRenderer PotSr;
-            public SpriteRenderer PegSr;
             public SpriteRenderer PotIceSr;
             public Material PotMeltMat;
             public GameObject WoodLockRoot;
@@ -175,12 +174,12 @@ namespace SortStreak.Modern
         private readonly System.Random _backdropRandom = new System.Random();
         private int _boardColorIndex;
         private SpriteRenderer _shelfSr;
-        private Sprite _basketPegSp;
-        private float _shelfTargetH = 1.48f;
+        private const float ShelfTargetH = 1.38f;
         private float _potTargetWorld = 0.94f;
-        private float _beamCenterLocalY = 1.06f;
-        private float _pegSpanWorld = 0.23f;
+        private float _basketCenterY;
+        private const float FirstItemPx = 82f;
         private float _lastCameraAspect = -1f;
+        private bool _noMovesLayout;
         private Rect _lastSafeArea;
 
         private BoardViewSnapshot _lastSnapshot;
@@ -319,11 +318,11 @@ namespace SortStreak.Modern
                     float aspect = boardCamera != null && boardCamera.aspect > 0.25f ? boardCamera.aspect : ((float)Screen.width / Mathf.Max(1f, Screen.height));
                     float camW = camH * aspect;
                     float pitchWorld = _colPitchPx / Mathf.Max(1f, _ppu);
-                    float targetW = Mathf.Min(camW * 0.96f, Mathf.Max(5.2f, _boardSpanWidthWorld + pitchWorld * 0.72f));
-                    float targetH = _shelfTargetH;
+                    float targetW = Mathf.Min(camW * 1.058f, Mathf.Max(5.2f, _boardSpanWidthWorld + pitchWorld * 0.95f));
+                    float targetH = ShelfTargetH;
                     var b = shelfSp.bounds.size;
-                    // Align board.png's opaque horizontal beam center (+0.3251 * targetH) directly to _ropeTopWorldY + _beamCenterLocalY
-                    _shelfSr.transform.localPosition = new Vector3(0f, _ropeTopWorldY + _beamCenterLocalY - 0.3251f * targetH, 0.1f);
+                    // Align board.png's opaque horizontal beam center (+0.3251 * targetH) directly to _ropeTopWorldY
+                    _shelfSr.transform.localPosition = new Vector3(0f, _ropeTopWorldY - 0.3251f * targetH, 0.1f);
                     _shelfSr.transform.localScale = new Vector3(
                         targetW / Mathf.Max(0.1f, b.x),
                         targetH / Mathf.Max(0.1f, b.y),
@@ -416,29 +415,23 @@ namespace SortStreak.Modern
             _boardSpanWidthWorld = count * pitchWorld;
             startX = -((count - 1) * 0.5f) * pitchWorld;
 
-            potTargetWorld = Mathf.Min(1.02f, pitchWorld * 0.88f);
+            potTargetWorld = Mathf.Min(0.72f, pitchWorld * 0.86f);
             _potTargetWorld = potTargetWorld;
 
-            // Compute exact basket handle apex, thicker wooden rail height (+45%), and Option-1 brass hook span above the handle
+            // The rope origin is the beam center. Rest the basket base on its upper edge.
             float potH = potTargetWorld * (220f / 190f);
-            float handleApexY = 0.36f + 0.445f * potH;
-            _shelfTargetH = Mathf.Clamp(potTargetWorld * 1.56f, 1.38f, 1.66f);
-            _pegSpanWorld = Mathf.Clamp(potTargetWorld * 0.25f, 0.21f, 0.26f);
-            _beamCenterLocalY = handleApexY + _pegSpanWorld;
-
-            // Keep the hanging rail between the shelf counter and the booster dock.
-            float topHudPx = topSafe + ModernHudView.ShelfBottom + 16f;
-            float botHudPx = UiViewportMetrics.ComputeBottomDockPad(null) + 216f;
+            _basketCenterY = 0.09f + potH * 0.5f;
+            float topHudPx = ModernHudView.HeaderInset(topSafe, canvasH) + ModernHudView.ShelfBottom + 23f;
+            float botHudPx = ModernHudView.DockPad(canvasH) + 216f;
+            // The notice can overlap the rope tails, but must clear the last row of fruit.
+            if (_noMovesLayout) botHudPx += 156f;
             float topPlayWorldY = (camH * 0.5f) - (topHudPx / Mathf.Max(1f, canvasH)) * camH;
             float botPlayWorldY = -(camH * 0.5f) + (botHudPx / Mathf.Max(1f, canvasH)) * camH;
 
-            // Place wooden beam cleanly below QuotaTray 0/N tab with breathing room
-            float beamTopAboveRope = _beamCenterLocalY + 0.115f * _shelfTargetH + 0.12f;
-            _ropeTopWorldY = topPlayWorldY - beamTopAboveRope;
-            // The first item hangs at a fixed 95 px. Reserve space below the knot for the drop check.
-            const float checkClearance = 0.70f;
-            float firstItem = 95f / _ppu;
-            float tail = ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 0.54f : 0.72f;
+            _ropeTopWorldY = topPlayWorldY - _basketCenterY - potH * 0.5f;
+            float checkClearance = Mathf.Lerp(0.70f, 1.30f, Mathf.InverseLerp(1920f, 2400f, canvasH));
+            float firstItem = FirstItemPx / _ppu;
+            float tail = ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 0.65f : 0.72f;
             float steps = maxCap - 1 + tail;
             float available = _ropeTopWorldY - botPlayWorldY - checkClearance;
             slotStepWorld = Mathf.Clamp((available - firstItem) / Mathf.Max(steps, 1f), 0.25f, 0.95f);
@@ -446,7 +439,7 @@ namespace SortStreak.Modern
             ropeLengthPx = firstItem * _ppu + steps * _slotStepPx;
             float slack = available - ropeLengthPx / _ppu;
             _ropeTopWorldY -= Mathf.Max(0f, slack) * 0.5f;
-            _flowerTargetWorld = Mathf.Min(0.90f, Mathf.Min(pitchWorld * 0.82f, slotStepWorld * 0.94f));
+            _flowerTargetWorld = Mathf.Min(0.90f, Mathf.Min(pitchWorld * 0.90f, slotStepWorld * 0.94f));
         }
 
         private void ReconcileColumnsInPlace(BoardViewSnapshot snap)
@@ -475,7 +468,6 @@ namespace SortStreak.Modern
                 if (oldBySlot.TryGetValue(colSnap.SlotId, out var existing))
                 {
                     existing.BaseLocalPos = targetPos;
-                    SyncPegTransform(existing, !colSnap.IsSunPot);
                     nextRigs.Add(existing);
                     keptSlots.Add(colSnap.SlotId);
                 }
@@ -485,7 +477,7 @@ namespace SortStreak.Modern
                     if (FullJuiceEnabled)
                     {
                         var depths = new float[colSnap.Flowers.Length];
-                        for (int f = 0; f < depths.Length; f++) depths[f] = 95f + f * created.SlotStepPx;
+                        for (int f = 0; f < depths.Length; f++) depths[f] = FirstItemPx + f * created.SlotStepPx;
                         created.RefillMotion = new GodotRefillInplaceMotion(_colPitchPx, depths, colSnap.IsLocked, new Vector2(70f, created.RopeLengthPx));
                     }
                     nextRigs.Add(created);
@@ -515,6 +507,7 @@ namespace SortStreak.Modern
 
         private void RebuildColumns(BoardViewSnapshot snap, bool playIntro)
         {
+            _noMovesLayout = snap.IsDead;
             CancelDrag();
             _selectedSlot = -1;
             _selectedCut = -1;
@@ -565,7 +558,7 @@ namespace SortStreak.Modern
                 {
                     var depths = new float[colSnap.Flowers.Length];
                     for (int f = 0; f < depths.Length; f++)
-                        depths[f] = 95f + f * _slotStepPx;
+                        depths[f] = FirstItemPx + f * _slotStepPx;
                     intro.AddColumn(i, i, count, depths, colSnap.IsLocked, new Vector2(70f, ropeLengthPx), latchLanes[i], ropeLengthPx);
                     colorDict[i] = colSnap.Flowers;
                 }
@@ -578,7 +571,7 @@ namespace SortStreak.Modern
                 intro.Seal();
                 _introMotion = intro;
 
-                if (FullJuiceEnabled)
+                if (FullJuiceEnabled && !snap.ShowTutorialIntro)
                 {
                     if (snap.Difficulty >= 1)
                         StartCoroutine(PlayDifficultyBannerRoutine(snap.Difficulty, snap.LevelId));
@@ -621,7 +614,7 @@ namespace SortStreak.Modern
             // 1b. Rope Top Cap (hook knot below pot)
             var topCapGo = new GameObject("RopeTopCap");
             topCapGo.transform.SetParent(colGo.transform, false);
-            topCapGo.transform.localPosition = new Vector3(0f, -0.06f, 0f);
+            topCapGo.transform.localPosition = Vector3.zero;
             rig.RopeTopSr = topCapGo.AddComponent<SpriteRenderer>();
             rig.RopeTopSr.sortingOrder = 17;
 
@@ -641,16 +634,10 @@ namespace SortStreak.Modern
             // 2. Flower Pot / Basket / Special Rank Gift Box
             var potGo = new GameObject("Pot");
             potGo.transform.SetParent(colGo.transform, false);
-            potGo.transform.localPosition = new Vector3(0f, 0.36f, 0f);
+            potGo.transform.localPosition = new Vector3(0f, _basketCenterY, 0f);
             rig.PotTransform = potGo.transform;
             rig.PotSr = potGo.AddComponent<SpriteRenderer>();
             rig.PotSr.sortingOrder = 32;
-
-            // 2b. Brass Round-Head Nail + J-Hook (Option 1) nailed into the wooden rail & hooking the basket handle
-            var pegGo = new GameObject("BasketPeg");
-            pegGo.transform.SetParent(colGo.transform, false);
-            rig.PegSr = pegGo.AddComponent<SpriteRenderer>();
-            rig.PegSr.sortingOrder = 34;
 
             // 3. Frozen Pot Ice Layer (SunlightIceMelt shader)
             var potIceGo = new GameObject("PotIce");
@@ -784,27 +771,6 @@ namespace SortStreak.Modern
                 }
             }
 
-            SyncPegTransform(rig, !col.IsSunPot);
-        }
-
-        private void SyncPegTransform(ColumnRig rig, bool allowPeg)
-        {
-            if (rig == null || rig.PegSr == null) return;
-            if (_basketPegSp == null)
-                _basketPegSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/PlayHud/play_basket_peg");
-            bool showPeg = _basketPegSp != null && allowPeg;
-            rig.PegSr.sprite = _basketPegSp;
-            rig.PegSr.enabled = showPeg;
-            if (showPeg)
-            {
-                // Option 1 (102x180): nail head center = +0.233*H, J-hook saddle = -0.356*H -> exact span = 0.589*H.
-                // Scale pegH so nail head sits dead-center on the horizontal wooden beam and J-hook saddle grips the basket handle apex!
-                float pegH = _pegSpanWorld / 0.589f;
-                float pegCenterY = _beamCenterLocalY - 0.233f * pegH;
-                float s = pegH / Mathf.Max(0.1f, _basketPegSp.bounds.size.y);
-                rig.PegSr.transform.localPosition = new Vector3(0f, pegCenterY, 0f);
-                rig.PegSr.transform.localScale = Vector3.one * s;
-            }
         }
 
         private static void ApplyRopeCapSprite(SpriteRenderer sr, Sprite sp, float targetWorldWidth)
@@ -853,7 +819,7 @@ namespace SortStreak.Modern
         {
             var root = new GameObject($"Flower_{index}");
             root.transform.SetParent(parent, false);
-            float hPx = 95f + index * slotStepPx;
+            float hPx = FirstItemPx + index * slotStepPx;
             root.transform.localPosition = new Vector3(0f, -hPx / _ppu, 0f);
 
             var mainSr = root.AddComponent<SpriteRenderer>();
@@ -971,6 +937,7 @@ namespace SortStreak.Modern
                 }
 
                 bool legal = rig.RefillHoldTimer <= 0f && CanDropSegment(activeSrcCol, activeSrcCut, col);
+                if (snap.IsTutorialLevel && col.SlotId != snap.HintToSlot) legal = false;
                 rig.DropHintSr.gameObject.SetActive(legal);
                 rig.DropTick.gameObject.SetActive(legal);
 
@@ -1061,7 +1028,7 @@ namespace SortStreak.Modern
                 {
                     col.JustArrived = false;
                     var depths = new float[col.Flowers.Length];
-                    for (int f = 0; f < depths.Length; f++) depths[f] = 95f + f * rig.SlotStepPx;
+                    for (int f = 0; f < depths.Length; f++) depths[f] = FirstItemPx + f * rig.SlotStepPx;
                     if (rig.RefillHoldTimer > 0f)
                     {
                         rig.PendingRefill = true;
@@ -1103,7 +1070,7 @@ namespace SortStreak.Modern
                     // Smooth snap-back flight from release spot back to source column instead of harsh teleport!
                     if (fromDragRelease && ev.MovedColors != null && ev.MovedColors.Length > 0)
                     {
-                        Vector3 homeSlot = srcRejRig.Root.transform.position + new Vector3(0f, -(95f + ev.CutIndex * srcRejRig.SlotStepPx) / _ppu, 0f);
+                        Vector3 homeSlot = srcRejRig.Root.transform.position + new Vector3(0f, -(FirstItemPx + ev.CutIndex * srcRejRig.SlotStepPx) / _ppu, 0f);
                         SpawnFlightVisual(ev.MovedColors, ev.MovedCovered, releaseWorld, homeSlot, 0.13f, 0.10f, 1.10f, 1.0f, false,
                             ev.FromSlot, ev.CutIndex, ev.MovedColors.Length, () =>
                             {
@@ -1122,17 +1089,17 @@ namespace SortStreak.Modern
             Vector3 fromWorld = Vector3.zero;
             Vector3 toWorld = Vector3.zero;
             float dirSign = 1f;
-            float landHeightPx = 95f + Mathf.Max(0, ev.DestinationStartIndex) * _slotStepPx;
+            float landHeightPx = FirstItemPx + Mathf.Max(0, ev.DestinationStartIndex) * _slotStepPx;
 
             if (_rigBySlot.TryGetValue(ev.FromSlot, out var fromRig))
             {
                 fromRig.RopeView.Feedback.ReleasePull();
-                fromRig.RopeView.Feedback.TriggerDrop(95f + ev.CutIndex * fromRig.SlotStepPx, -1f, 12f, 0.26f);
-                fromWorld = fromRig.Root.transform.position + new Vector3(0f, -(95f + ev.CutIndex * fromRig.SlotStepPx) / _ppu, 0f);
+                fromRig.RopeView.Feedback.TriggerDrop(FirstItemPx + ev.CutIndex * fromRig.SlotStepPx, -1f, 12f, 0.26f);
+                fromWorld = fromRig.Root.transform.position + new Vector3(0f, -(FirstItemPx + ev.CutIndex * fromRig.SlotStepPx) / _ppu, 0f);
             }
             if (_rigBySlot.TryGetValue(ev.ToSlot, out var toRig))
             {
-                landHeightPx = 95f + Mathf.Max(0, ev.DestinationStartIndex) * toRig.SlotStepPx;
+                landHeightPx = FirstItemPx + Mathf.Max(0, ev.DestinationStartIndex) * toRig.SlotStepPx;
                 toWorld = toRig.Root.transform.position + new Vector3(0f, -landHeightPx / _ppu, 0f);
                 dirSign = Mathf.Sign(toWorld.x - (fromDragRelease ? releaseWorld.x : fromWorld.x));
                 if (Mathf.Approximately(dirSign, 0f)) dirSign = 1f;
@@ -1225,7 +1192,7 @@ namespace SortStreak.Modern
                 {
                     Vector3 icePos = toWorld;
                     if (_rigBySlot.TryGetValue(ev.FromSlot, out var iceSrcRig) && ev.CutIndex > 0)
-                        icePos = iceSrcRig.Root.transform.position + new Vector3(0f, -(95f + (ev.CutIndex - 1) * iceSrcRig.SlotStepPx) / _ppu, 0f);
+                        icePos = iceSrcRig.Root.transform.position + new Vector3(0f, -(FirstItemPx + (ev.CutIndex - 1) * iceSrcRig.SlotStepPx) / _ppu, 0f);
                     GodotVfxLibrary.SpawnIceShatter(boardRoot, icePos, 86);
                 }
                 if (ev.SunlightTriggered)
@@ -1239,7 +1206,7 @@ namespace SortStreak.Modern
                 if (fromRig != null && ev.CutIndex > 0)
                 {
                     int revIdx = ev.CutIndex - 1;
-                    revealPos = fromRig.Root.transform.position + new Vector3(0f, -(95f + revIdx * fromRig.SlotStepPx) / _ppu, 0f);
+                    revealPos = fromRig.Root.transform.position + new Vector3(0f, -(FirstItemPx + revIdx * fromRig.SlotStepPx) / _ppu, 0f);
                     if (revIdx >= 0 && revIdx < fromRig.Flowers.Count)
                         fromRig.Flowers[revIdx].RevealFlipTimer = 0.30f;
                 }
@@ -1671,9 +1638,7 @@ namespace SortStreak.Modern
             float maxPct = chapterIdx <= 2 ? 60f : ((bodyIdx == 0 || bodyIdx == 3) ? 40f : 85f);
             string pctStr = $"{UnityEngine.Random.Range(minPct, maxPct):0.0}%";
 
-            string titleStr = superHard
-                ? GodotLocalization.Tr("GAME_SUPER_HARD_BANNER_TITLE", "Super Hard").ToUpperInvariant()
-                : GodotLocalization.Tr("HOME_HARD_BADGE", "Hard").ToUpperInvariant();
+            string titleStr = UiText.DifficultyLabel(difficulty).ToUpperInvariant();
 
             string coloredPct = $"<color=#EF6400>{pctStr}</color>";
             string subStr;
@@ -1807,7 +1772,10 @@ namespace SortStreak.Modern
         private void Update()
         {
             if (boardRoot == null || !boardRoot.gameObject.activeInHierarchy) return;
-            if (boardCamera != null && (!Mathf.Approximately(boardCamera.aspect, _lastCameraAspect) || Screen.safeArea != _lastSafeArea))
+            // Rebuilding destroys active flights, so let the last move finish before resizing.
+            bool noticeChanged = _lastSnapshot != null && _lastSnapshot.IsDead != _noMovesLayout
+                && _flights.Count == 0 && _completionShows.Count == 0;
+            if (boardCamera != null && (noticeChanged || !Mathf.Approximately(boardCamera.aspect, _lastCameraAspect) || Screen.safeArea != _lastSafeArea))
             {
                 _lastCameraAspect = boardCamera.aspect;
                 _lastSafeArea = Screen.safeArea;
@@ -1904,12 +1872,12 @@ namespace SortStreak.Modern
             _hintAnimClock += dt;
 
             // Compute exact source grab world position & destination landing world position
-            float srcHPx = 95f + cutIdx * srcRig.SlotStepPx;
+            float srcHPx = FirstItemPx + cutIdx * srcRig.SlotStepPx;
             float srcDx = srcRig.RopeView != null ? srcRig.RopeView.SampleWorldDx(srcHPx) : 0f;
             Vector3 srcPos = srcRig.Root.transform.localPosition + new Vector3(srcDx, -srcHPx / _ppu, 0f);
 
             int dstIdx = Mathf.Clamp(dstCol.Flowers.Length, 0, Mathf.Max(0, dstCol.Capacity - 1));
-            float dstHPx = 95f + dstIdx * dstRig.SlotStepPx;
+            float dstHPx = FirstItemPx + dstIdx * dstRig.SlotStepPx;
             float dstDx = dstRig.RopeView != null ? dstRig.RopeView.SampleWorldDx(dstHPx) : 0f;
             Vector3 dstPos = dstRig.Root.transform.localPosition + new Vector3(dstDx, -dstHPx / _ppu, 0f);
 
@@ -2158,7 +2126,7 @@ namespace SortStreak.Modern
                     baseDx = h => rp.x + GodotIntroMotion.RopeTipBend(rp.z, h / Mathf.Max(rig.RopeLengthPx, 1f), safeLen);
 
                     Vector4 pp = _introMotion.PotPose(i);
-                    rig.PotTransform.localPosition = new Vector3(pp.x / _ppu, 0.36f - pp.y / _ppu, 0f);
+                    rig.PotTransform.localPosition = new Vector3(pp.x / _ppu, _basketCenterY - pp.y / _ppu, 0f);
                     rig.PotTransform.localRotation = Quaternion.Euler(0f, 0f, -_introMotion.PotRotationRad(i) * Mathf.Rad2Deg);
                     rig.PotTransform.localScale = new Vector3(rig.PotBaseScale, rig.PotBaseScale * pp.z, 1f);
                     SetPotAlpha(rig, pp.w);
@@ -2174,7 +2142,7 @@ namespace SortStreak.Modern
 
                     Vector4 pp = refill.PotPose();
                     Vector2 pScale = refill.PotScale();
-                    rig.PotTransform.localPosition = new Vector3(pp.x / _ppu, 0.36f - pp.y / _ppu, 0f);
+                    rig.PotTransform.localPosition = new Vector3(pp.x / _ppu, _basketCenterY - pp.y / _ppu, 0f);
                     rig.PotTransform.localRotation = Quaternion.identity;
                     rig.PotTransform.localScale = new Vector3(rig.PotBaseScale * pScale.x, rig.PotBaseScale * pScale.y, 1f);
                     SetPotAlpha(rig, pp.w);
@@ -2190,7 +2158,7 @@ namespace SortStreak.Modern
                         rejectShakeX = Mathf.Sin(u * Mathf.PI * 4f) * (1f - u) * 0.11f;
                         rejectTint = Mathf.Sin(u * Mathf.PI) * 0.45f;
                     }
-                    rig.PotTransform.localPosition = new Vector3(rejectShakeX, 0.36f, 0f);
+                    rig.PotTransform.localPosition = new Vector3(rejectShakeX, _basketCenterY, 0f);
                     rig.PotTransform.localRotation = Quaternion.identity;
                     float popMult = 1f;
                     if (rig.PotPopTimer > 0f)
@@ -2270,7 +2238,7 @@ namespace SortStreak.Modern
                 {
                     var fv = rig.Flowers[f];
                     if (!fv.Root.activeSelf) continue;
-                    float hPx = 95f + f * rig.SlotStepPx;
+                    float hPx = FirstItemPx + f * rig.SlotStepPx;
                     float dxWorld = rig.RopeView.SampleWorldDx(hPx);
                     float extraY = (isSelCol && _selectedCut >= 0 && f >= _selectedCut && !_isDragging) ? 0.12f : 0f;
 
@@ -2439,7 +2407,7 @@ namespace SortStreak.Modern
             root.transform.SetParent(boardRoot, false);
             root.transform.position = colWorldPos;
 
-            Vector3 potLocal = new Vector3(0f, 0.36f, 0f);
+            Vector3 potLocal = new Vector3(0f, _basketCenterY, 0f);
 
             // Preserve the original weave and both knots while the next rig is being populated.
             var oldRopeGo = new GameObject("OldRope");
@@ -2493,7 +2461,7 @@ namespace SortStreak.Modern
             {
                 var fGo = new GameObject("CompleteFl_" + f);
                 fGo.transform.SetParent(root.transform, false);
-                float hPx = 95f + f * stepPx;
+                float hPx = FirstItemPx + f * stepPx;
                 Vector3 startPos = new Vector3(0f, -hPx / _ppu, 0f);
                 fGo.transform.localPosition = startPos;
                 fGo.transform.localScale = Vector3.one * itemScale;
@@ -2687,7 +2655,7 @@ namespace SortStreak.Modern
 
         private void HandlePointerInput()
         {
-            if (_lastSnapshot == null || _lastSnapshot.IsWon || _introMotion != null || boardCamera == null)
+            if (_lastSnapshot == null || _lastSnapshot.IsWon || _lastSnapshot.ShowTutorialIntro || _introMotion != null || boardCamera == null)
                 return;
             // Ignore clicks over uGUI buttons/HUD
             if (!_isDragging && _dragSourceSlot < 0 &&
@@ -2703,6 +2671,17 @@ namespace SortStreak.Modern
                 if (hitColIdx >= 0 && hitColIdx < _lastSnapshot.Columns.Count)
                 {
                     var col = _lastSnapshot.Columns[hitColIdx];
+                    if (_lastSnapshot.IsTutorialLevel)
+                    {
+                        bool picking = col.SlotId == _lastSnapshot.HintFromSlot && hitCut >= _lastSnapshot.HintCut;
+                        bool placing = _selectedSlot >= 0 && col.SlotId == _lastSnapshot.HintToSlot;
+                        if (!picking && !placing)
+                        {
+                            AudioService.Instance.PlaySfx("move_rejected");
+                            return;
+                        }
+                        if (picking) hitCut = _lastSnapshot.HintCut;
+                    }
                     if (col.IsLocked)
                     {
                         if (hitColIdx >= 0 && hitColIdx < _rigs.Count && _rigs[hitColIdx].WoodDoorLock != null)
@@ -2782,7 +2761,7 @@ namespace SortStreak.Modern
                     if (_rigBySlot.TryGetValue(_dragSourceSlot, out var srcRig))
                     {
                         float pullPx = Mathf.Clamp((worldPt.x - srcRig.Root.transform.position.x) * _ppu * 0.48f, -26f, 26f);
-                        srcRig.RopeView.Feedback.SetPull(95f + _dragCutIndex * srcRig.SlotStepPx, pullPx, 0.30f);
+                        srcRig.RopeView.Feedback.SetPull(FirstItemPx + _dragCutIndex * srcRig.SlotStepPx, pullPx, 0.30f);
                     }
 
                     int prevTarget = _dragTargetPreview;
@@ -2829,7 +2808,7 @@ namespace SortStreak.Modern
                                     segColors[k] = srcCol.Flowers[cut + k];
                                     segCov[k] = cut + k < srcCol.Covered.Length && srcCol.Covered[cut + k];
                                 }
-                                Vector3 homeSlot = r.Root.transform.position + new Vector3(0f, -(95f + cut * r.SlotStepPx) / _ppu, 0f);
+                                Vector3 homeSlot = r.Root.transform.position + new Vector3(0f, -(FirstItemPx + cut * r.SlotStepPx) / _ppu, 0f);
                                 SpawnFlightVisual(segColors, segCov, releaseGhostPos, homeSlot, 0.12f, 0.08f, 1.10f, 1.0f, false,
                                     src, cut, len, () => TriggerLandingBounce(r, cut, len));
                             }
@@ -2928,6 +2907,7 @@ namespace SortStreak.Modern
             {
                 var col = _lastSnapshot.Columns[i];
                 if (_rigs[i].RefillHoldTimer > 0f) continue;
+                if (_lastSnapshot.IsTutorialLevel && col.SlotId != _lastSnapshot.HintToSlot) continue;
                 float dist = Mathf.Abs(worldPt.x - _rigs[i].Root.transform.position.x);
                 if (dist > maxSnapDist) continue;
 

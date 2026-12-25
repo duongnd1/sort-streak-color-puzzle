@@ -12,7 +12,7 @@ namespace SortStreak.Modern
     /// <summary>
     /// Full-screen Splash / Loading Screen & Flash Ad (AOA) Backdrop:
     /// - Uses loading_bg.png (Gemini_Generated_Image_54c2acd7ce270e98.png) edge-to-edge on ALL aspect ratios (21:9..4:3).
-    /// - Displays floating Fruit Streak logo in the sky, smooth glossy loading bar, and localized sleep tip
+    /// - Displays a localized tip signed with the Fruit Streak logo above the orchard
     ///   ("Dành 30 phút chơi mỗi ngày sẽ giúp bạn có giấc ngủ ngon và sâu hơn" in active language).
     /// - Coordinates with GodotAdManager App Open (Flash) Ads on launch & resume so flash ads always sit cleanly on this loading art.
     /// </summary>
@@ -20,26 +20,24 @@ namespace SortStreak.Modern
     {
         public const string LoadingBgResourcePath = GodotThemeCatalog.LoadingBackgroundPath;
         private const string LogoResourcePath = "FruitSwipeArt/Sprites/UI/game_logo";
-        private const string CardBgResourcePath = "FruitSwipeArt/Sprites/UI/Loading/loading_card_bg";
-        private const string BarTrackResourcePath = "FruitSwipeArt/Sprites/UI/Loading/loading_bar_track";
-        private const string BarFillResourcePath = "FruitSwipeArt/Sprites/UI/Loading/loading_bar_fill";
+        private const int BarHeight = 76;
+        private const int Rim = 10;
 
         private RectTransform _root;
         private CanvasGroup _group;
         private Image _bgImg;
         private AspectRatioFitter _bgFitter;
-        private RectTransform _logoRt;
+        private RectTransform _quoteRt;
         private RectTransform _bottomContainer;
         private RectTransform _barFillRt;
-        private TMP_Text _loadingText;
+        private Sprite _trackSprite, _fillSprite;
         private TMP_Text _tipText;
-        private GameObject _progressGroupGo;
 
         private Coroutine _bootRoutine;
         private Coroutine _fadeRoutine;
         private bool _isBooting;
         private bool _flashBackdropActive;
-        private float _elapsed;
+
         private float _progress;
         private Rect _lastSafeArea;
         private Vector2 _lastScreenSize;
@@ -90,140 +88,68 @@ namespace SortStreak.Modern
             _bgFitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             _bgFitter.aspectRatio = bgSp != null && bgSp.rect.height > 1f ? (bgSp.rect.width / bgSp.rect.height) : (9f / 16f);
 
-            // 2. Game Logo floating heroically in the clear blue sky
-            var logoGo = new GameObject("LoadingLogo", typeof(RectTransform), typeof(Image));
-            logoGo.transform.SetParent(_root, false);
-            _logoRt = logoGo.GetComponent<RectTransform>();
-            _logoRt.anchorMin = new Vector2(0.5f, 1f);
-            _logoRt.anchorMax = new Vector2(0.5f, 1f);
-            _logoRt.pivot = new Vector2(0.5f, 1f);
-            _logoRt.anchoredPosition = new Vector2(0f, -120f);
-            _logoRt.sizeDelta = new Vector2(820f, 530f);
-            var logoImg = logoGo.GetComponent<Image>();
-            logoImg.raycastTarget = false;
-            logoImg.preserveAspect = true;
+            // Keep the localized message and its signature together in the sky.
+            _quoteRt = new GameObject("LoadingQuote", typeof(RectTransform)).GetComponent<RectTransform>();
+            _quoteRt.SetParent(_root, false);
+            _quoteRt.anchorMin = _quoteRt.anchorMax = _quoteRt.pivot = new Vector2(.5f, 1f);
+            _tipText = CreateTmp("SleepTipText", _quoteRt, Vector2.zero, Vector2.zero,
+                GodotLocalization.LoadingSleepTip, 50, Color.white, true);
+            _tipText.rectTransform.anchorMin = Vector2.zero;
+            _tipText.rectTransform.anchorMax = Vector2.one;
+            _tipText.alignment = TextAlignmentOptions.BottomLeft;
+            _tipText.textWrappingMode = TextWrappingModes.Normal;
+            _tipText.enableAutoSizing = true;
+            _tipText.fontSizeMin = 22f;
+            _tipText.fontSizeMax = 50f;
+            _tipText.lineSpacing = 8f;
+
             var logoSp = GodotThemeCatalog.LoadResourceSprite(LogoResourcePath);
             if (logoSp != null)
             {
-                logoImg.sprite = logoSp;
-                logoImg.color = Color.white;
-            }
-            else
-            {
-                logoGo.SetActive(false);
-            }
-
-            // 3. Bottom Loading Bar + Localized Sleep Tip (resting cleanly over the sunny grass with SafeArea clearance)
-            var botGo = new GameObject("BottomCluster", typeof(RectTransform));
-            botGo.transform.SetParent(_root, false);
-            _bottomContainer = botGo.GetComponent<RectTransform>();
-            _bottomContainer.anchorMin = new Vector2(0.5f, 0f);
-            _bottomContainer.anchorMax = new Vector2(0.5f, 0f);
-            _bottomContainer.pivot = new Vector2(0.5f, 0f);
-            _bottomContainer.anchoredPosition = new Vector2(0f, 88f);
-            _bottomContainer.sizeDelta = new Vector2(960f, 290f);
-
-            // Rounded 3D gold-rimmed glass card behind tip + progress bar
-            var cardGo = new GameObject("TipCardBg", typeof(RectTransform), typeof(Image));
-            cardGo.transform.SetParent(_bottomContainer, false);
-            var cardRt = cardGo.GetComponent<RectTransform>();
-            cardRt.anchorMin = new Vector2(0.5f, 0f);
-            cardRt.anchorMax = new Vector2(0.5f, 0f);
-            cardRt.pivot = new Vector2(0.5f, 0f);
-            cardRt.anchoredPosition = new Vector2(0f, 10f);
-            cardRt.sizeDelta = new Vector2(920f, 260f);
-            var cardImg = cardGo.GetComponent<Image>();
-            var cardSp = GodotThemeCatalog.LoadResourceSprite(CardBgResourcePath);
-            if (cardSp != null)
-            {
-                cardImg.sprite = cardSp;
-                cardImg.type = Image.Type.Sliced;
-                cardImg.fillCenter = true;
-                cardImg.color = Color.white;
-            }
-            else
-            {
-                cardImg.color = new Color(0.11f, 0.22f, 0.08f, 0.56f);
-            }
-            cardImg.raycastTarget = false;
-
-            // Progress bar cluster
-            _progressGroupGo = new GameObject("ProgressGroup", typeof(RectTransform));
-            _progressGroupGo.transform.SetParent(cardRt, false);
-            var pgRt = _progressGroupGo.GetComponent<RectTransform>();
-            pgRt.anchorMin = new Vector2(0.5f, 1f);
-            pgRt.anchorMax = new Vector2(0.5f, 1f);
-            pgRt.pivot = new Vector2(0.5f, 1f);
-            pgRt.anchoredPosition = new Vector2(0f, -18f);
-            pgRt.sizeDelta = new Vector2(780f, 104f);
-
-            _loadingText = CreateTmp("LoadingLabel", pgRt, new Vector2(0f, 28f), new Vector2(720f, 40f),
-                GodotLocalization.LoadingLabel, 28, new Color(1f, 0.98f, 0.88f, 1f), true);
-
-            // Outer 3D gold-rimmed gently-rounded rectangular bar track (760x56)
-            var barBgGo = new GameObject("BarTrack", typeof(RectTransform), typeof(Image));
-            barBgGo.transform.SetParent(pgRt, false);
-            var barBgRt = barBgGo.GetComponent<RectTransform>();
-            barBgRt.anchorMin = new Vector2(0.5f, 0f);
-            barBgRt.anchorMax = new Vector2(0.5f, 0f);
-            barBgRt.pivot = new Vector2(0.5f, 0f);
-            barBgRt.anchoredPosition = new Vector2(0f, 2f);
-            barBgRt.sizeDelta = new Vector2(760f, 56f);
-            var barBgImg = barBgGo.GetComponent<Image>();
-            var trackTex = Resources.Load<Texture2D>(BarTrackResourcePath);
-            if (trackTex != null)
-            {
-                barBgImg.sprite = Sprite.Create(trackTex, new Rect(0, 0, trackTex.width, trackTex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(18, 18, 18, 18));
-                barBgImg.type = Image.Type.Sliced;
-                barBgImg.fillCenter = true;
-                barBgImg.color = Color.white;
-            }
-            else
-            {
-                barBgImg.color = new Color(0.24f, 0.14f, 0.05f, 0.88f);
-            }
-            barBgImg.raycastTarget = false;
-
-            // Inner flush fill area snug right inside the 4px gold rim (752x48 -> ZERO gap!)
-            var clipGo = new GameObject("BarClip", typeof(RectTransform));
-            clipGo.transform.SetParent(barBgRt, false);
-            var clipRt = clipGo.GetComponent<RectTransform>();
-            clipRt.anchorMin = Vector2.zero;
-            clipRt.anchorMax = Vector2.one;
-            clipRt.offsetMin = new Vector2(4f, 4f);
-            clipRt.offsetMax = new Vector2(-4f, -4f);
-
-            var fillGo = new GameObject("BarFill", typeof(RectTransform), typeof(Image));
-            fillGo.transform.SetParent(clipRt, false);
-            _barFillRt = fillGo.GetComponent<RectTransform>();
-            _barFillRt.anchorMin = new Vector2(0f, 0f);
-            _barFillRt.anchorMax = new Vector2(0.08f, 1f);
-            _barFillRt.offsetMin = Vector2.zero;
-            _barFillRt.offsetMax = Vector2.zero;
-            var fillImg = fillGo.GetComponent<Image>();
-            fillImg.raycastTarget = false;
-            var fillTex = Resources.Load<Texture2D>(BarFillResourcePath);
-            if (fillTex != null)
-            {
-                fillImg.sprite = Sprite.Create(fillTex, new Rect(0, 0, fillTex.width, fillTex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(14, 14, 14, 14));
-                fillImg.type = Image.Type.Sliced;
-                fillImg.fillCenter = true;
-                fillImg.pixelsPerUnitMultiplier = 1f;
-                fillImg.color = Color.white;
-            }
-            else
-            {
-                fillImg.color = new Color(0.32f, 0.86f, 0.24f, 1f);
+                var logo = new GameObject("LoadingLogo", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                logo.transform.SetParent(_quoteRt, false);
+                logo.sprite = logoSp;
+                logo.raycastTarget = false;
+                logo.preserveAspect = true;
+                var rt = logo.rectTransform;
+                rt.anchorMin = rt.anchorMax = Vector2.right;
+                rt.pivot = Vector2.one;
+                rt.anchoredPosition = new Vector2(0f, -24f);
+                rt.sizeDelta = new Vector2(262f, 170f);
+                var dash = CreateTmp("SignatureDash", rt, Vector2.zero, new Vector2(52f, 62f), "–", 46f, Color.white, true);
+                dash.rectTransform.anchorMin = dash.rectTransform.anchorMax = new Vector2(0f, .5f);
+                dash.rectTransform.anchoredPosition = new Vector2(-40f, 0f);
             }
 
-            // Localized Sleep Tip text ("Dành 30 phút chơi mỗi ngày sẽ giúp bạn có giấc ngủ ngon và sâu hơn")
-            _tipText = CreateTmp("SleepTipText", cardRt, new Vector2(0f, -58f), new Vector2(850f, 108f),
-                GodotLocalization.LoadingSleepTip, 30, Color.white, true);
-            _tipText.textWrappingMode = TextWrappingModes.Normal;
-            _tipText.enableAutoSizing = true;
-            _tipText.fontSizeMin = 21f;
-            _tipText.fontSizeMax = 32f;
+            var progress = new GameObject("ProgressGroup", typeof(RectTransform), typeof(Image));
+            _bottomContainer = progress.GetComponent<RectTransform>();
+            _bottomContainer.SetParent(_root, false);
+            _bottomContainer.anchorMin = _bottomContainer.anchorMax = _bottomContainer.pivot = new Vector2(.5f, 0f);
+            var track = progress.GetComponent<Image>();
+            _trackSprite = CreateBarSprite(BarHeight, Rim, new Color32(40, 63, 94, 255), new Color32(30, 46, 73, 255));
+            track.sprite = _trackSprite;
+            track.type = Image.Type.Sliced;
+            track.raycastTarget = false;
+            var shadow = progress.AddComponent<Shadow>();
+            shadow.effectColor = new Color32(39, 47, 44, 68);
+            shadow.effectDistance = new Vector2(0f, -5f);
 
+            var inner = new GameObject("BarInterior", typeof(RectTransform)).GetComponent<RectTransform>();
+            inner.SetParent(_bottomContainer, false);
+            inner.anchorMin = Vector2.zero;
+            inner.anchorMax = Vector2.one;
+            inner.offsetMin = Vector2.one * Rim;
+            inner.offsetMax = -inner.offsetMin;
+            var fill = new GameObject("BarFill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            _barFillRt = fill.rectTransform;
+            _barFillRt.SetParent(inner, false);
+            _barFillRt.anchorMin = Vector2.zero;
+            _barFillRt.anchorMax = Vector2.one;
+            _barFillRt.sizeDelta = Vector2.zero;
+            _fillSprite = CreateBarSprite(BarHeight - 2 * Rim, 0, new Color32(0, 170, 23, 255), new Color32(27, 226, 42, 255));
+            fill.sprite = _fillSprite;
+            fill.type = Image.Type.Sliced;
+            fill.raycastTarget = false;
             GodotLocalization.OnLocaleChanged += HandleLocaleChanged;
             ApplySafeAreaLayout(true);
             _root.gameObject.SetActive(false);
@@ -232,6 +158,12 @@ namespace SortStreak.Modern
         private void OnDestroy()
         {
             GodotLocalization.OnLocaleChanged -= HandleLocaleChanged;
+            foreach (var sprite in new[] { _trackSprite, _fillSprite })
+            {
+                if (sprite == null) continue;
+                Destroy(sprite.texture);
+                Destroy(sprite);
+            }
         }
 
         private void HandleLocaleChanged(string _)
@@ -242,7 +174,6 @@ namespace SortStreak.Modern
         public void RefreshLocalizedTexts()
         {
             if (_tipText != null) _tipText.text = GodotLocalization.LoadingSleepTip;
-            if (_loadingText != null) _loadingText.text = GodotLocalization.LoadingLabel;
         }
 
         /// <summary>
@@ -266,7 +197,7 @@ namespace SortStreak.Modern
             _root.gameObject.SetActive(true);
             _group.alpha = 1f;
             _group.blocksRaycasts = true;
-            if (_progressGroupGo != null) _progressGroupGo.SetActive(true);
+            _bottomContainer.gameObject.SetActive(true);
             SetBarProgress(_progress);
 
             _bootRoutine = StartCoroutine(BootAndFlashAdRoutine(currentLevel, onFinished));
@@ -291,7 +222,7 @@ namespace SortStreak.Modern
                 _root.gameObject.SetActive(true);
                 _group.alpha = 1f;
                 _group.blocksRaycasts = true;
-                if (_progressGroupGo != null) _progressGroupGo.SetActive(false);
+                _bottomContainer.gameObject.SetActive(false);
             }
             else if (_root.gameObject.activeSelf)
             {
@@ -392,13 +323,36 @@ namespace SortStreak.Modern
             if (_barFillRt == null) return;
             float clamped = Mathf.Clamp(p, 0.08f, 1f);
             _barFillRt.anchorMax = new Vector2(clamped, 1f);
-            if (_loadingText != null)
-            {
-                int pct = Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01(p) * 100f), 0, 100);
-                _loadingText.text = $"{GodotLocalization.LoadingLabel} {pct}%";
-            }
         }
 
+        // Only the middle strip stretches, so both ends stay round as progress advances.
+        internal static Sprite CreateBarSprite(int height, int rim, Color bottom, Color top)
+        {
+            int width = height + 2;
+            float radius = height * .5f;
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                Color row = Color.Lerp(bottom, top, Mathf.InverseLerp(rim, height - rim, y + .5f));
+                for (int x = 0; x < width; x++)
+                {
+                    float dx = Mathf.Max(0, Mathf.Abs(x + .5f - width * .5f) - 1f);
+                    float dy = y + .5f - radius;
+                    float inside = radius - Mathf.Sqrt(dx * dx + dy * dy);
+                    Color color = rim > 0 ? Color.Lerp(Color.white, row, inside - rim + .5f) : row;
+                    color.a = Mathf.Clamp01(inside + .5f);
+                    pixels[y * width + x] = color;
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, width, height), Vector2.one * .5f,
+                100f, 0, SpriteMeshType.FullRect, new Vector4(radius, 0, radius, 0));
+        }
         private void ApplySafeAreaLayout(bool force = false)
         {
             if (_root == null) return;
@@ -410,33 +364,22 @@ namespace SortStreak.Modern
             _lastCanvasSize = curCanvas;
             _lastSafeArea = curSafe;
 
-            UiViewportMetrics.GetSafeInsets(_root, out float cw, out _, out float topSafe, out float botSafe, out _, out _);
-            if (_logoRt != null)
-            {
-                // Always size heroically relative to logical canvas width (>= 1080), matching exact 1024x663 logo aspect!
-                float refW = Mathf.Max(UiViewportMetrics.ReferenceWidth, cw);
-                float logoW = Mathf.Clamp(refW * 0.78f, 740f, 880f);
-                _logoRt.sizeDelta = new Vector2(logoW, logoW * (663f / 1024f));
-                _logoRt.anchoredPosition = new Vector2(0f, -110f - topSafe);
-            }
-            if (_bottomContainer != null)
-            {
-                float clusterW = Mathf.Min(960f, Mathf.Max(UiViewportMetrics.ReferenceWidth, cw) - 48f);
-                _bottomContainer.sizeDelta = new Vector2(clusterW, 280f);
-                _bottomContainer.anchoredPosition = new Vector2(0f, 16f + botSafe);
-            }
+            UiViewportMetrics.GetSafeInsets(_root, out float cw, out float ch, out float topSafe,
+                out float botSafe, out float leftSafe, out float rightSafe);
+            float center = (leftSafe - rightSafe) * .5f;
+            float usableWidth = cw - leftSafe - rightSafe;
+            _quoteRt.sizeDelta = new Vector2(Mathf.Min(960f, usableWidth * .86f), 166f);
+            _quoteRt.anchoredPosition = new Vector2(center, -Mathf.Max(topSafe + 32f, ch * .092f));
+            // Follow the lawn in the centered artwork when EnvelopeParent crops it on tablets.
+            float artHeight = Mathf.Max(ch, cw / _bgFitter.aspectRatio);
+            float lawnY = ch * .5f - artHeight * .325f;
+            _bottomContainer.sizeDelta = new Vector2(Mathf.Min(1020f, usableWidth * .865f), BarHeight);
+            _bottomContainer.anchoredPosition = new Vector2(center, Mathf.Max(botSafe + 16f, lawnY - BarHeight * .5f));
         }
 
         private void Update()
         {
-            if (_root == null || !_root.gameObject.activeInHierarchy) return;
-            ApplySafeAreaLayout();
-            _elapsed += Time.unscaledDeltaTime;
-            if (_logoRt != null && _logoRt.gameObject.activeSelf)
-            {
-                UiViewportMetrics.GetSafeInsets(_root, out _, out _, out float topSafe, out _, out _, out _);
-                _logoRt.anchoredPosition = new Vector2(0f, -110f - topSafe + Mathf.Sin(_elapsed * 1.8f) * 8f);
-            }
+            if (_root != null && _root.gameObject.activeInHierarchy) ApplySafeAreaLayout();
         }
 
         private static TMP_Text CreateTmp(string name, Transform parent, Vector2 pos, Vector2 size, string text, float fontSize, Color color, bool outlined)
@@ -461,8 +404,12 @@ namespace SortStreak.Modern
                 {
                     _cachedTipOutlineMat = new Material(tmp.font.material);
                     _cachedTipOutlineMat.EnableKeyword("OUTLINE_ON");
-                    _cachedTipOutlineMat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.22f);
-                    _cachedTipOutlineMat.SetColor(ShaderUtilities.ID_OutlineColor, new Color32(24, 42, 14, 245));
+                    _cachedTipOutlineMat.EnableKeyword("UNDERLAY_ON");
+                    _cachedTipOutlineMat.SetColor(ShaderUtilities.ID_UnderlayColor, new Color32(15, 60, 109, 180));
+                    _cachedTipOutlineMat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -.65f);
+                    _cachedTipOutlineMat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, .35f);
+                    _cachedTipOutlineMat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.16f);
+                    _cachedTipOutlineMat.SetColor(ShaderUtilities.ID_OutlineColor, new Color32(26, 83, 132, 230));
                     _cachedTipOutlineMat.SetFloat(ShaderUtilities.ID_FaceDilate, 0.05f);
                 }
                 tmp.fontSharedMaterial = _cachedTipOutlineMat;

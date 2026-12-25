@@ -11,14 +11,167 @@ using UnityEngine.UI;
 
 namespace SortStreak.Modern
 {
+    // One static UI mesh in scroll-content coordinates. Branch tops coincide with chest bases.
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class OrchardTreeGraphic : MaskableGraphic
+    {
+        public TowerPassLayoutMath Track;
+        // The same anchor drives the leaf cradle, chest button and glint.
+        public static float ChestX(int floor) => 531f + 119f*Mathf.Sin(floor*2.34f-1.23f);
+
+        static readonly Color32[] Stem = {
+            new Color32(21,99,34,255), new Color32(31,135,30,255),
+            new Color32(62,167,27,255), new Color32(103,196,29,255),
+            new Color32(145,216,40,255), new Color32(185,236,71,255)
+        };
+        static readonly Color32[] Shoot = {
+            new Color32(45,140,24,255), new Color32(151,222,42,255),
+            new Color32(115,201,25,255), new Color32(54,153,17,255), new Color32(31,121,20,255)
+        };
+        static readonly Color32[] Leaf = {
+            new Color32(77,153,18,255), new Color32(171,226,35,255),
+            new Color32(216,246,73,255), new Color32(103,183,15,255),
+            new Color32(55,149,24,255), new Color32(22,105,33,255)
+        };
+        static readonly Color32[] Shade = {new Color32(9,68,18,0),new Color32(9,68,18,106),new Color32(9,68,18,0)};
+
+        // Adjacent helical turns share their end rows. Round the silhouette between seams
+        // and light the upper left of each coil while shading the overlapping edge.
+        static void DrawStalk(VertexHelper mesh, float bottom)
+        {
+            const int turns=17, rows=24, cols=34;
+            for(int i=0;i<=turns*rows;i++)
+            {
+                float t=i/(float)rows;
+                float bulge=Mathf.Sin(Mathf.PI*(i%rows)/rows);
+                float y=Mathf.Lerp(884,bottom,t/turns);
+                float bend=23*Mathf.Sin(t*1.37f)+9*Mathf.Sin(t*2.7f);
+                float radius=228+48*Mathf.Sqrt(bulge)+13*Mathf.Cos(t*1.74f);
+                float pitch=(154+25*Mathf.Sin(t*1.43f))*Mathf.Clamp01(turns-t);
+                for(int j=0;j<=cols;j++)
+                {
+                    float u=j*2f/cols-1f;
+                    float x=527+bend+radius*u;
+                    float light=Mathf.Sqrt(Mathf.Max(0,1-u*u));
+                    float intensity=(.12f+.72f*Mathf.Pow(bulge,.64f))*light
+                        +.15f*(1-u)*bulge-.08f*u;
+                    float band=Mathf.Clamp01(intensity)*(Stem.Length-1);
+                    int k=Mathf.Min((int)band,Stem.Length-2);
+                    var shade=Color32.Lerp(Stem[k],Stem[k+1],band-k);
+                    int v=mesh.currentVertCount;
+                    mesh.AddVert(new Vector3(x,-y+pitch*(u+.12f*Mathf.Sin(3*u)),0),shade,Vector2.zero);
+                    if(i==0 || j==0) continue;
+                    mesh.AddTriangle(v-cols-2,v-cols-1,v);
+                    mesh.AddTriangle(v-cols-2,v,v-1);
+                }
+            }
+        }
+
+        static void DrawLeaf(VertexHelper mesh,Vector2 root,Vector2 tip,float width)
+        {
+            var delta=tip-root;
+            var normal=new Vector2(-delta.y,delta.x).normalized;
+            if(normal.y<0) normal=-normal;
+            Vector2 Spine(float t) => root+delta*t+Vector2.down*(width*.43f*Mathf.Sin(Mathf.PI*t));
+            float Radius(float t) => width*Mathf.Pow(Mathf.Max(0,Mathf.Sin(Mathf.PI*t)),.68f);
+            Strip(mesh,16,t=>Spine(t)-normal*Radius(t),t=>Spine(t)+normal*Radius(t),Leaf);
+        }
+
+        static void DrawTendril(VertexHelper mesh, Vector2 start, Vector2 a, Vector2 b, Vector2 end, float width)
+        {
+            Vector2 Path(float t)
+            {
+                float u=1-t;
+                return u*u*u*start+3*u*u*t*a+3*u*t*t*b+t*t*t*end;
+            }
+            float sign = end.x>start.x ? 1f : -1f;
+            Vector2 Rim(float t)
+            {
+                float u=1-t;
+                Vector2 tangent=(u*u*(a-start)+2*u*t*(b-a)+t*t*(end-b)).normalized;
+                return new Vector2(-tangent.y,tangent.x)*(sign*width*Mathf.Pow(u,.69f));
+            }
+            Strip(mesh,36,t=>Path(t)-Rim(t)+Vector2.up*7,t=>Path(t)+Rim(t)*1.7f+Vector2.up*7,Shade);
+            Strip(mesh,36,t=>Path(t)-Rim(t),t=>Path(t)+Rim(t),Shoot);
+        }
+
+        // A curved, tapered strip with a highlight and a shaded edge.
+        static void Strip(VertexHelper mesh, int steps, Func<float,Vector2> start,
+            Func<float,Vector2> end, Color32[] colors)
+        {
+            int n = colors.Length;
+            for (int i=0; i<=steps; i++)
+            {
+                float t = i/(float)steps;
+                Vector2 a = start(t), b = end(t);
+                for (int j=0; j<n; j++)
+                {
+                    Vector2 p = Vector2.Lerp(a,b,j/(float)(n-1));
+                    int k = mesh.currentVertCount;
+                    mesh.AddVert(new Vector3(p.x,-p.y,0),colors[j],Vector2.zero);
+                    if (i==0 || j==0) continue;
+                    mesh.AddTriangle(k-n-1,k-n,k);
+                    mesh.AddTriangle(k-n-1,k,k-1);
+                }
+            }
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            if (Track == null) return;
+            float origin = Track.OriginY();
+            DrawStalk(mesh,origin+310f);
+            for(int i=0;i<Track.Entries.Length;i++)
+            {
+                float y=Track.FloorY(i);
+                float x=ChestX(i);
+                var seat=new Vector2(x,y+28);
+                float side=x<527 ? 1f : -1f;
+                // Taper the shoot back into the stalk rather than extending a rigid shelf.
+                Vector2 Offset(float dx,float dy) => seat + new Vector2(side*dx,dy);
+                float curl=18f*Mathf.Sin(i*1.73f);
+                DrawTendril(mesh,seat,Offset(40,202+curl),Offset(298,79+curl),Offset(173,47+curl),31);
+                DrawTendril(mesh,seat,Offset(-178,36),Offset(-215,-127),Offset(-151,-90),20);
+                DrawLeaf(mesh,seat,new Vector2(x-170,y-16),39);
+                DrawLeaf(mesh,seat,new Vector2(x+174,y-29),42);
+                DrawLeaf(mesh,seat,new Vector2(x+side*46,y+77),24);
+                Strip(mesh,18,t=>new Vector2(x-130+260*t,y-21*Mathf.Sin(Mathf.PI*t)),
+                    t=>new Vector2(x-130+260*t,y+32*Mathf.Sin(Mathf.PI*t)),Shade);
+
+                // Small paired shoots on alternating outer edges.
+                float edge=527+side*(225+13*Mathf.Sin(i*3.4f));
+                var bud=new Vector2(edge,y+127);
+                DrawTendril(mesh,bud,bud+new Vector2(side*121,-82),bud+new Vector2(side*105,35),bud+new Vector2(side*62,-2),13);
+                DrawLeaf(mesh,bud,bud+new Vector2(side*69,-47),23);
+                DrawLeaf(mesh,bud,bud+new Vector2(side*18,-74),20);
+            }
+
+            // Tiered foliage with round lobes, shaded below and sunlit above.
+            for(int layer=0;layer<3;layer++)
+            {
+                int count = 6-layer;
+                for(int i=0;i<count;i++)
+                {
+                    float x = 527f+(i-(count-1)*.5f)*137f, y = 946f-layer*161f+55f*Mathf.Cos(i*2.3f+layer);
+                    Strip(mesh,32,t=>{
+                        float a = Mathf.PI*t;
+                        return new Vector2(x-169*Mathf.Cos(a),y-161*Mathf.Sin(a));
+                    },t=>new Vector2(x-169*Mathf.Cos(Mathf.PI*t),y+146*Mathf.Sin(Mathf.PI*t)),
+                    new[] {new Color32(205,247,64,255),new Color32(140,214,32,255),
+                        new Color32(62,168,33,255),new Color32(23,125,39,255),new Color32(13,87,48,255)});
+                }
+            }
+        }
+    }
+
     /// <summary>
-    /// 100% pixel-accurate 1:1 uGUI + Spine 4.2 port of Godot BloomTower / TowerPass (1.0.11):
+    /// uGUI and Spine tower with a fruit tree or masonry track.
     /// - Exact 1080-wide left-top coordinate space (FloorPitch=500, TopPadding=1640, BottomPadding=650, ContentHeight=7290)
-    /// - Exact tower_pass_preview_visuals.tres rects: tower column bleeds off left edge (-99.2), rail at X=108,
-    ///   balcony shelf [258..615], 260px Spine chests seated flush via bx14 slot bounds, skins blue/purple/red/yellow
+    /// - Progress rail at X=108 and 260px Spine chests seated on the branch at each milestone.
     /// - Exact scrolling Title (scrolls with tower top) + pinned Analog Clock Countdown + Info/Close + Blue 9-sliced CTA
     /// - Exact TowerBird bounds-fitted 205px companion at X=896 + 3 parallax drifting clouds + seamless sky-to-orchard gradient
-    /// - Dual theme support: FruitSwipeArt ("FRUIT TOWER" 3D) & GodotFlower ("BLOOM TOWER").
+    /// - Dual theme support: FruitSwipeArt ("FRUIT TREE") & GodotFlower ("BLOOM TOWER").
     /// </summary>
     public sealed class ModernTowerView : MonoBehaviour
     {
@@ -67,6 +220,8 @@ namespace SortStreak.Modern
 
         // Tower Structure & Decorations
         private Image _towerBaseImg;
+        private RectTransform _tree;
+        private readonly List<RectTransform> _branchStars = new List<RectTransform>();
         private Image _towerTopImg;
         private readonly List<Image> _towerMidImgs = new List<Image>();
         private readonly Image[] _bottomDecoImgs = new Image[3];
@@ -113,6 +268,8 @@ namespace SortStreak.Modern
         // Scrolling Header & Pinned Controls
         private RectTransform _titleRt;
         private Image _titleImg;
+        private GameObject _fruitTreeLogo;
+        private TMP_Text _introTitle;
         private RectTransform _countdownRt;
         private TMP_Text _countdownText;
         private RectTransform _clockHandRt;
@@ -141,7 +298,8 @@ namespace SortStreak.Modern
         // Sub-dialogs: Intro & Complete
         private RectTransform _introRoot;
         private CanvasGroup _introGroup;
-        private Image _introStreakImg;
+        private RectTransform _introCard;
+        private Sprite _introPanelSprite;
         private Image _introBreakImg;
         private Image _introRewardsImg;
         private TMP_Text _introLine2Text;
@@ -263,6 +421,7 @@ namespace SortStreak.Modern
 
             // 7. Tower Base Pedestal (bleeding off left edge -304.66, balustrade sitting right behind the '0' badge!)
             _towerBaseImg = CreateTopLeftRectImg("TowerBase", _contentRt, new Rect(-304.66f, originY - 57.47f, 826.87f, 678.88f));
+            BuildOrchardTree();
 
             // 8. Front Bottom Bushes (drawn in front of tower base)
             for (int d = 0; d < 2; d++)
@@ -321,7 +480,7 @@ namespace SortStreak.Modern
             _zeroNodeImg.preserveAspect = true;
             CreateTmp("ZeroNum", _zeroNodeImg.transform, new Vector2(0f, 2f), new Vector2(116f, 84f), "0", 54, Color.white, true);
 
-            // 11. Ten Milestone Floors (Badge on rail + 260px Spine Chest seated flush on balcony shelf!)
+            // 11. Ten milestone floors with a rail badge and a tappable chest.
             for (int i = 0; i < _layout.Entries.Length; i++)
             {
                 var tier = _layout.Entries[i];
@@ -343,7 +502,7 @@ namespace SortStreak.Modern
                 badgeImg.preserveAspect = true;
                 var numTxt = CreateTmp("Num", badgeImg.transform, new Vector2(0f, isTopRed ? -4f : 2f), new Vector2(124f, 86f), tier.Id, 52, Color.white, true);
 
-                // Chest Hit Box sitting ON TOP of the stone balcony shelf (y = 0 is shelf top surface; chest extends UPWARD [-260..+12]!)
+                // The button and Spine chest share a bottom pivot at the reward level.
                 var chestGo = new GameObject("Chest", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CommonButtonMotion));
                 chestGo.transform.SetParent(fRt, false);
                 var chestRt = chestGo.GetComponent<RectTransform>();
@@ -398,6 +557,74 @@ namespace SortStreak.Modern
             }
         }
 
+        private void BuildOrchardTree()
+        {
+            var tree = new GameObject("MagicFruitTree",typeof(RectTransform),typeof(CanvasRenderer),typeof(OrchardTreeGraphic));
+            _tree = tree.GetComponent<RectTransform>();
+            _tree.SetParent(_contentRt,false);
+            SetTopLeftRect(_tree,new Rect(0,0,1080,_layout.ContentHeight));
+            var wood = tree.GetComponent<OrchardTreeGraphic>();
+            wood.Track = _layout;
+            wood.raycastTarget = false;
+
+            void Decor(string key, float x, float y, float w, float h, float angle=0)
+            {
+                var img = CreateTopLeftCenteredImg(key,_tree,new Vector2(x,y),new Vector2(w,h));
+                img.rectTransform.localRotation = Quaternion.Euler(0,0,angle);
+                GodotThemeCatalog.ApplySprite(img,GodotThemeCatalog.LoadResourceSprite(FruitTowerArt+key),Color.clear,true);
+            }
+            Decor("fruit_bottom_deco_3",778,901,395,201,-9);
+            Decor("fruit_body_deco_2",384,995,465,206,12);
+            Decor("fruit_body_deco_4",805,1080,191,186,-12);
+            Decor("fruit_body_deco_1",233,793,174,285,-17);
+            Decor("fruit_bottom_deco_3",504,665,365,187,12);
+            Decor("fruit_bottom_deco_3",692,_layout.OriginY()+277,459,230);
+            Decor("fruit_bottom_deco_3",348,_layout.OriginY()+285,424,212);
+            for (int i=0;i<_layout.Entries.Length;i++)
+            {
+                float y = _layout.FloorY(i);
+                float x = OrchardTreeGraphic.ChestX(i);
+                var glint = CreateTopLeftCenteredImg("StarGlint",_tree,new Vector2(x+148,y-52),new Vector2(73,76));
+                glint.sprite = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/VFX/part_sparkle_4pt");
+                _branchStars.Add(glint.rectTransform);
+            }
+        }
+
+        private void BuildFruitTreeLogo()
+        {
+            _fruitTreeLogo = new GameObject("FruitTreeLogo",typeof(RectTransform));
+            var logo = _fruitTreeLogo.GetComponent<RectTransform>();
+            logo.SetParent(_titleRt,false);
+            Stretch(logo);
+            var plaque = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/header_wood_plaque");
+            void Word(string word, float y, float width, Color top, Color bottom, Color bevel)
+            {
+                var board = CreateCenteredImg("WoodPlaque",logo,new Vector2(0,y),new Vector2(width,164));
+                board.sprite = plaque;
+                board.preserveAspect = false;
+                board.color = new Color32(131,64,25,255);
+                TMP_Text Lettering(string layer,float offset,Color tint)
+                {
+                    var label = CreateTmp(word+layer,logo,new Vector2(0,y+offset),new Vector2(width-88,134),word,132,tint,true);
+                    label.textWrappingMode = TextWrappingModes.NoWrap;
+                    label.enableAutoSizing = true;
+                    label.fontSizeMin = 54;
+                    label.fontSizeMax = 132;
+                    return label;
+                }
+                Lettering("Depth",-5,bevel);
+                var face = Lettering("Face",3,Color.white);
+                face.enableVertexGradient = true;
+                face.colorGradient = new VertexGradient(top,top,bottom,bottom);
+            }
+            Word("TREE",-64,498,new Color32(255,249,99,255),new Color32(255,173,6,255),new Color32(199,87,5,255));
+            Word("FRUIT",65,468,Color.white,new Color32(255,226,175,255),new Color32(209,131,57,255));
+            var grapes = CreateCenteredImg("GrapeVine",logo,new Vector2(-239,4),new Vector2(112,62));
+            grapes.sprite = GodotThemeCatalog.LoadResourceSprite(FruitTowerArt+"fruit_body_deco_2");
+            var berries = CreateCenteredImg("Strawberries",logo,new Vector2(227,-109),new Vector2(136,70));
+            berries.sprite = GodotThemeCatalog.LoadResourceSprite(FruitTowerArt+"fruit_bottom_deco_3");
+        }
+
         private void BuildHeaderAndFooter()
         {
             // 1. Scrolling Title Banner (1:1 Godot TowerPass._update_header_scroll: rides the top of the tower, off-screen when at bottom!)
@@ -412,6 +639,7 @@ namespace SortStreak.Modern
             _titleImg = titleGo.GetComponent<Image>();
             _titleImg.preserveAspect = true;
             _titleImg.raycastTarget = false;
+            BuildFruitTreeLogo();
 
             // 2. Pinned Analog Clock Countdown Pill (stays cleanly pinned at top center when scrolled down, sits under Title at top!)
             var cdGo = new GameObject("CountdownGroup", typeof(RectTransform));
@@ -721,27 +949,64 @@ namespace SortStreak.Modern
             go.transform.SetParent(_root, false);
             _introRoot = go.GetComponent<RectTransform>();
             Stretch(_introRoot);
-            go.GetComponent<Image>().color = new Color(0.04f, 0.08f, 0.16f, 0.86f);
+            go.GetComponent<Image>().color = new Color(0.025f, 0.11f, 0.09f, 0.76f);
             _introGroup = go.GetComponent<CanvasGroup>();
             go.GetComponent<Button>().onClick.AddListener(HideIntroDialog);
 
-            CreateTmp("IntroTitle", _introRoot, new Vector2(0f, 700f), new Vector2(920f, 120f),
-                UiText.Pick("FRUIT TOWER", "THỬ THÁCH LEO THÁP"), 66, new Color(1f, 0.92f, 0.45f, 1f), true);
-
-            _introStreakImg = CreateCenteredImg("IntroStreak", _introRoot, new Vector2(0f, 440f), new Vector2(540f, 240f));
-            CreateTmp("IntroLine1", _introRoot, new Vector2(0f, 275f), new Vector2(880f, 90f),
-                UiText.Pick("Win levels in a row to climb the tower!", "Thắng liên tiếp để leo lên các tầng tháp!"), 36, Color.white, true);
-
-            _introBreakImg = CreateCenteredImg("IntroBreak", _introRoot, new Vector2(0f, 55f), new Vector2(300f, 280f));
-            _introLine2Text = CreateTmp("IntroLine2", _introRoot, new Vector2(0f, -125f), new Vector2(880f, 100f),
-                UiText.Pick("Losing drops you back to the last milestone.", "Thua sẽ lùi về mốc thưởng trước đó."), 36, new Color(1f, 0.88f, 0.72f, 1f), true);
-
-            _introRewardsImg = CreateCenteredImg("IntroRewards", _introRoot, new Vector2(0f, -385f), new Vector2(560f, 340f));
-            CreateTmp("IntroLine3", _introRoot, new Vector2(0f, -595f), new Vector2(880f, 90f),
-                UiText.Pick("Reach 60 wins for 9,000 Coins & 15 Boosters!", "Đạt 60 trận thắng nhận tổng 9.000 Xu & 15 Vật phẩm!"), 36, new Color(0.75f, 1f, 0.65f, 1f), true);
-
-            CreateTmp("IntroTapHint", _introRoot, new Vector2(0f, -760f), new Vector2(760f, 76f),
-                GodotLocalization.Tr("JUICE_LOCK_GUIDE_TAP", "Tap to Continue"), 34, new Color(1f, 1f, 1f, 0.82f), true);
+            const string ui = "FruitSwipeArt/Sprites/UI/";
+            var card = CreateCenteredImg("OrchardCard",_introRoot,Vector2.zero,new Vector2(972,1480));
+            _introCard = card.rectTransform;
+            var tex = GodotThemeCatalog.LoadResourceTexture(ui+"popup_card_cream_lime");
+            if (tex != null)
+            {
+                _introPanelSprite = Sprite.Create(tex,new Rect(0,0,tex.width,tex.height),Vector2.one*.5f,
+                    100,0,SpriteMeshType.FullRect,new Vector4(52,52,52,52));
+                card.sprite = _introPanelSprite;
+                card.type = Image.Type.Sliced;
+                card.pixelsPerUnitMultiplier = .52f;
+                card.preserveAspect = false;
+            }
+            var ink = new Color32(99,54,26,255);
+            var title = CreateCenteredImg("WoodTitle",_introCard,new Vector2(0,722),new Vector2(838,230));
+            title.sprite = GodotThemeCatalog.LoadResourceSprite(ui+"header_wood_plaque");
+            var heading = CreateTmp("IntroTitle",_introCard,new Vector2(0,729),new Vector2(658,115),
+                "FRUIT TREE",70,new Color32(56,118,30,255),false);
+            _introTitle = heading;
+            heading.enableAutoSizing = true;
+            heading.fontSizeMin = 36;
+            heading.fontSizeMax = 70;
+            heading.textWrappingMode = TextWrappingModes.NoWrap;
+            for (int side=-1;side<=1;side+=2)
+            {
+                var leaves = CreateCenteredImg("TitleLeaves",_introCard,new Vector2(409*side,715),new Vector2(184,126));
+                leaves.sprite = GodotThemeCatalog.LoadResourceSprite(FruitTowerArt+"fruit_bottom_deco_3");
+                leaves.rectTransform.localRotation = Quaternion.Euler(0,0,side*28);
+                var arrow = CreateCenteredImg("StreakArrow",_introCard,new Vector2(side*138,468),new Vector2(48,60));
+                arrow.sprite = GodotThemeCatalog.LoadResourceSprite(ui+"FruitRank/btn_tier_arrow");
+            }
+            int[] colors = {1,7,0};
+            for (int i=0;i<colors.Length;i++)
+            {
+                var basket = CreateCenteredImg("StreakBasket"+i,_introCard,new Vector2((i-1)*276,470),new Vector2(213,238));
+                basket.sprite = GodotThemeCatalog.GetHarvestSprite(colors[i],BoardVisualTheme.FruitSwipeArt);
+                basket.gameObject.AddComponent<IconEntrance>();
+            }
+            TMP_Text Caption(string name,float y,string text,Color color)
+            {
+                var label = CreateTmp(name,_introCard,new Vector2(0,y),new Vector2(810,104),text,38,color,false);
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 28;
+                label.fontSizeMax = 38;
+                return label;
+            }
+            Caption("IntroLine1",285,UiText.Pick("Win levels in a row to climb higher!", "Thắng liên tiếp để leo cao hơn!"),ink);
+            _introBreakImg = CreateCenteredImg("IntroBreak",_introCard,new Vector2(0,92),new Vector2(250,248));
+            _introLine2Text = Caption("IntroLine2",-99,"",ink);
+            _introRewardsImg = CreateCenteredImg("IntroRewards",_introCard,new Vector2(0,-328),new Vector2(465,302));
+            Caption("IntroLine3",-548,UiText.Pick("Reach 60 wins for 9,000 Coins & 15 Boosters!",
+                "Đạt 60 trận thắng nhận tổng 9.000 Xu & 15 Vật phẩm!"),new Color32(50,113,26,255));
+            CreateTmp("IntroTapHint",_introCard,new Vector2(0,-651),new Vector2(790,68),
+                GodotLocalization.Tr("JUICE_LOCK_GUIDE_TAP", "Tap to Continue"),32,ink,false);
 
             _introRoot.gameObject.SetActive(false);
         }
@@ -756,7 +1021,7 @@ namespace SortStreak.Modern
             _completeGroup = go.GetComponent<CanvasGroup>();
 
             CreateTmp("CompleteTitle", _completeRoot, new Vector2(0f, 540f), new Vector2(960f, 150f),
-                UiText.Pick("TOWER COMPLETE!", "CHINH PHỤC ĐỈNH THÁP!"), 68, new Color(1f, 0.90f, 0.30f, 1f), true);
+                UiText.Pick("YOU REACHED THE TOP!", "BẠN ĐÃ LÊN ĐỈNH!"), 68, new Color(1f, 0.90f, 0.30f, 1f), true);
 
             CreateTmp("CompleteSub", _completeRoot, new Vector2(0f, 410f), new Vector2(860f, 90f),
                 UiText.Pick("You conquered all 60 floors and claimed every treasure!", "Bạn đã chinh phục cả 60 tầng và nhận trọn kho báu!"), 36, Color.white, true);
@@ -797,13 +1062,11 @@ namespace SortStreak.Modern
             if (_root == null) return;
             var layout = EnsureLayout();
             bool fruit = theme == BoardVisualTheme.FruitSwipeArt;
-            float wallTop = layout.TopPadding;
-            float originY = layout.OriginY();
 
-            GodotThemeCatalog.ApplySprite(_titleImg,
-                fruit ? (GodotThemeCatalog.LoadResourceSprite(FruitTowerArt + "fruit_tower_title") ?? GodotThemeCatalog.GetGodotSprite("bloom_tower_title"))
-                      : GodotThemeCatalog.GetGodotSprite("bloom_tower_title"),
-                Color.white, true);
+            _fruitTreeLogo.SetActive(fruit);
+            _titleImg.enabled = !fruit;
+            if (!fruit) GodotThemeCatalog.ApplySprite(_titleImg,GodotThemeCatalog.GetGodotSprite("bloom_tower_title"),Color.white,true);
+            _introTitle.text = fruit ? "FRUIT TREE" : "BLOOM TOWER";
 
             // Bottom Background: full 1080px width anchored flush to bottom of ContentHeight (ZERO gaps!)
             var bgSp = fruit
@@ -817,32 +1080,20 @@ namespace SortStreak.Modern
                 SetTopLeftRect(_bottomBgImg.rectTransform, new Rect(0f, layout.ContentHeight - bgH, 1080f, bgH));
             }
 
-            // Tower Middle (10 tiles)
-            var midSp = fruit
-                ? (GodotThemeCatalog.LoadResourceSprite(FruitTowerArt + "fruit_tower_middle") ?? GodotThemeCatalog.GetGodotSprite("tower_middle"))
-                : GodotThemeCatalog.GetGodotSprite("tower_middle");
+            _tree.gameObject.SetActive(fruit);
+            foreach (var floor in _floors)
+                floor.ChestHitRt.anchoredPosition = new Vector2(fruit ? OrchardTreeGraphic.ChestX(floor.Index) : ChestCenterX,0);
+            _towerTopImg.gameObject.SetActive(!fruit);
+            _towerBaseImg.gameObject.SetActive(!fruit);
             for (int i = 0; i < _towerMidImgs.Count; i++)
-                GodotThemeCatalog.ApplySprite(_towerMidImgs[i], midSp, new Color(0.95f, 0.82f, 0.62f, 1f), false);
-
-            // Tower Top Turret (neck aligned 100% flush with column!)
-            var topSp = fruit
-                ? (GodotThemeCatalog.LoadResourceSprite(FruitTowerArt + "fruit_tower_top") ?? GodotThemeCatalog.GetGodotSprite("tower_top"))
-                : GodotThemeCatalog.GetGodotSprite("tower_top");
-            GodotThemeCatalog.ApplySprite(_towerTopImg, topSp, Color.white, false);
-            if (fruit)
-                SetTopLeftRect(_towerTopImg.rectTransform, new Rect(-326.2f, wallTop - 1344f, 806.3f, 1350f));
-            else
-                SetTopLeftRect(_towerTopImg.rectTransform, new Rect(-335.15f, wallTop - 1630.60f, 831.10f, 1630.60f));
-
-            // Tower Base Pedestal (balustrade right behind '0' badge, bleeding flush off left edge!)
-            var baseSp = fruit
-                ? (GodotThemeCatalog.LoadResourceSprite(FruitTowerArt + "fruit_tower_base") ?? GodotThemeCatalog.GetGodotSprite("tower_bottom"))
-                : GodotThemeCatalog.GetGodotSprite("tower_bottom");
-            GodotThemeCatalog.ApplySprite(_towerBaseImg, baseSp, Color.white, false);
-            if (fruit)
-                SetTopLeftRect(_towerBaseImg.rectTransform, new Rect(-304.66f, originY - 62f, 826.87f, 696.9f));
-            else
-                SetTopLeftRect(_towerBaseImg.rectTransform, new Rect(-304.66f, originY - 57.47f, 826.87f, 678.88f));
+                _towerMidImgs[i].gameObject.SetActive(!fruit);
+            if (!fruit)
+            {
+                var midSp = GodotThemeCatalog.GetGodotSprite("tower_middle");
+                foreach (var mid in _towerMidImgs) GodotThemeCatalog.ApplySprite(mid,midSp,Color.white);
+                GodotThemeCatalog.ApplySprite(_towerTopImg,GodotThemeCatalog.GetGodotSprite("tower_top"),Color.white);
+                GodotThemeCatalog.ApplySprite(_towerBaseImg,GodotThemeCatalog.GetGodotSprite("tower_bottom"),Color.white);
+            }
 
             // Clouds (exact Godot order: cloud_1, cloud_3, cloud_2)
             int[] cloudOrder = { 1, 3, 2 };
@@ -872,16 +1123,14 @@ namespace SortStreak.Modern
                     Color.white, true);
             }
 
-            // Body Vine/Flower Decorations (6)
+            // The old wall decorations belong only to the masonry track.
             for (int v = 0; v < _bodyDecoImgs.Count; v++)
             {
+                _bodyDecoImgs[v].gameObject.SetActive(!fruit);
+                if (fruit) continue;
                 int tid = BodyDecoTexIdx[v];
-                string fKey = $"{FruitTowerArt}fruit_body_deco_{tid}";
                 string gKey = $"tower_body_decoration_{tid}";
-                GodotThemeCatalog.ApplySprite(_bodyDecoImgs[v],
-                    fruit ? (GodotThemeCatalog.LoadResourceSprite(fKey) ?? GodotThemeCatalog.GetGodotSprite(gKey))
-                          : GodotThemeCatalog.GetGodotSprite(gKey),
-                    Color.white, true);
+                GodotThemeCatalog.ApplySprite(_bodyDecoImgs[v],GodotThemeCatalog.GetGodotSprite(gKey),Color.white,true);
             }
 
             // Rail & Nodes
@@ -905,10 +1154,6 @@ namespace SortStreak.Modern
             }
 
             // Intro illustrations
-            GodotThemeCatalog.ApplySprite(_introStreakImg,
-                fruit ? (GodotThemeCatalog.LoadResourceSprite(FruitTowerArt + "fruit_intro_streak") ?? GodotThemeCatalog.GetGodotSprite("bloom_tower_intro_streak"))
-                      : GodotThemeCatalog.GetGodotSprite("bloom_tower_intro_streak"),
-                Color.white, true);
             GodotThemeCatalog.ApplySprite(_introBreakImg,
                 fruit ? (GodotThemeCatalog.LoadResourceSprite(FruitTowerArt + "fruit_intro_break") ?? GodotThemeCatalog.GetGodotSprite("bloom_tower_intro_break"))
                       : GodotThemeCatalog.GetGodotSprite("bloom_tower_intro_break"),
@@ -1321,6 +1566,12 @@ namespace SortStreak.Modern
             _lastBannerSlot = UiViewportMetrics.BannerSlot;
             _lastScreenSize = curScreen;
             _lastSafeArea = curSafe;
+            if (_introCard != null)
+            {
+                float fit = UiViewportMetrics.ComputeSafeFitScale(_root,1040,1620,.97f,out var center);
+                _introCard.localScale = Vector3.one*fit;
+                _introCard.anchoredPosition = center - Vector2.up*(48*fit);
+            }
 
             UiViewportMetrics.GetSafeInsets(_root, out _, out _, out _topSafeInset, out _, out _, out _);
             if (_closeBtnRt != null) _closeBtnRt.anchoredPosition = new Vector2(-28f, -34f - _topSafeInset);
@@ -1337,6 +1588,18 @@ namespace SortStreak.Modern
 
             _cloudClock += dt;
             UpdateScrollDrivenElements();
+            if (_tree != null && _tree.gameObject.activeInHierarchy &&
+                _introRoot != null && !_introRoot.gameObject.activeSelf)
+            {
+                for (int i=0;i<_branchStars.Count;i++)
+                {
+                    var star = _branchStars[i];
+                    if (star == null) continue;
+                    float phase = _cloudClock*3f+i*2.4f;
+                    star.localScale = Vector3.one*(.8f+.32f*Mathf.Sin(phase));
+                    star.localRotation = Quaternion.Euler(0f,0f,phase*18f);
+                }
+            }
 
             // Gentle ticking analog clock hand
             if (_clockHandRt != null)
@@ -1622,6 +1885,12 @@ namespace SortStreak.Modern
                 tmp.fontSharedMaterial = _outlineMat;
             }
             return tmp;
+        }
+
+        private void OnDestroy()
+        {
+            if (_introPanelSprite != null) Destroy(_introPanelSprite);
+            if (_skyGradientTex != null) Destroy(_skyGradientTex);
         }
 
         private static void Stretch(RectTransform rt)

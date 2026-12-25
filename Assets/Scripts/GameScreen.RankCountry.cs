@@ -130,7 +130,7 @@ namespace SortStreak
 
         string RankName(int bot)
         {
-            if (bot<0) return UiText.Pick("You","Bạn");
+            if (bot<0) return Modern.ModernHomeView.ProfileName;
             return season.profileNames!=null && season.profileNames.Length==RankRules.BotCount ?
                 season.profileNames[bot] : opponents[bot].Name;
         }

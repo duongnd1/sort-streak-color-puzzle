@@ -5,6 +5,7 @@ namespace SortStreak
     public static class StoryProgress
     {
         public const int PiecesPerScene = 25;
+        internal const string ShownPiecesKey = "SortStreak.Scene.ShownPieces";
 
         public static int SceneCount(int levels)
         {

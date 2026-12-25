@@ -284,6 +284,13 @@ namespace SortStreak.Polish
             transform.localScale = RestScale * .55f;
         }
 
+        public void FinishEntrance()
+        {
+            if (!Entering) return;
+            Entering = false;
+            transform.localScale = RestScale;
+        }
+
         protected virtual void Update()
         {
             if (!Entering) return;

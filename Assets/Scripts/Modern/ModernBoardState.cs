@@ -25,13 +25,13 @@ namespace SortStreak.Modern
         None,
         Settings,
         ConfirmRestart,
-        GameDeadToast,
-        KeepStreak,
+        KeepStreak = 4,
         PropUnlock,
         SpecialChallenge,
         DailyCheckIn,
         StoryAlbum,
-        RankSeasonResult
+        RankSeasonResult,
+        SceneComplete
     }
 
     public sealed class ColumnSnapshot
@@ -53,6 +53,7 @@ namespace SortStreak.Modern
 
     public sealed class BoardViewSnapshot
     {
+        public bool ShowFruitTreeStreak;
         public int BoardVersion;
         public int LevelId;
         public int Difficulty; // 0=Normal, 1=Hard, 2=SuperHard
@@ -79,6 +80,7 @@ namespace SortStreak.Modern
         public string HeaderTitle = "";
         public string ToastMessage = "";
         public bool IsTutorialLevel;
+        public bool ShowTutorialIntro;
         public string TutorialText = "";
         public int SunColor = -1;
         public int RankCollectColor = -1;
@@ -133,6 +135,7 @@ namespace SortStreak.Modern
         public int WinStreak;
         public int StreakMultiplier; // 1 or 2
         public int ChapterIndex;
+        public bool SceneGiftReady;
         public string ChapterTitle = "";
         public int RevealedHexCount; // 0..25
         public int TotalHexCount = 25;
@@ -164,6 +167,8 @@ namespace SortStreak.Modern
 
     public sealed class FinishSnapshot
     {
+        public SortStreak.Tower.BloomTowerTier FruitTreeReward;
+        public int FruitTreeProgress;
         public int LevelId;
         public int Difficulty;
         public int TargetBaskets;
@@ -181,6 +186,7 @@ namespace SortStreak.Modern
         public bool AdRewardClaimed;
         public bool IsCoinBonusLevel;
         public int RankAward;
+        public RankSnapshot Standings;
         public int RankBefore;
         public int RankAfter;
         public int RankMultiplier = 1;

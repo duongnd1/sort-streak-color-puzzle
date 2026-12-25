@@ -56,6 +56,7 @@ namespace SortStreak
 
         void ResetMechanics()
         {
+            modernTutorialActive=false;
             sunColor=-1;
             selectedTags=variantUid=replacedProp=propUnlock=null;
             fillFlights.Clear();
@@ -119,7 +120,12 @@ namespace SortStreak
                 {
                     Experiments.Expose("sunlight_gameplay");
                     if(Experiments.Read("sunlight_gameplay")=="yes" && !string.IsNullOrEmpty(activeUid))
+                    {
                         pick=Array.Find(SkillCatalog.Mechanics,x=>x.level==id && x.source==activeUid && x.tags==selectedTags);
+                        // Level 41 has no sunlight variant for the lower skill groups.
+                        if(id==41 && pick==null)
+                            pick=Array.Find(SkillCatalog.Mechanics,x=>x.level==41 && x.tags=="user_level_v1:lv3");
+                    }
                 }
                 if(pick==null && id>=26 && (id-26)%5==0)
                 {
@@ -150,7 +156,7 @@ namespace SortStreak
                     if(!sunParticle) sunParticle=MechanicArt("sunlight_sunlight_particle");
                 }
             string guideKey="SortStreak.Guide."+(sunColor>=0?"Sunlight":"Frozen");
-            if(!restore && PlayerPrefs.GetInt(guideKey)==0 &&
+            if(!IsModernBackendActive && !restore && PlayerPrefs.GetInt(guideKey)==0 &&
                 (sunColor>=0 || Array.Exists(pick.board.Ropes,r=>r.Ice!=null && r.Ice.Length>0)))
             {
                 mechanicGuide=guideKey;

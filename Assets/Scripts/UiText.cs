@@ -41,6 +41,12 @@ namespace SortStreak
         }
 
         public static string LangBadge => GodotLocalization.CurrentLocale.ToUpperInvariant();
+        public static string DifficultyLabel(int tier) => tier switch
+        {
+            1 => Tr("HOME_HARD_BADGE", "Hard"),
+            2 => Tr("GAME_SUPER_HARD_BANNER_TITLE", "Super Hard"),
+            _ => ""
+        };
         public static string LanguageLabel => GodotLocalization.LanguageLabel;
         public static string Settings => Tr("SETTINGS", "Settings");
         public static string Sound => Tr("SETTINGS_SOUND", "Sound");

@@ -110,10 +110,13 @@ namespace SortStreak
             var staged=new RewardEconomy(next.Read,next.Put,()=>{});
             bool doubled=next.bonus.last.level==id && next.bonus.last.doubleCoins;
             finishCoins=staged.Finish(id,cleared,out chapterCompleted,out worldPrizePending,
-                verifiedPreview.Cups,doubled);
+                verifiedPreview.Cups,doubled, deferSceneGift: IsModernBackendActive && id <= CampaignGenerator.LastAuthored);
             verifiedLastWinWasFirstClear=finishCoins>0;
             if(verifiedLastWinWasFirstClear)
             {
+                // Seed the presentation cursor before the first win, including a direct Level 1 launch.
+                if (IsModernBackendActive && !PlayerPrefs.HasKey(StoryProgress.ShownPiecesKey))
+                    next.Put(StoryProgress.ShownPiecesKey, cleared);
                 newPiece=id>200?-1:cleared;
                 if(id==NextUnifiedLevelIndex()+1)
                 {

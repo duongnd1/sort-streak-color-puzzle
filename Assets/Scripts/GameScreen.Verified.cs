@@ -477,7 +477,8 @@ namespace SortStreak
                 bool cleared = mainExpansionSource == 0 ? (i>=mainExpansion.levels.Length ? i<frontierIdx : Progress.IsCleared(level.id)) :
                     PlayerPrefs.GetInt(MainExpansionClearKey(level.id), 0) != 0;
                 bool isCurrent = i == frontierIdx;
-                bool isHard = level.target == "Hard" || level.target == "Boss" || level.target == "Challenge";
+                bool isHard = mainExpansionSource == 0 ? LevelIntro.CampaignTier(level.id) > 0 :
+                    level.target == "Hard" || level.target == "Boss" || level.target == "Challenge";
 
                 // Draw 3D Saga Cylindrical Pedestal!
                 Texture2D pedTex = isCurrent ? fsPedestalPink
@@ -936,7 +937,11 @@ namespace SortStreak
                 else if(CampaignGenerator.Kind(CurrentLevelId)==2) diffTag="Frozen";
             }
             else if(TestingLevel && variantUid!=null) diffTag=sunColor>=0?"Sunlight":"Frozen";
-            bool hasHardBadge = diffTag == "Hard" || diffTag == "Boss" || diffTag == "Challenge";
+            bool campaign = isExpansion && !SpecialPlaying && mainExpansionSource == 0;
+            if (campaign && diffTag != "Sunlight" && diffTag != "Frozen")
+                diffTag = UiText.DifficultyLabel(DisplayDifficulty);
+            bool hasHardBadge = campaign ? DisplayDifficulty > 0 :
+                diffTag == "Hard" || diffTag == "Boss" || diffTag == "Challenge";
 
             if (apkLevelPlaque != null)
                 GUI.DrawTexture(pf.LevelPlaque, apkLevelPlaque, ScaleMode.StretchToFill, true);
@@ -953,6 +958,7 @@ namespace SortStreak
                     GUI.DrawTexture(new Rect(pf.LevelPlaque.center.x - 32f, pf.LevelPlaque.y + 33f, 13f, 14f),
                         apkFireIcon, ScaleMode.ScaleToFit, true);
                 Text(new Rect(pf.LevelPlaque.center.x - 16f, pf.LevelPlaque.y + 30f, 64f, 18f),
+                    campaign ? UiText.DifficultyLabel(DisplayDifficulty) :
                     UiText.Pick(diffTag, diffTag == "Hard" ? "Khó" : diffTag == "Boss" ? "Trùm" : "Thử thách"), 11, new Color32(204, 52, 32, 255), true, TextAnchor.MiddleLeft);
             }
             else if (diffTag == "Frozen" || diffTag=="Sunlight")

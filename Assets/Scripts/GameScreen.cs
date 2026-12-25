@@ -411,8 +411,9 @@ namespace SortStreak
             bool specialOffer=nextLv!=null && HasSpecial(nextLevelNum);
             if(specialOffer) levelLabel=SpecialTitle;
             string tag = specialOffer ? "" : HomeDifficulty(nextLv);
-            bool isHard = tag == "Hard" || tag == "Boss" || tag == "Challenge";
-            string sub = isHard ? tag : (tag == "Frozen" ? "Frozen" : "");
+            int tier = specialOffer || nextLv == null ? 0 : LevelIntro.CampaignTier(nextLevelNum);
+            bool isHard = tier > 0;
+            string sub = isHard ? UiText.DifficultyLabel(tier) : (tag == "Frozen" ? "Frozen" : "");
 
             float playW = Mathf.Round(canvasWidth * 0.78f);
             float playH = Mathf.Clamp(Mathf.Round(canvasHeight * 0.075f), 54f, 66f);
@@ -614,7 +615,8 @@ namespace SortStreak
             Text(new Rect(145, 24, 143, 54), status, 22, Ink, true, TextAnchor.MiddleCenter);
             DrawCoins(new Rect(307, 24, 89, 54));
             if (IsHardLevel && flow.CurrentMode != Mode.Timed)
-                Text(new Rect(25, 79, 52, 15), "Khó", 12, new Color32(174, 44, 67, 255), true);
+                Text(new Rect(25, 79, 100, 15), UiText.DifficultyLabel(flow.CurrentMode == Mode.Main
+                    ? LevelIntro.CampaignTier(flow.Index + 1) : 1), 12, new Color32(174, 44, 67, 255), true);
 
             if (ShowsIq)
                 DrawIq();
