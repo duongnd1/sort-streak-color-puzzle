@@ -21,6 +21,9 @@ Shader "SortStreak/FlowerHintOutline"
             "RenderType"="Transparent"
             "PreviewType"="Plane"
             "CanUseSpriteAtlas"="False"
+            // Outline padding is in sprite-local units. Batched world vertices
+            // would make the same fruit change size when its neighbor is lifted.
+            "DisableBatching"="True"
         }
 
         Cull Off

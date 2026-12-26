@@ -123,6 +123,7 @@ namespace SortStreak
                 PlayerPrefs.SetInt(TutorialKey + ".Intro", 1);
                 PlayerPrefs.Save();
                 tutorialIntroPending = false;
+                if (CurrentLevelId == RankUnlockConfig.DefaultLevel) modernTutorialActive = false;
                 modernBoardVersion++;
                 SyncModernShell(true);
             };
@@ -317,7 +318,9 @@ namespace SortStreak
             if (!modernShell.gameObject.activeSelf)
                 modernShell.gameObject.SetActive(true);
 
-            SyncModernShell(false);
+            bool newRankDay = verifiedPreview == null && season != null && RankNow >= season.end &&
+                !season.claimed && !season.pending;
+            SyncModernShell(newRankDay);
         }
 
         private void SyncModernShell(bool force)
@@ -600,7 +603,7 @@ namespace SortStreak
                 else
                     PlayerPrefs.DeleteKey(CampaignGenerator.Frontier);
 
-                if (clamped - 1 < RankUnlockConfig.Level)
+                if (clamped < RankUnlockConfig.Level)
                 {
                     PlayerPrefs.DeleteKey("SortStreak.Rank.Unlocked");
                     PlayerPrefs.DeleteKey(SeasonKey);
@@ -665,10 +668,17 @@ namespace SortStreak
 
         private void RefreshBoardTutorial()
         {
-            modernTutorialActive = false;
+            modernTutorialActive = tutorialIntroPending = false;
             modernHintFrom = modernHintCut = modernHintTo = -1;
             if (!InCampaign || verifiedPreview.Won || verifiedPreview.AddedRopes != 0 ||
                 verifiedPosition == VerifiedPositionStatus.NoLegalMove) return;
+
+            if (CurrentLevelId == RankUnlockConfig.DefaultLevel && rankEvent != null && rankColor >= 0)
+            {
+                modernTutorialActive = tutorialIntroPending =
+                    verifiedPreview.Moves == 0 && PlayerPrefs.GetInt(TutorialKey + ".Intro") == 0;
+                return;
+            }
 
             bool present = CurrentLevelId switch
             {
@@ -1294,36 +1304,14 @@ namespace SortStreak
                     PlayerPrefs.SetInt(RankEverPlayed, 1);
                     dirty = true;
                 }
-                // Ensure seasonal collectible item (elk/tree/snow/gingerbread/bell) is active for Rank Collect!
-                if (season.collect == RankSeason.Collect.Original || season.item < 0)
+                if (season.collect != RankSeason.Collect.ColumnCount || season.item != 0)
                 {
                     season.collect = RankSeason.Collect.ColumnCount;
-                    season.item = season.cycle >= 0 ? (season.cycle % RankItems.Length) : 0;
+                    season.item = 0;
                     dirty = true;
                 }
                 if (dirty) StoreSeason();
                 RefreshScores(RankNow, true);
-            }
-        }
-
-        private void EnsureModernRankColorForBoard()
-        {
-            if (!RankUnlocked || !InCampaign || verifiedPreview == null || season == null || season.item < 0)
-            {
-                rankColor = -1;
-                return;
-            }
-            if (rankColor >= 0) return;
-            // Fallback if level has duplicate pot colors so player still gets a live seasonal Rank Collectible on every Campaign level!
-            for (int i = 0; i < verifiedOrder.Count; i++)
-            {
-                var r = verifiedPreview.Get(verifiedOrder[i]);
-                if (r != null && r.Target >= 0 && r.Target != sunColor && r.Target != verifiedEventColor)
-                {
-                    rankColor = r.Target;
-                    if (rankBase <= 0) rankBase = Mathf.Max(4, r.Capacity);
-                    break;
-                }
             }
         }
 
@@ -1389,7 +1377,7 @@ namespace SortStreak
             bool rankUnlocked = RankUnlocked;
             bool towerUnlocked = bloomTowerStore.IsEnabledForLevel(nextLevelNum, false);
 
-            // The original tower entry starts a three-local-day cycle after level ten.
+            // Start the three-day countdown when Fruit Tree unlocks.
             const string towerAnchorKey = "SortStreak.Tower.AnchorDay";
             int towerDay = PlayerPrefs.GetInt(towerAnchorKey, 0);
             if (towerUnlocked && towerDay == 0)
@@ -1478,9 +1466,9 @@ namespace SortStreak
 
         private BoardViewSnapshot BuildBoardSnapshot()
         {
-            EnsureModernRankColorForBoard();
+
             var tree = bloomTowerStore.ActivateOrRefresh(CurrentLevelId);
-            bool rankActive = RankUnlocked && InCampaign && season != null && season.item >= 0;
+            bool rankActive = RankUnlocked && InCampaign && rankEvent != null && rankColor >= 0 && season != null && season.item >= 0;
             string rkIcon = rankActive ? RankIcon : "";
             var snap = new BoardViewSnapshot
             {

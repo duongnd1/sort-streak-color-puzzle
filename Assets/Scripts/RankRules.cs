@@ -20,7 +20,7 @@ namespace SortStreak
 
         internal static int PromoteThrough(int count)
         {
-            return Math.Min(Math.Max(1, count), count <= 20 ? 6 : 15);
+            return Math.Min(Math.Max(1, count), count <= 20 ? 6 : 10);
         }
 
         internal static int DemoteFrom(int count)

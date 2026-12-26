@@ -132,6 +132,13 @@ namespace SortStreak.Modern
                     Art(Fruit(1),-202,38,127);
                     Art(Fruit(7),202,128,210);
                     break;
+                case RankUnlockConfig.DefaultLevel:
+                    title = vi ? "Mở bảng xếp hạng!" : "Leaderboard unlocked!";
+                    rule = vi ? "Gom tuần lộc vào hộp. Thắng màn để cộng số tuần lộc vào bảng xếp hạng.\nTop 3 nhận quà vào ngày mai.\nTop 10 có thể thăng hạng!"
+                        : "Fill the box with reindeer. Win the level to add them to your score.\nTop 3 earn rewards tomorrow.\nTop 10 can move up a league!";
+                    Art(GodotThemeCatalog.GetRankCollectSprite("elk"),-202,128,242);
+                    Art(GodotThemeCatalog.GetRankGiftSprite("elk"),202,128,246);
+                    break;
                 case 11:
                 case 21:
                     var locked = snap.Columns.Find(c => c.IsLocked && (c.LockTargetColor >= 0) == (_lessonLevel == 11));

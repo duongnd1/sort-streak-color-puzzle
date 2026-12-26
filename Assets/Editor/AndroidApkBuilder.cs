@@ -13,8 +13,7 @@ namespace SortStreak.EditorTools
         private const string DefaultApkRelativePath = "Builds/FruitStreak_v1.4.0_Latest.apk";
         private const string TestApkRelativePath = "Builds/FruitStreak_v1.4.0_TEST.apk";
         private const string QaDefineSymbol = "SORTSTREAK_QA_TEST";
-        private const string MainIconPath = "Assets/GameArt/AppIcon/fruit_streak_app_icon.png";
-        private const string AdaptiveIconPath = "Assets/GameArt/AppIcon/fruit_streak_app_icon_adaptive.png";
+        private const string IconFolder = "Assets/GameArt/AppIcon/Android/";
         private const string LoadingSplashPath = "Assets/Resources/FruitSwipeArt/Sprites/UI/Loading/loading_bg.png";
 
         [MenuItem("SortStreak/Build/Apply App Icon Only")]
@@ -89,37 +88,44 @@ namespace SortStreak.EditorTools
             if (changed) importer.SaveAndReimport();
         }
 
+        private static Texture2D LoadIcon(string name)
+        {
+            string path = IconFolder + name + ".png";
+            EnsureIconImporter(path);
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path)
+                ?? throw new BuildFailedException("Missing app icon: " + path);
+        }
+
         public static void ApplyAppIcon()
         {
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            EnsureIconImporter(MainIconPath);
-            EnsureIconImporter(AdaptiveIconPath);
-
-            var mainTex = AssetDatabase.LoadAssetAtPath<Texture2D>(MainIconPath);
-            var adaptTex = AssetDatabase.LoadAssetAtPath<Texture2D>(AdaptiveIconPath) ?? mainTex;
-            if (mainTex == null)
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { LoadIcon("play_store_512") }, IconKind.Any);
+            var kinds = new[] { AndroidPlatformIconKind.Adaptive, AndroidPlatformIconKind.Round, AndroidPlatformIconKind.Legacy };
+            foreach (var kind in kinds)
             {
-                Debug.LogWarning($"[AndroidApkBuilder] App icon not found at {MainIconPath}");
-                return;
-            }
-
-            // 1. Default Project Icon (shows in PlayerSettings & fallback on all platforms)
-            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { mainTex }, IconKind.Any);
-
-            // 2. Android Adaptive Icons (API 26+; replaces deprecated Round/Legacy slots in Unity 6)
-            var adaptiveSlots = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, AndroidPlatformIconKind.Adaptive);
-            if (adaptiveSlots != null && adaptiveSlots.Length > 0)
-            {
-                for (int i = 0; i < adaptiveSlots.Length; i++)
+                var slots = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+                foreach (var slot in slots)
                 {
-                    // Layer 0 = Background, Layer 1 = Foreground (both use full-bleed padded icon so mask looks crisp!)
-                    adaptiveSlots[i].SetTextures(adaptTex, adaptTex);
+                    // IconKitchen starts at mdpi. Unity downsizes it for the ldpi slots.
+                    string density = slot.width switch
+                    {
+                        432 or 192 => "xxxhdpi",
+                        324 or 144 => "xxhdpi",
+                        216 or 96 => "xhdpi",
+                        162 or 72 => "hdpi",
+                        _ => "mdpi"
+                    };
+                    if (kind == AndroidPlatformIconKind.Adaptive)
+                        slot.SetTextures(LoadIcon("ic_launcher_background_" + density),
+                            LoadIcon("ic_launcher_foreground_" + density));
+                    else
+                        slot.SetTexture(LoadIcon("ic_launcher_" + density));
                 }
-                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, AndroidPlatformIconKind.Adaptive, adaptiveSlots);
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, slots);
             }
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"[AndroidApkBuilder] Applied Android Default + Adaptive icons from {MainIconPath}");
+            Debug.Log($"[AndroidApkBuilder] Applied IconKitchen icons from {IconFolder}");
         }
 
         public static void ApplySplashScreen()

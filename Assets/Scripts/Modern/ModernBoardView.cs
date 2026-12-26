@@ -973,8 +973,7 @@ namespace SortStreak.Modern
                         fv.MainSr.sprite = sp;
                         if (sp != null)
                         {
-                            float scale = (fv.BaseScale * GetBoardItemScaleMult(colorIdx)) / Mathf.Max(0.2f, sp.bounds.size.x);
-                            fv.ComputedScale = scale * (lifted ? 1.12f : 1f);
+                            fv.ComputedScale = (fv.BaseScale * GetBoardItemScaleMult(colorIdx)) / Mathf.Max(0.2f, sp.bounds.size.x);
                             fv.Root.transform.localScale = Vector3.one * fv.ComputedScale;
                             if (iced && fv.IceSr.sprite != null)
                             {
@@ -1011,8 +1010,7 @@ namespace SortStreak.Modern
                         fv.HaloSr.gameObject.SetActive(false);
                         if (fv.MysterySr.sprite != null)
                         {
-                            float s = fv.BaseScale / Mathf.Max(0.2f, fv.MysterySr.sprite.bounds.size.x);
-                            fv.ComputedScale = s * (lifted ? 1.10f : 1f);
+                            fv.ComputedScale = fv.BaseScale / Mathf.Max(0.2f, fv.MysterySr.sprite.bounds.size.x);
                             fv.Root.transform.localScale = Vector3.one * fv.ComputedScale;
                         }
                     }
@@ -1071,7 +1069,7 @@ namespace SortStreak.Modern
                     if (fromDragRelease && ev.MovedColors != null && ev.MovedColors.Length > 0)
                     {
                         Vector3 homeSlot = srcRejRig.Root.transform.position + new Vector3(0f, -(FirstItemPx + ev.CutIndex * srcRejRig.SlotStepPx) / _ppu, 0f);
-                        SpawnFlightVisual(ev.MovedColors, ev.MovedCovered, releaseWorld, homeSlot, 0.13f, 0.10f, 1.10f, 1.0f, false,
+                        SpawnFlightVisual(ev.MovedColors, ev.MovedCovered, releaseWorld, homeSlot, 0.13f, 0.10f, 1f, 1f, false,
                             ev.FromSlot, ev.CutIndex, ev.MovedColors.Length, () =>
                             {
                                 TriggerLandingBounce(srcRejRig, ev.CutIndex, ev.MovedColors.Length);
@@ -1111,7 +1109,6 @@ namespace SortStreak.Modern
                 ? Mathf.Clamp(0.085f + dist * 0.030f, 0.095f, 0.165f)
                 : Mathf.Clamp(0.14f + dist * 0.025f, 0.15f, 0.22f);
             float arcH = fromDragRelease ? Mathf.Min(0.26f, dist * 0.12f) : Mathf.Clamp(0.28f + dist * 0.09f, 0.28f, 0.58f);
-            float startScale = fromDragRelease ? 1.10f : 1.04f;
             int movedLen = ev.MovedColors != null ? ev.MovedColors.Length : 0;
             Color leadColor = movedLen > 0 ? GodotThemeCatalog.ColorForIndex(ev.MovedColors[0]) : Color.white;
 
@@ -1224,7 +1221,7 @@ namespace SortStreak.Modern
             if (movedLen > 0)
             {
                 int hideSlot = ev.CupsCollected == 0 ? ev.ToSlot : -1;
-                SpawnFlightVisual(ev.MovedColors, ev.MovedCovered, flightOrigin, toWorld, flightDur, arcH, startScale, 1.0f, false,
+                SpawnFlightVisual(ev.MovedColors, ev.MovedCovered, flightOrigin, toWorld, flightDur, arcH, 1f, 1f, false,
                     hideSlot, ev.DestinationStartIndex, movedLen, onTouchdown);
                 if (_lastSnapshot != null) UpdateColumnsInPlace(_lastSnapshot);
             }
@@ -2261,14 +2258,8 @@ namespace SortStreak.Modern
                     {
                         fv.Root.transform.localRotation = Quaternion.identity;
                         SetFlowerAlpha(fv, 1f);
-                        bool isHintSrcFruit = _lastSnapshot != null && !_isDragging
-                            && _lastSnapshot.HintFromSlot == rig.SlotId && _lastSnapshot.HintToSlot >= 0
-                            && f >= _lastSnapshot.HintCut;
                         if (fv.LandBounceTimer <= 0f && fv.RevealFlipTimer <= 0f)
-                        {
-                            float hintScale = isHintSrcFruit ? (1f + 0.08f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.8f))) : 1f;
-                            fv.Root.transform.localScale = Vector3.one * (fv.ComputedScale * hintScale);
-                        }
+                            fv.Root.transform.localScale = Vector3.one * fv.ComputedScale;
                     }
 
                     fv.Root.transform.localPosition = new Vector3(dxWorld, -hPx / _ppu + extraY, 0f);
@@ -2809,7 +2800,7 @@ namespace SortStreak.Modern
                                     segCov[k] = cut + k < srcCol.Covered.Length && srcCol.Covered[cut + k];
                                 }
                                 Vector3 homeSlot = r.Root.transform.position + new Vector3(0f, -(FirstItemPx + cut * r.SlotStepPx) / _ppu, 0f);
-                                SpawnFlightVisual(segColors, segCov, releaseGhostPos, homeSlot, 0.12f, 0.08f, 1.10f, 1.0f, false,
+                                SpawnFlightVisual(segColors, segCov, releaseGhostPos, homeSlot, 0.12f, 0.08f, 1f, 1f, false,
                                     src, cut, len, () => TriggerLandingBounce(r, cut, len));
                             }
                         }
@@ -3005,7 +2996,7 @@ namespace SortStreak.Modern
                 if (sp != null)
                 {
                     float mult = covered ? 1f : GetBoardItemScaleMult(col.Flowers[i]);
-                    fg.transform.localScale = Vector3.one * ((_flowerTargetWorld * mult * 1.10f) / Mathf.Max(0.2f, sp.bounds.size.x));
+                    fg.transform.localScale = Vector3.one * ((_flowerTargetWorld * mult) / Mathf.Max(0.2f, sp.bounds.size.x));
                 }
 
                 AddShadow(sr, 81, 0.055f);
