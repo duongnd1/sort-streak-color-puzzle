@@ -12,7 +12,7 @@ namespace SortStreak.Shop
     /// Central Shop & Piggy Bank controller for Fruit Streak:
     /// - Loads ShopCatalog.json (with optional Firebase Remote Config override).
     /// - Handles Daily Free Gift, Daily Rewarded Ad Deals, Coin Booster Packs, Piggy Bank,
-    ///   Starter Pack (1-time), Remove Ads & Remove Ads Plus (non-consumable), and 6 Coin Packs.
+    ///   Starter Pack (1-time), Remove Ads & Remove Ads Plus (non-consumable), and 3 Coin Packs.
     /// - Uses SecureSaveGuard monotonic UTC dates & HMAC economy checkpoints on every mutation.
     /// </summary>
     public sealed class ShopManager
@@ -46,13 +46,18 @@ namespace SortStreak.Shop
 
         private readonly Dictionary<string, ShopItemDef> _byId = new Dictionary<string, ShopItemDef>(StringComparer.OrdinalIgnoreCase);
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void StartBilling() => _ = Instance;
+#endif
+
         private void Initialize()
         {
             LoadCatalogFromResources();
-#if SORTSTREAK_UNITY_IAP
-            Billing = new UnityIapBillingProvider();
-#else
+#if UNITY_EDITOR
             Billing = new MockShopBillingProvider();
+#else
+            Billing = new UnityIapBillingProvider(DeliverOrder, RestoreRights);
 #endif
             Billing.Initialize(Catalog, () => OnShopStateChanged?.Invoke());
         }
@@ -192,7 +197,7 @@ namespace SortStreak.Shop
         {
             if (item == null) return true;
             if (item.grantsNoAds && IsNoAdsOwned) return true;
-            if (item.oneTime && string.Equals(item.id, "com.chp.watersort.starter_pack", StringComparison.OrdinalIgnoreCase) && IsStarterBought)
+            if (item.oneTime && string.Equals(item.id, "com.chp.fruitstreak.starter_pack", StringComparison.OrdinalIgnoreCase) && IsStarterBought)
                 return true;
             return false;
         }
@@ -319,36 +324,64 @@ namespace SortStreak.Shop
             }
 
             IsBusy = true;
-            Billing.Purchase(item.id, (ok, reason) =>
+            Billing.Purchase(item.id, (result, reason) =>
             {
                 IsBusy = false;
-                if (!ok)
+#if UNITY_EDITOR
+                if (reason == "mock_ok") result = DeliverOrder(item.id, Guid.NewGuid().ToString("N"));
+#endif
+                if (!result.HasValue)
                 {
+                    string message = vi ? "Không thể mua lúc này. Vui lòng thử lại." : "Purchase unavailable. Please try again.";
+                    if (reason == "cancelled") message = vi ? "Giao dịch đã hủy" : "Purchase cancelled";
+                    if (reason == "deferred") message = vi ? "Giao dịch đang chờ xử lý" : "Purchase pending";
+                    if (reason == "processed") message = vi ? "Đã nhận gói này" : "Purchase already delivered";
                     Finish(new ShopPurchaseResult
                     {
                         Success = false,
                         ItemId = item.id,
-                        Message = vi ? "Giao dịch đã hủy" : "Purchase cancelled"
+                        Message = message
                     }, onDone);
                     return;
                 }
 
-                int coinAward = item.isPiggyBank ? Mathf.Max(PiggyUnlockMin, PiggyCoins) : item.coins;
-                if (item.isPiggyBank)
-                    PlayerPrefs.SetInt(PrefPiggyCoins, 0);
-                if (item.oneTime && string.Equals(item.id, "com.chp.watersort.starter_pack", StringComparison.OrdinalIgnoreCase))
-                    PlayerPrefs.SetInt(PrefStarterBought, 1);
-
-                string msg = item.isPiggyBank
-                    ? (vi ? $"Đập Heo thành công! +{coinAward:N0} Xu" : $"Piggy Bank broken! +{coinAward:N0} Coins")
-                    : null;
-
-                var res = GrantRewards(item, coinAward, msg);
+                var res = result.Value;
                 AudioService.Instance.PlaySfx(item.isPiggyBank ? "bonus_pig_shatter" : "reward_reveal");
                 if (res.GrantedCoins > 0) AudioService.Instance.PlaySfx("coin_fly");
                 HapticService.Instance.Trigger(HapticEvent.CupDone);
                 Finish(res, onDone);
             });
+        }
+
+        // Null leaves an unknown order pending. A recorded token only needs acknowledgement.
+        private ShopPurchaseResult? DeliverOrder(string id, string token)
+        {
+            var item = GetItem(id);
+            if (item == null || item.payment != "iap" || string.IsNullOrEmpty(token)) return null;
+            string key;
+            using (var hash = System.Security.Cryptography.SHA256.Create())
+                key = "SortStreak.Shop.Delivered." + Convert.ToBase64String(
+                    hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(token)));
+            if (PlayerPrefs.HasKey(key))
+                return new ShopPurchaseResult { ItemId = id };
+
+            int coins = item.isPiggyBank ? Mathf.Max(PiggyUnlockMin, PiggyCoins) : item.coins;
+            if (item.isPiggyBank) PlayerPrefs.SetInt(PrefPiggyCoins, 0);
+            if (item.oneTime && id == "com.chp.fruitstreak.starter_pack")
+                PlayerPrefs.SetInt(PrefStarterBought, 1);
+            string message = item.isPiggyBank
+                ? (GodotLocalization.IsVietnamese ? $"Đập Heo thành công! +{coins:N0} Xu" : $"Piggy Bank broken! +{coins:N0} Coins")
+                : null;
+            return GrantRewards(item, coins, message, key);
+        }
+
+        private void RestoreRights(string[] ids)
+        {
+            if (IsNoAdsOwned || !Array.Exists(ids, id => GetItem(id)?.grantsNoAds == true)) return;
+            GodotAdPolicy.IsNoAdsPurchased = true;
+            SecureSaveGuard.CheckpointEconomy();
+            GodotAdManager.Instance.HideBanner();
+            OnShopStateChanged?.Invoke();
         }
 
         public void RestorePurchases(Action<bool, string> onDone = null)
@@ -363,22 +396,10 @@ namespace SortStreak.Shop
             Billing.RestorePurchases((ownedIds, status) =>
             {
                 IsBusy = false;
-                bool restoredNoAds = false;
-                if (ownedIds != null)
+                if (status == "unavailable")
+                    onDone?.Invoke(false, vi ? "Không kết nối được cửa hàng" : "Store unavailable");
+                else if (Array.Exists(ownedIds, id => GetItem(id)?.grantsNoAds == true))
                 {
-                    for (int i = 0; i < ownedIds.Length; i++)
-                    {
-                        var def = GetItem(ownedIds[i]);
-                        if (def != null && def.grantsNoAds)
-                            restoredNoAds = true;
-                    }
-                }
-                if (restoredNoAds)
-                {
-                    GodotAdPolicy.IsNoAdsPurchased = true;
-                    GodotAdManager.Instance.HideBanner();
-                    SecureSaveGuard.CheckpointEconomy();
-                    OnShopStateChanged?.Invoke();
                     onDone?.Invoke(true, vi ? "Đã khôi phục gói Xóa Quảng Cáo!" : "No Ads restored!");
                 }
                 else
@@ -388,7 +409,7 @@ namespace SortStreak.Shop
             });
         }
 
-        private ShopPurchaseResult GrantRewards(ShopItemDef item, int coinAmount, string customMessage)
+        private ShopPurchaseResult GrantRewards(ShopItemDef item, int coinAmount, string customMessage, string deliveryKey = null)
         {
             bool vi = GodotLocalization.IsVietnamese;
             int gCoins = Mathf.Max(0, coinAmount);
@@ -407,16 +428,18 @@ namespace SortStreak.Shop
             if (gHints > 0) PlayerPrefs.SetInt(RewardEconomy.HintStock, Hints + gHints);
             if (gRopes > 0) PlayerPrefs.SetInt(RewardEconomy.Tickets, Ropes + gRopes);
 
+            // Persist the receipt marker in the same save as the wallet and booster updates.
+            if (deliveryKey != null) PlayerPrefs.SetInt(deliveryKey, 1);
             bool gNoAds = false;
             if (item.grantsNoAds)
             {
                 gNoAds = true;
                 GodotAdPolicy.IsNoAdsPurchased = true;
-                GodotAdManager.Instance.HideBanner();
             }
 
-            PlayerPrefs.Save();
             SecureSaveGuard.CheckpointEconomy();
+            PlayerPrefs.Save();
+            if (gNoAds) GodotAdManager.Instance.HideBanner();
 
             string msg = customMessage;
             if (string.IsNullOrEmpty(msg))

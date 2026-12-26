@@ -29,32 +29,8 @@ namespace SortStreak
         float rankScroll;
         bool rankLoaded;
         static long RankNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        const string RankUnlockGateMigrationKey = "SortStreak.Rank.UnlockGateV2";
-        bool RankUnlocked {
-            get {
-                if (!AllowRewards) return false;
-                const string unlocked = "SortStreak.Rank.Unlocked";
-                // One-time cleanup for test builds that prematurely forced SortStreak.Rank.Unlocked = 1 before unlock level.
-                if (PlayerPrefs.GetInt(RankUnlockGateMigrationKey, 0) == 0)
-                {
-                    PlayerPrefs.SetInt(RankUnlockGateMigrationKey, 1);
-                    if (NextUnifiedLevelIndex() < RankUnlockConfig.Level)
-                    {
-                        PlayerPrefs.DeleteKey(unlocked);
-                        PlayerPrefs.DeleteKey(SeasonKey);
-                        PlayerPrefs.DeleteKey(RankEverPlayed);
-                        season = null;
-                        rankLoaded = false;
-                    }
-                    PlayerPrefs.Save();
-                }
-                if (PlayerPrefs.GetInt(unlocked)==1) return true;
-                if (NextUnifiedLevelIndex() < RankUnlockConfig.Level) return false;
-                PlayerPrefs.SetInt(unlocked,1);
-                PlayerPrefs.Save();
-                return true;
-            }
-        }
+        // The campaign index is zero-based. Clearing 15 opens level 16.
+        bool RankUnlocked => AllowRewards && NextUnifiedLevelIndex() + 1 >= RankUnlockConfig.Level;
 
         void StoreSeason()
         {
@@ -76,10 +52,32 @@ namespace SortStreak
             }
             long now = RankNow;
             if (season != null && !season.ClockValid(now)) return false;
+            if (IsModernBackendActive && season != null && !season.claimed)
+            {
+                // Preserve existing points when migrating from a multi-day event.
+                long midnight = RankSeason.NextMidnight(DateTimeOffset.Now);
+                if (season.end > midnight)
+                {
+                    season.end = midnight;
+                    StoreSeason();
+                }
+                if (now >= season.end)
+                {
+                    if (season.finalPosition == 0)
+                    {
+                        RefreshScores(now,true);
+                        if (!season.FreezeResult(now,rankScores)) return false;
+                    }
+                    ClaimSeason(false);
+                    if (!season.claimed) return false;
+                }
+            }
             if (season == null || season.claimed)
             {
                 var timing = (RankSeason.Timing)Mathf.Clamp(PlayerPrefs.GetInt("SortStreak.Rank.Timing"),0,2);
-                season = RankSeason.Create(DateTimeOffset.Now,timing,season);
+                season = IsModernBackendActive
+                    ? RankSeason.CreateDaily(DateTimeOffset.Now, season)
+                    : RankSeason.Create(DateTimeOffset.Now,timing,season);
                 opponents = null;
                 rankSecond = -1;
                 StoreSeason();
@@ -188,7 +186,7 @@ namespace SortStreak
 
         bool ReplaceRankHint => Experiments.Read("prop_replace")=="hint" && NextUnifiedLevelIndex()>=1;
         string RankPropText(int amount) => ReplaceRankHint && amount>0 ? UiText.Pick("1 Fill Pot","1 Đầy giỏ") : amount+" "+UiText.Hint;
-        void ClaimSeason()
+        void ClaimSeason(bool startNext = true)
         {
             if (season == null || season.claimed || season.finalPosition < 1 ||
                 !season.ClockValid(RankNow) || RankNow < season.end) return;
@@ -198,7 +196,7 @@ namespace SortStreak
             else PlayerPrefs.SetInt(RankHints,Economy.Hints+prize.hints);
             season.claimed = true;
             StoreSeason();
-            EnsureSeason();
+            if (startNext) EnsureSeason();
         }
 
         void BeginRankRound()
@@ -211,7 +209,10 @@ namespace SortStreak
             rankArrivals = 0;
             rankColor = -1;
             rankEvent = rankRound = null;
-            if (!InCampaign || !EnsureSeason() || !season.Active(RankNow)) return;
+            if (!InCampaign || CurrentLevelId < RankUnlockConfig.Level) return;
+            if (IsModernBackendActive) EnsureModernRankSeasonReady();
+            else if (!EnsureSeason()) return;
+            if (season == null || !season.Active(RankNow)) return;
             rankEvent = season.id;
             rankRound = Guid.NewGuid().ToString("N");
             RefreshScores(RankNow,true);
@@ -251,8 +252,32 @@ namespace SortStreak
                         rankColor = pair.Key;
                         capacity = pair.Value;
                     }
+
+                // Prefer a visible box and reindeer for the lesson. Repeated targets
+                // can have several boxes, so count the items across the whole board.
+                if (IsModernBackendActive && (rankColor < 0 || CurrentLevelId == RankUnlockConfig.DefaultLevel))
+                {
+                    var visible = new HashSet<int>();
+                    foreach (int slot in verifiedOrder)
+                    {
+                        var rope = verifiedPreview.Get(slot);
+                        if (rope == null) continue;
+                        for (int i = 0; i < rope.Count; i++)
+                            if (!rope.IsCovered(i)) visible.Add(rope.At(i));
+                    }
+                    foreach (int slot in verifiedOrder)
+                    {
+                        var rope = verifiedPreview.Get(slot);
+                        if (rope == null || rope.Target < 0 || rope.Target == sunColor || rope.Target == verifiedEventColor ||
+                            !totals.TryGetValue(rope.Target,out int amount)) continue;
+                        if (rankColor >= 0 && !visible.Contains(rope.Target)) continue;
+                        rankColor = rope.Target;
+                        capacity = amount;
+                        if (visible.Contains(rankColor)) break;
+                    }
+                }
             }
-            rankBase = season.BasePoints(verifiedPreview.Goal,capacity);
+            rankBase = IsModernBackendActive ? capacity : season.BasePoints(verifiedPreview.Goal,capacity);
             if (season.timing!=RankSeason.Timing.Local48)
             {
                 season.PrepareCompetition(rankRound,rankBase,season.BotSeconds(RankNow),opponents,rankOrder,rankScores);
@@ -263,9 +288,17 @@ namespace SortStreak
         void CommitRankWin(bool persist=true)
         {
             if (rankEvent == null || season == null || rankAward > 0) return;
+            if (IsModernBackendActive && (RankNow >= season.end || rankEvent != season.id))
+            {
+                // A level spanning midnight belongs to the day the player wins.
+                EnsureModernRankSeasonReady();
+                if (season == null || !season.Active(RankNow)) return;
+                rankEvent = season.id;
+                rankBefore = Array.IndexOf(rankOrder,-1)+1;
+            }
             long now = RankNow;
             RefreshScores(now,true);
-            var mode = (RankRules.BreakMode)Mathf.Clamp(PlayerPrefs.GetInt("SortStreak.Rank.Streak"),0,2);
+            var mode = IsModernBackendActive ? RankRules.BreakMode.Disabled : (RankRules.BreakMode)Mathf.Clamp(PlayerPrefs.GetInt("SortStreak.Rank.Streak"),0,2);
             uint seed = 5381;
             foreach (char ch in rankEvent + rankRound) seed = unchecked(seed*33 + ch);
             var rng = new RankRandom(seed);

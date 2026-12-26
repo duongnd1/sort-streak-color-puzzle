@@ -117,30 +117,20 @@ namespace SortStreak
             screen.EnsureFlow();
             screen.EnsureUnifiedCampaignLoaded();
             PlayerPrefs.DeleteKey(RankUnlockConfig.OverrideKey);
-            AssertRank(RankUnlockConfig.Level==20 && RankUnlockConfig.ParseLocal("{")==20 &&
-                RankUnlockConfig.ParseLocal(null)==20,"default rank timing");
-            foreach (int gate in new[]{10,15,20})
-            {
-                string timing=gate==20 ? "old" : "level_"+gate;
-                AssertRank(RankUnlockConfig.ParseLocal("{\"rank_unlock_timing\":\""+timing+"\"}")==gate,"local timing");
-                RankUnlockConfig.SetRemoteTiming(timing);
-                PlayerPrefs.DeleteKey("SortStreak.Rank.Unlocked");
-                PlayerPrefs.SetInt(CampaignProgress.ClearKey(gate),0);
-                screen.InvalidateProgressCache();
-                AssertRank(!screen.RankUnlocked,"before gate "+gate);
-                PlayerPrefs.SetInt(CampaignProgress.ClearKey(gate),1);
-                screen.InvalidateProgressCache();
-                AssertRank(screen.RankUnlocked,"after gate "+gate);
-                RankUnlockConfig.SetRemoteTiming("old");
-                AssertRank(screen.RankUnlocked,"retained unlock "+gate);
-            }
-            RankUnlockConfig.SetRemoteTiming("invalid");
-            AssertRank(RankUnlockConfig.Level==20,"invalid timing");
-            RankUnlockConfig.SetRemoteTiming(null);
-            PlayerPrefs.DeleteKey("SortStreak.Rank.Unlocked");
-            PlayerPrefs.SetInt(CampaignProgress.ClearKey(20),0);
+            AssertRank(RankUnlockConfig.Level==16 && RankUnlockConfig.ParseLocal("{")==16 &&
+                RankUnlockConfig.ParseLocal(null)==16,"default rank timing");
+            PlayerPrefs.SetInt("SortStreak.Rank.Unlocked",1);
+            PlayerPrefs.SetInt(CampaignProgress.ClearKey(15),0);
             screen.InvalidateProgressCache();
-            Debug.Log("RANK_UNLOCK_PASS gates=10,15,20");
+            AssertRank(!screen.RankUnlocked,"locked on level 15 even with old unlock flag");
+            PlayerPrefs.SetInt(CampaignProgress.ClearKey(15),1);
+            PlayerPrefs.SetInt(CampaignProgress.ClearKey(16),0);
+            screen.InvalidateProgressCache();
+            AssertRank(screen.RankUnlocked,"unlocked on entering level 16");
+            PlayerPrefs.SetInt(CampaignProgress.ClearKey(16),1);
+            PlayerPrefs.DeleteKey("SortStreak.Rank.Unlocked");
+            screen.InvalidateProgressCache();
+            Debug.Log("RANK_UNLOCK_PASS gate=16");
             AssertRank(screen.Economy.Hints==3,"initial hints");
             screen.LoadMainExpansion(0);
             screen.TriggerVerifiedHint();

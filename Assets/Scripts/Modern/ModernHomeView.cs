@@ -641,14 +641,15 @@ namespace SortStreak.Modern
             RefreshPainting(snap);
         }
 
-        internal static void SetScenePainting(RawImage image, int scene, BoardVisualTheme theme)
+        internal static void SetScenePainting(RawImage image, int scene, BoardVisualTheme theme, float aspect = 1f)
         {
-            var tex = scene == 0 ? Art("orchard")?.texture : GodotThemeCatalog.GetChapterPaintingSprite(scene,theme)?.texture;
+            // The orchard used for Scene 1 is also home_painting_2. Use the spare painting for Scene 3.
+            var tex = scene == 0 ? Art("orchard")?.texture : GodotThemeCatalog.GetChapterPaintingSprite(scene == 2 ? 0 : scene, theme)?.texture;
             image.texture = tex;
             image.raycastTarget = false;
             if (!tex) return;
-            float side = Mathf.Min(tex.width, tex.height);
-            float w = side / tex.width, h = side / tex.height;
+            float ratio = aspect * tex.height / tex.width;
+            float w = Mathf.Min(1f, ratio), h = Mathf.Min(1f, 1f / ratio);
             image.uvRect = new Rect((1-w)/2, (1-h)/2, w, h);
         }
 

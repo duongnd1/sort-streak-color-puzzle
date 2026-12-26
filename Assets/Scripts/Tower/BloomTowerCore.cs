@@ -99,7 +99,7 @@ namespace SortStreak.Tower
     /// </summary>
     public static class BloomTowerRules
     {
-        public const int UnlockAfterLevel = 10;
+        public const int UnlockAfterLevel = 20;
         public const int PeriodDays = 3;
         public const int MaxThreshold = 60;
 

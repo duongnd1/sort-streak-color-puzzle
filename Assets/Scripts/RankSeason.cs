@@ -61,6 +61,21 @@ namespace SortStreak
             };
         }
 
+        internal static long NextMidnight(DateTimeOffset local)
+        {
+            var tomorrow = local.Date.AddDays(1);
+            return new DateTimeOffset(tomorrow, TimeZoneInfo.Local.GetUtcOffset(tomorrow)).ToUnixTimeMilliseconds();
+        }
+
+        internal static RankSeason CreateDaily(DateTimeOffset local, RankSeason previous)
+        {
+            var daily = Create(local, Timing.Local48, previous);
+            if (daily == previous) return daily;
+            daily.end = NextMidnight(local);
+            daily.cycle = -1; // Begin selects the reindeer every day.
+            return daily;
+        }
+
         internal bool ClockValid(long now)
         {
             if (now < watermark - 300000) return false;

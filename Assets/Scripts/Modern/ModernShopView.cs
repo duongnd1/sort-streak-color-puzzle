@@ -14,7 +14,7 @@ namespace SortStreak.Modern
     /// - Top red-and-cream scalloped awning header with live Coin Pill & Close button.
     /// - Warm striped market wall scrollable body with dark-wood framed cream cards & glossy 3D lime/gold pills:
     ///   1. SPECIAL: Remove Ads ($2.99 & $4.99), Starter Pack (-75%), Piggy Bank (3x), Orchard & Mega Chests.
-    ///   2. COINS: 3-column grid (Daily Free, Ad Coin Bag with red counter badge, 6 Coin Packs with progressive AI coin piles, Ad Helper Box).
+    ///   2. COINS: 3-column grid (Daily Free, Ad Coin Bag with red counter badge, 3 Coin Packs with progressive AI coin piles, Ad Helper Box).
     ///   3. BOOSTERS: 3-column & featured Coin Booster Shop (Undo, Hint, +1 Rope, Helper Combo).
     /// - Full-screen scrollable layout adapting to the device safe area and bottom banner reserve.
     /// </summary>
@@ -60,6 +60,7 @@ namespace SortStreak.Modern
 
         // Runtime 9-sliced & cached sprites
         private Sprite _roundedSp;
+        private Sprite _stockFrame;
         private Sprite _woodCardSp;
         private Sprite _btnGreenSp;
         private Sprite _btnGoldSp;
@@ -84,6 +85,7 @@ namespace SortStreak.Modern
             if (_greenOutlineMat != null) Destroy(_greenOutlineMat);
             if (_goldOutlineMat != null) Destroy(_goldOutlineMat);
             if (_roundedSp != null) Destroy(_roundedSp);
+            if (_stockFrame != null) Destroy(_stockFrame);
             if (_woodCardSp != null) Destroy(_woodCardSp);
             if (_btnGreenSp != null) Destroy(_btnGreenSp);
             if (_btnGoldSp != null) Destroy(_btnGoldSp);
@@ -167,20 +169,29 @@ namespace SortStreak.Modern
             closeRt.gameObject.AddComponent<Button>().onClick.AddListener(Hide);
             closeRt.gameObject.AddComponent<CommonButtonMotion>();
 
-            // Center: Compact Booster Stock pill inside awning
-            var stockPill = CreateRect("BoosterStockPill", _headerControlsRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-72f, 0f), new Vector2(438f, 80f));
+            // Keep the gold frame's rounded ends intact across all three counters.
+            var stockPill = CreateRect("BoosterStockPill", _headerControlsRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-96f, 0f), new Vector2(568f, ModernHudView.CoinPillHeight));
             var spImg = stockPill.gameObject.AddComponent<Image>();
-            spImg.sprite = _roundedSp;
+            spImg.raycastTarget = false;
             spImg.type = Image.Type.Sliced;
-            spImg.color = new Color32(255, 248, 226, 244);
-            _undoStock = CreateStockCounter(stockPill, "undo", -140f);
+            _undoStock = CreateStockCounter(stockPill, "undo", -176f);
             _hintStock = CreateStockCounter(stockPill, "hint", 0f);
-            _ropeStock = CreateStockCounter(stockPill, "rope", 140f);
+            _ropeStock = CreateStockCounter(stockPill, "rope", 176f);
 
             // Right: Live Coin Balance pill inside awning
             _coinPillRt = ModernHudView.CreateCoinPill(_headerControlsRt, null,
                 out var cpBg, out var coinIcon, out _balanceText);
             ModernHudView.ApplyCoinArt(cpBg, coinIcon, BoardVisualTheme.FruitSwipeArt);
+            var frame = cpBg.sprite;
+            if (frame != null)
+            {
+                float cap = Mathf.Min(frame.rect.height * .6f, frame.rect.width * .45f);
+                _stockFrame = Sprite.Create(frame.texture, frame.rect, Vector2.one * .5f,
+                    frame.pixelsPerUnit, 0, SpriteMeshType.FullRect, new Vector4(cap, 0, cap, 0));
+                spImg.sprite = _stockFrame;
+                spImg.pixelsPerUnitMultiplier = frame.rect.height / (ModernHudView.CoinPillHeight * spImg.pixelsPerUnit);
+            }
+            else spImg.sprite = _roundedSp;
 
             // Floating Toast pill below awning
             _toastRt = CreateRect("ShopToast", _panel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -248f), new Vector2(840f, 60f));
@@ -215,8 +226,8 @@ namespace SortStreak.Modern
             _sealCoralSp = LoadRawShopSprite("shop_seal_coral");
             _videoIconSp = LoadRawShopSprite("shop_video_icon");
 
-            _coinPileSps = new Sprite[6];
-            for (int i = 0; i < 6; i++)
+            _coinPileSps = new Sprite[4];
+            for (int i = 0; i < _coinPileSps.Length; i++)
                 _coinPileSps[i] = LoadRawShopSprite("shop_coins_" + (i + 1)) ?? LoadHomeSprite("game_coin_icon");
         }
 
@@ -228,46 +239,41 @@ namespace SortStreak.Modern
             // 1. SPECIAL SECTION (Remove Ads $2.99 & $4.99, Starter Pack, Piggy Bank, Chests)
             // =========================================================================
             AddSectionTitle("SecSpecial", "ƯU ĐÃI ĐẶC BIỆT", "SPECIAL", null);
-            BuildWideNoAdsCard(mgr.GetItem("com.chp.watersort.remove_ads"), false);
-            BuildWideNoAdsCard(mgr.GetItem("com.chp.watersort.remove_ads_plus"), true);
-            BuildStarterPackCard(mgr.GetItem("com.chp.watersort.starter_pack"));
-            BuildPiggyBankCard(mgr.GetItem("com.chp.watersort.piggy_bank"));
+            BuildWideNoAdsCard(mgr.GetItem("com.chp.fruitstreak.remove_ads"), false);
+            BuildWideNoAdsCard(mgr.GetItem("com.chp.fruitstreak.remove_ads_plus"), true);
+            BuildStarterPackCard(mgr.GetItem("com.chp.fruitstreak.starter_pack"));
+            BuildPiggyBankCard(mgr.GetItem("com.chp.fruitstreak.piggy_bank"));
 
-            var chestRow = CreateGridRow("ChestRow", 18f, 316f);
-            BuildChestSlotCard(chestRow, mgr.GetItem("com.chp.watersort.orchard_bundle"), _sealCoralSp);
-            BuildChestSlotCard(chestRow, mgr.GetItem("com.chp.watersort.mega_harvest"), _sealPurpleSp);
+            var chestRow = CreateGridRow("ChestRow", 18f, 362f);
+            BuildChestSlotCard(chestRow, mgr.GetItem("com.chp.fruitstreak.orchard_bundle"), _sealCoralSp);
+            BuildChestSlotCard(chestRow, mgr.GetItem("com.chp.fruitstreak.mega_harvest"), _sealPurpleSp);
 
             // =========================================================================
-            // 2. COINS SECTION (3-Column Reference Market Grid: Daily Free/Ad + 6 Coin Packs)
+            // 2. COINS SECTION (3-Column Reference Market Grid: Daily Free/Ad + 3 Coin Packs)
             // =========================================================================
             AddSectionTitle("SecCoins", "XU & QUÀ MỖI NGÀY", "COINS", LoadHomeSprite("game_coin_icon"));
 
             var coinRow1 = CreateGridRow("CoinRow1", 16f, 336f);
             BuildThreeColDailyCard(coinRow1, mgr.GetItem("daily_free_coins"), _coinPileSps[0], false);
             BuildThreeColDailyCard(coinRow1, mgr.GetItem("daily_ad_coins"), _coinPileSps[1], true);
-            BuildThreeColCoinPackCard(coinRow1, mgr.GetItem("com.chp.watersort.coins_1000"), _coinPileSps[0], null);
+            BuildThreeColCoinPackCard(coinRow1, mgr.GetItem("com.chp.fruitstreak.coins_1000"), _coinPileSps[0], null);
 
             var coinRow2 = CreateGridRow("CoinRow2", 16f, 336f);
-            BuildThreeColCoinPackCard(coinRow2, mgr.GetItem("com.chp.watersort.coins_2500"), _coinPileSps[1], null);
-            BuildThreeColCoinPackCard(coinRow2, mgr.GetItem("com.chp.watersort.coins_5500"), _coinPileSps[2], _sealPurpleSp);
-            BuildThreeColCoinPackCard(coinRow2, mgr.GetItem("com.chp.watersort.coins_12000"), _coinPileSps[3], _sealCoralSp);
-
-            var coinRow3 = CreateGridRow("CoinRow3", 16f, 336f);
-            BuildThreeColCoinPackCard(coinRow3, mgr.GetItem("com.chp.watersort.coins_28000"), _coinPileSps[4], _sealCoralSp);
-            BuildThreeColCoinPackCard(coinRow3, mgr.GetItem("com.chp.watersort.coins_75000"), _coinPileSps[5], _sealPurpleSp);
-            BuildThreeColDailyCard(coinRow3, mgr.GetItem("daily_ad_booster"), LoadHomeSprite("chest"), true);
+            BuildThreeColCoinPackCard(coinRow2, mgr.GetItem("com.chp.fruitstreak.coins_5500"), _coinPileSps[2], _sealPurpleSp);
+            BuildThreeColCoinPackCard(coinRow2, mgr.GetItem("com.chp.fruitstreak.coins_12000"), _coinPileSps[3], _sealCoralSp);
+            BuildThreeColDailyCard(coinRow2, mgr.GetItem("daily_ad_booster"), LoadHomeSprite("chest"), true);
 
             // =========================================================================
             // 3. BOOSTERS SECTION (Coin Shop - Spend In-Game Coins!)
             // =========================================================================
             AddSectionTitle("SecBoosters", "ĐỔI XU LẤY VẬT PHẨM", "BOOSTERS", LoadHudSprite("play_btn_rope"));
 
-            var bRow1 = CreateGridRow("BoosterRow1", 16f, 316f);
+            var bRow1 = CreateGridRow("BoosterRow1", 16f, 336f);
             BuildThreeColCoinBoosterCard(bRow1, mgr.GetItem("coin_undo_3"));
             BuildThreeColCoinBoosterCard(bRow1, mgr.GetItem("coin_hint_3"));
             BuildThreeColCoinBoosterCard(bRow1, mgr.GetItem("coin_rope_1"));
 
-            var bRow2 = CreateGridRow("BoosterRow2", 18f, 296f);
+            var bRow2 = CreateGridRow("BoosterRow2", 18f, 336f);
             BuildThreeColCoinBoosterCard(bRow2, mgr.GetItem("coin_rope_3"));
             BuildThreeColCoinBoosterCard(bRow2, mgr.GetItem("coin_combo_helper"));
         }
@@ -319,21 +325,20 @@ namespace SortStreak.Modern
         private void BuildWideNoAdsCard(ShopItemDef item, bool isPlus)
         {
             if (item == null) return;
-            var card = CreateWoodFrameCard(_content, "Card_" + item.id, isPlus ? 264f : 252f);
+            var card = CreateWoodFrameCard(_content, "Card_" + item.id, 320f);
 
             // Big iconic red NO AD sign on left (1:1 reference image!)
             CreateIcon("NoAdSign", card, new Vector2(-268f, 4f), new Vector2(168f, 168f), _noAdsSp);
             if (isPlus)
                 CreateIcon("PlusBonus", card, new Vector2(-174f, -38f), new Vector2(80f, 80f), LoadHomeSprite("chest"));
 
-            var title = CreateTmp("Title", card, new Vector2(106f, 72f), new Vector2(460f, 44f), "", 33, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+            var title = CreateTmp("Title", card, new Vector2(106f, 111f), new Vector2(460f, 44f), "", 33, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             title.fontStyle = FontStyles.Bold;
             title.enableAutoSizing = true; title.fontSizeMin = 22f; title.fontSizeMax = 33f;
 
-            var desc = CreateTmp("Desc", card, new Vector2(106f, 22f), new Vector2(460f, 36f), "", 23, TextAlignmentOptions.Center, InkWarmBody, OutlineStyle.None);
-            desc.enableAutoSizing = true; desc.fontSizeMin = 16f; desc.fontSizeMax = 23f;
+            CreateRewards(card, item, 106f, 14f, 116f, 84f);
 
-            var btn = CreatePillButton(card, new Vector2(106f, -54f), new Vector2(296f, 68f), _btnGreenSp, OutlineStyle.Green, out var btnImg, out var btnTxt);
+            var btn = CreatePillButton(card, new Vector2(106f, -94f), new Vector2(296f, 68f), _btnGreenSp, OutlineStyle.Green, out var btnImg, out var btnTxt);
             btn.onClick.AddListener(() => OnBuyClicked(item.id));
 
             TMP_Text sealTxt = null;
@@ -345,7 +350,6 @@ namespace SortStreak.Modern
                 bool vi = GodotLocalization.IsVietnamese;
                 var mgr = ShopManager.Instance;
                 title.text = item.GetTitle(vi).ToUpperInvariant();
-                desc.text = item.GetDesc(vi);
                 if (sealTxt != null) sealTxt.text = item.GetBadge(vi);
                 if (mgr.IsNoAdsOwned)
                 {
@@ -365,19 +369,17 @@ namespace SortStreak.Modern
         private void BuildStarterPackCard(ShopItemDef item)
         {
             if (item == null) return;
-            var card = CreateWoodFrameCard(_content, "Card_Starter", 252f);
+            var card = CreateWoodFrameCard(_content, "Card_Starter", 320f);
             _starterCardGo = card.gameObject;
 
             CreateIcon("ChestIcon", card, new Vector2(-274f, 4f), new Vector2(158f, 158f), LoadHomeSprite("chest"));
             CreateCornerSeal(card, _sealCoralSp, out var sealTxt, 88f);
 
-            var title = CreateTmp("Title", card, new Vector2(84f, 72f), new Vector2(480f, 44f), "", 33, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+            var title = CreateTmp("Title", card, new Vector2(84f, 111f), new Vector2(480f, 44f), "", 33, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             title.fontStyle = FontStyles.Bold;
-            var contents = CreateTmp("Contents", card, new Vector2(84f, 22f), new Vector2(480f, 36f), "", 24, TextAlignmentOptions.Center, new Color32(174, 78, 16, 255), OutlineStyle.None);
-            contents.fontStyle = FontStyles.Bold;
-            contents.enableAutoSizing = true; contents.fontSizeMin = 17f; contents.fontSizeMax = 24f;
+            CreateRewards(card, item, 84f, 14f, 116f, 84f);
 
-            var btn = CreatePillButton(card, new Vector2(84f, -54f), new Vector2(296f, 68f), _btnGreenSp, OutlineStyle.Green, out _, out var btnTxt);
+            var btn = CreatePillButton(card, new Vector2(84f, -94f), new Vector2(296f, 68f), _btnGreenSp, OutlineStyle.Green, out _, out var btnTxt);
             btn.onClick.AddListener(() => OnBuyClicked(item.id));
 
             _refreshCallbacks.Add(() =>
@@ -389,9 +391,6 @@ namespace SortStreak.Modern
                 if (bought) return;
                 sealTxt.text = item.GetBadge(vi);
                 title.text = item.GetTitle(vi).ToUpperInvariant();
-                contents.text = vi
-                    ? $"{item.coins:N0} Xu  |  {item.undos}U  |  {item.hints}H  |  {item.ropes} Dây"
-                    : $"{item.coins:N0} Coins  |  {item.undos}U  |  {item.hints}H  |  {item.ropes} Rope";
                 btnTxt.text = mgr.GetDisplayPrice(item, vi);
             });
         }
@@ -470,18 +469,14 @@ namespace SortStreak.Modern
         {
             if (item == null) return;
             var slot = CreateSlotContainer(row, "Slot_" + item.id);
-            var card = CreateWoodFrameSlotTop(slot, 224f);
+            var card = CreateWoodFrameSlotTop(slot, 266f);
             CreateCornerSeal(card, sealSp, out var sealTxt, 82f);
 
-            var title = CreateTmp("Title", card, new Vector2(0f, 68f), new Vector2(380f, 40f), "", 29, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+            var title = CreateTmp("Title", card, new Vector2(0f, 78f), new Vector2(320f, 40f), "", 29, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             title.fontStyle = FontStyles.Bold;
             title.enableAutoSizing = true; title.fontSizeMin = 20f; title.fontSizeMax = 29f;
 
-            CreateIcon("Icon", card, new Vector2(0f, 0f), new Vector2(104f, 104f), LoadHomeSprite("chest"));
-
-            var desc = CreateTmp("Desc", card, new Vector2(0f, -66f), new Vector2(386f, 38f), "", 22, TextAlignmentOptions.Center, InkWarmBody, OutlineStyle.None);
-            desc.fontStyle = FontStyles.Bold;
-            desc.enableAutoSizing = true; desc.fontSizeMin = 15f; desc.fontSizeMax = 22f;
+            CreateRewards(card, item, 0f, -24f, 108f, 86f);
 
             var btn = CreateSlotBottomButton(slot, _btnGreenSp, OutlineStyle.Green, out _, out var btnTxt);
             btn.onClick.AddListener(() => OnBuyClicked(item.id));
@@ -491,7 +486,6 @@ namespace SortStreak.Modern
                 bool vi = GodotLocalization.IsVietnamese;
                 sealTxt.text = item.GetBadge(vi);
                 title.text = item.GetTitle(vi);
-                desc.text = item.GetDesc(vi);
                 btnTxt.text = ShopManager.Instance.GetDisplayPrice(item, vi);
             });
         }
@@ -502,11 +496,18 @@ namespace SortStreak.Modern
             var slot = CreateSlotContainer(row, "Slot_" + item.id);
             var card = CreateWoodFrameSlotTop(slot, 240f);
 
-            var amt = CreateTmp("Amt", card, new Vector2(0f, 74f), new Vector2(246f, 46f), "", 34, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+            var amt = CreateTmp("Amt", card, new Vector2(0f, -75f), new Vector2(246f, 46f), "", 34, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             amt.fontStyle = FontStyles.Bold;
             amt.enableAutoSizing = true; amt.fontSizeMin = 22f; amt.fontSizeMax = 34f;
 
-            CreateIcon("Icon", card, new Vector2(0f, -14f), new Vector2(138f, 138f), iconSp);
+            if (item.randomBooster > 0)
+            {
+                CreateIcon("Undo", card, new Vector2(-68f, 24f), Vector2.one * 98f, ResolveBoosterIcon("undo"));
+                CreateIcon("Hint", card, new Vector2(68f, 24f), Vector2.one * 98f, ResolveBoosterIcon("hint"));
+                CreateTmp("Either", card, new Vector2(0f, 24f), new Vector2(36f, 50f), "/", 32,
+                    TextAlignmentOptions.Center, InkWarmBody, OutlineStyle.None);
+            }
+            else CreateIcon("Icon", card, new Vector2(0f, 24f), new Vector2(138f, 138f), iconSp);
 
             var btn = CreateSlotBottomButton(slot, _btnGreenSp, OutlineStyle.Green, out var btnImg, out var btnTxt);
             btn.onClick.AddListener(() => OnBuyClicked(item.id));
@@ -532,7 +533,7 @@ namespace SortStreak.Modern
                 bool vi = GodotLocalization.IsVietnamese;
                 var mgr = ShopManager.Instance;
                 int rem = mgr.GetDailyRemaining(item.id);
-                amt.text = item.coins > 0 ? $"+{item.coins:N0}" : (vi ? "+1 Quà" : "+1 Prop");
+                amt.text = (item.coins > 0 ? item.coins : item.randomBooster).ToString("N0", CultureInfo.InvariantCulture);
                 cntRt.gameObject.SetActive(rem > 0);
                 cntTxt.text = rem.ToString();
                 if (vidIcon != null) vidIcon.enabled = rem > 0;
@@ -560,11 +561,11 @@ namespace SortStreak.Modern
             var slot = CreateSlotContainer(row, "Slot_" + item.id);
             var card = CreateWoodFrameSlotTop(slot, 240f);
 
-            var amt = CreateTmp("Amt", card, new Vector2(0f, 74f), new Vector2(246f, 46f), "", 36, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+            var amt = CreateTmp("Amt", card, new Vector2(0f, -75f), new Vector2(246f, 46f), "", 36, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             amt.fontStyle = FontStyles.Bold;
             amt.enableAutoSizing = true; amt.fontSizeMin = 24f; amt.fontSizeMax = 36f;
 
-            CreateIcon("CoinPile", card, new Vector2(0f, -14f), new Vector2(146f, 146f), coinStackSp);
+            CreateIcon("CoinPile", card, new Vector2(0f, 24f), new Vector2(146f, 146f), coinStackSp);
 
             TMP_Text sealTxt = null;
             if (sealSp != null)
@@ -586,18 +587,11 @@ namespace SortStreak.Modern
         {
             if (item == null) return;
             var slot = CreateSlotContainer(row, "Slot_" + item.id);
-            var card = CreateWoodFrameSlotTop(slot, 220f);
+            var card = CreateWoodFrameSlotTop(slot, 240f);
 
             CreateCornerSeal(card, _sealCoralSp, out var sealTxt, 74f);
 
-            var title = CreateTmp("Title", card, new Vector2(0f, 66f), new Vector2(246f, 38f), "", 27, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
-            title.fontStyle = FontStyles.Bold;
-            title.enableAutoSizing = true; title.fontSizeMin = 18f; title.fontSizeMax = 27f;
-
-            CreateIcon("Icon", card, new Vector2(0f, -4f), new Vector2(96f, 96f), ResolveBoosterIcon(item.icon));
-
-            var sub = CreateTmp("Sub", card, new Vector2(0f, -68f), new Vector2(246f, 30f), "", 19, TextAlignmentOptions.Center, InkWarmBody, OutlineStyle.None);
-            sub.enableAutoSizing = true; sub.fontSizeMin = 14f; sub.fontSizeMax = 19f;
+            CreateRewards(card, item, 0f, -6f, 128f, item.id == "coin_combo_helper" ? 100f : 128f);
 
             var btn = CreateSlotBottomButton(slot, _btnGoldSp, OutlineStyle.Gold, out var btnImg, out var btnTxt);
             CreateIcon("CoinSm", btn.transform, new Vector2(-68f, 2f), new Vector2(36f, 36f), LoadHomeSprite("game_coin_icon"));
@@ -609,8 +603,6 @@ namespace SortStreak.Modern
                 bool vi = GodotLocalization.IsVietnamese;
                 var mgr = ShopManager.Instance;
                 sealTxt.text = item.GetBadge(vi);
-                title.text = item.GetTitle(vi);
-                sub.text = item.GetDesc(vi);
                 btnTxt.text = mgr.GetDisplayPrice(item, vi);
                 btnImg.sprite = mgr.Coins >= item.coinCost ? _btnGoldSp : _btnGraySp;
             });
@@ -650,6 +642,7 @@ namespace SortStreak.Modern
         {
             ShopManager.Instance.TryPurchaseItem(itemId, res =>
             {
+                if (_root == null) return;
                 if (!string.IsNullOrEmpty(res.Message))
                     ShowToast(res.Message, res.Success);
                 if (res.Success && res.GrantedCoins > 0)
@@ -659,16 +652,41 @@ namespace SortStreak.Modern
             });
         }
 
+        private void CreateRewards(Transform parent, ShopItemDef item, float x, float y, float spacing, float size)
+        {
+            int count = (item.coins > 0 ? 1 : 0) + (item.undos > 0 ? 1 : 0)
+                + (item.hints > 0 ? 1 : 0) + (item.ropes > 0 ? 1 : 0);
+            float left = x - (count - 1) * spacing * 0.5f;
+            void Add(string key, int amount)
+            {
+                if (amount <= 0) return;
+                var sprite = key == "gold" ? LoadHomeSprite("game_coin_icon") : ResolveBoosterIcon(key);
+                CreateIcon(key + "Reward", parent, new Vector2(left, y + 21f), Vector2.one * size, sprite);
+                var label = CreateTmp(key + "Amount", parent, new Vector2(left, y - size * 0.5f - 2f),
+                    new Vector2(spacing - 4f, 44f), amount.ToString("N0", CultureInfo.InvariantCulture),
+                    36, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+                label.fontStyle = FontStyles.Bold;
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 17f;
+                label.fontSizeMax = 36f;
+                left += spacing;
+            }
+            Add("gold", item.coins);
+            Add("undo", item.undos);
+            Add("hint", item.hints);
+            Add("rope", item.ropes);
+        }
+
         private TMP_Text CreateStockCounter(RectTransform parent, string key, float centerX)
         {
-            CreateIcon(key + "Icon", parent, new Vector2(centerX - 32f, 0f),
-                new Vector2(62f, 62f), ResolveBoosterIcon(key));
-            var count = CreateTmp(key + "Count", parent, new Vector2(centerX + 32f, 0f),
-                new Vector2(64f, 54f), "0", 32, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
+            CreateIcon(key + "Icon", parent, new Vector2(centerX - 38f, 0f),
+                new Vector2(72f, 72f), ResolveBoosterIcon(key));
+            var count = CreateTmp(key + "Count", parent, new Vector2(centerX + 42f, 2f),
+                new Vector2(76f, 58f), "0", 46, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             count.fontStyle = FontStyles.Bold;
             count.enableAutoSizing = true;
             count.fontSizeMin = 14f;
-            count.fontSizeMax = 32f;
+            count.fontSizeMax = 46f;
             return count;
         }
 

@@ -8,11 +8,12 @@ namespace SortStreak
     {
         internal const string OverrideKey = "SortStreak.Rank.UnlockLevel";
         internal static event Action OnRemoteTimingChanged;
-        public string rank_unlock_timing = "level_10";
+        internal const int DefaultLevel = 16;
+        public string rank_unlock_timing = "level_16";
         static int localLevel;
         static string remoteTiming;
 
-        // Supply the activated rank_unlock_timing value from Firebase Remote Config ("old" | "level_15" | "level_10").
+        // Supply the activated rank_unlock_timing value from Firebase Remote Config ("level_16").
         internal static void SetRemoteTiming(string value)
         {
             string normalized = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -26,6 +27,9 @@ namespace SortStreak
             if (string.IsNullOrWhiteSpace(value)) return 0;
             switch (value.Trim().ToLowerInvariant())
             {
+                case "level_16":
+                case "16":
+                    return DefaultLevel;
                 case "old":
                 case "20":
                 case "level_20":
@@ -46,7 +50,7 @@ namespace SortStreak
             get
             {
                 int manual = PlayerPrefs.GetInt(OverrideKey);
-                if (manual == 10 || manual == 15 || manual == 20) return manual;
+                if (manual == DefaultLevel) return manual;
                 int remote = Resolve(remoteTiming);
                 if (remote != 0) return remote;
                 if (localLevel == 0)
@@ -60,14 +64,14 @@ namespace SortStreak
 
         internal static int ParseLocal(string json)
         {
-            if (string.IsNullOrEmpty(json)) return 10;
+            if (string.IsNullOrEmpty(json)) return DefaultLevel;
             try
             {
                 var config = JsonUtility.FromJson<RankUnlockConfig>(json);
                 int level = Resolve(config?.rank_unlock_timing);
-                return level == 0 ? 10 : level;
+                return level == 0 ? DefaultLevel : level;
             }
-            catch (ArgumentException) { return 10; }
+            catch (ArgumentException) { return DefaultLevel; }
         }
     }
 }

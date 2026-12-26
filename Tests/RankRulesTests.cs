@@ -35,6 +35,15 @@ public static class RankRulesTests
         var local = new System.DateTimeOffset(2026,12,14,18,0,0,System.TimeSpan.FromHours(7));
         long now = local.ToUnixTimeMilliseconds();
         CheckBotRules(local,now);
+        var today = System.DateTimeOffset.Now;
+        var daily = SortStreak.RankSeason.CreateDaily(today,null);
+        Check(System.DateTimeOffset.FromUnixTimeMilliseconds(daily.end).LocalDateTime == today.Date.AddDays(1), "daily midnight");
+        Check(daily.Begin(today.ToUnixTimeMilliseconds(),SortStreak.RankSeason.Collect.ColumnCount,false) && daily.item==0,"daily reindeer");
+        daily.finalPosition=10;
+        daily.claimed=true;
+        var tomorrow=System.DateTimeOffset.FromUnixTimeMilliseconds(daily.end).ToLocalTime();
+        var promoted=SortStreak.RankSeason.CreateDaily(tomorrow,daily);
+        Check(promoted.tier==2 && promoted.Begin(daily.end,SortStreak.RankSeason.Collect.ColumnCount,false) && promoted.item==0,"daily promotion");
         var s = SortStreak.RankSeason.Create(local, SortStreak.RankSeason.Timing.Local48, null);
         Check(s.id=="local_20261214" && s.end-now==30*3600000L && !s.Active(now),"local midnight");
         Check(s.Begin(now,SortStreak.RankSeason.Collect.ColumnCount,false) && s.item==0,"start");
@@ -64,7 +73,7 @@ public static class RankRulesTests
             var r = SortStreak.RankRules.Settle(pos, tier, 50);
             Check(r.coins == (pos <= 3 ? amounts[(tier - 1)*3 + pos - 1] : 0), "coins");
             Check(r.hints == (pos == 1 ? 5 : pos == 2 ? 3 : pos == 3 ? 2 : 0), "hints");
-            Check(r.nextTier == (pos <= 15 && tier < 7 ? tier+1 : pos >= 41 && tier > 1 ? tier-1 : tier), "tier");
+            Check(r.nextTier == (pos <= 10 && tier < 7 ? tier+1 : pos >= 41 && tier > 1 ? tier-1 : tier), "tier");
         }
         Check(SortStreak.RankRules.PromoteThrough(20)==6 && SortStreak.RankRules.DemoteFrom(20)==17, "small");
         Check(SortStreak.RankRules.DemoteFrom(7)==7, "overlap");
@@ -151,8 +160,8 @@ public static class RankRulesTests
                 {
                     int slot=order[i]+1;
                     long delta=likes.counts[slot]-before[slot];
-                    int min=i<15 || (slot==0 && i<40) ? 1 : 0;
-                    int max=slot==0 ? (i<15 ? 3 : 2) : i>=40 ? 1 : 2;
+                    int min=i<10 || (slot==0 && i<40) ? 1 : 0;
+                    int max=slot==0 ? (i<10 ? 3 : 2) : i>=40 ? 1 : 2;
                     Check(delta>=min && delta<=max,"two finish allowance");
                 }
             }

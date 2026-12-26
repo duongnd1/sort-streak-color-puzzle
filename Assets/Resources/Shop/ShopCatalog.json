@@ -47,7 +47,7 @@
       "dailyLimit": 2
     },
     {
-      "id": "com.chp.watersort.starter_pack",
+      "id": "com.chp.fruitstreak.starter_pack",
       "section": "featured",
       "payment": "iap",
       "oneTime": true,
@@ -66,7 +66,7 @@
       "ropes": 2
     },
     {
-      "id": "com.chp.watersort.piggy_bank",
+      "id": "com.chp.fruitstreak.piggy_bank",
       "section": "featured",
       "payment": "iap",
       "isPiggyBank": true,
@@ -82,7 +82,7 @@
       "coins": 3000
     },
     {
-      "id": "com.chp.watersort.remove_ads",
+      "id": "com.chp.fruitstreak.remove_ads",
       "section": "featured",
       "payment": "iap",
       "nonConsumable": true,
@@ -99,7 +99,7 @@
       "coins": 500
     },
     {
-      "id": "com.chp.watersort.remove_ads_plus",
+      "id": "com.chp.fruitstreak.remove_ads_plus",
       "section": "featured",
       "payment": "iap",
       "nonConsumable": true,
@@ -119,7 +119,7 @@
       "ropes": 1
     },
     {
-      "id": "com.chp.watersort.orchard_bundle",
+      "id": "com.chp.fruitstreak.orchard_bundle",
       "section": "featured",
       "payment": "iap",
       "priceUsd": "$4.99",
@@ -137,7 +137,7 @@
       "ropes": 2
     },
     {
-      "id": "com.chp.watersort.mega_harvest",
+      "id": "com.chp.fruitstreak.mega_harvest",
       "section": "featured",
       "payment": "iap",
       "priceUsd": "$9.99",
@@ -227,7 +227,7 @@
       "ropes": 1
     },
     {
-      "id": "com.chp.watersort.coins_1000",
+      "id": "com.chp.fruitstreak.coins_1000",
       "section": "coins",
       "payment": "iap",
       "priceUsd": "$0.99",
@@ -238,18 +238,7 @@
       "coins": 1000
     },
     {
-      "id": "com.chp.watersort.coins_2500",
-      "section": "coins",
-      "payment": "iap",
-      "priceUsd": "$2.49",
-      "priceVnd": "59.000đ",
-      "titleEn": "2,500 Coins",
-      "titleVi": "2.500 Xu",
-      "icon": "game_coin_icon",
-      "coins": 2500
-    },
-    {
-      "id": "com.chp.watersort.coins_5500",
+      "id": "com.chp.fruitstreak.coins_5500",
       "section": "coins",
       "payment": "iap",
       "priceUsd": "$4.99",
@@ -262,7 +251,7 @@
       "coins": 5500
     },
     {
-      "id": "com.chp.watersort.coins_12000",
+      "id": "com.chp.fruitstreak.coins_12000",
       "section": "coins",
       "payment": "iap",
       "priceUsd": "$9.99",
@@ -273,32 +262,6 @@
       "badgeVi": "+20%",
       "icon": "game_coin_icon",
       "coins": 12000
-    },
-    {
-      "id": "com.chp.watersort.coins_28000",
-      "section": "coins",
-      "payment": "iap",
-      "priceUsd": "$19.99",
-      "priceVnd": "499.000đ",
-      "titleEn": "28,000 Coins",
-      "titleVi": "28.000 Xu",
-      "badgeEn": "+40%",
-      "badgeVi": "+40%",
-      "icon": "game_coin_icon",
-      "coins": 28000
-    },
-    {
-      "id": "com.chp.watersort.coins_75000",
-      "section": "coins",
-      "payment": "iap",
-      "priceUsd": "$49.99",
-      "priceVnd": "1.249.000đ",
-      "titleEn": "75,000 Coins",
-      "titleVi": "75.000 Xu",
-      "badgeEn": "+50% BEST",
-      "badgeVi": "+50% TỐT NHẤT",
-      "icon": "game_coin_icon",
-      "coins": 75000
     }
   ]
 }
