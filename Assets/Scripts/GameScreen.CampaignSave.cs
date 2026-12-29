@@ -114,6 +114,15 @@ namespace SortStreak
             verifiedLastWinWasFirstClear=finishCoins>0;
             if(verifiedLastWinWasFirstClear)
             {
+                if (roundIq.goal > 0)
+                {
+                    int since = next.Read(IqRound.GuaranteeCounter);
+                    bool grant = !roundIq.usedProp && roundIq.Score < IqRound.Genius &&
+                        (DisplayDifficulty > 0 || since >= 4) &&
+                        Polish.GodotFinishRatings.TimePercentile(iqItemCount, RoundSeconds, roundIq.goal) >= 60f;
+                    if (grant) guaranteedIq = UnityEngine.Random.Range(IqRound.Genius, 161);
+                    next.Put(IqRound.GuaranteeCounter, grant ? 0 : Mathf.Min(4, since + 1));
+                }
                 // Seed the presentation cursor before the first win, including a direct Level 1 launch.
                 if (IsModernBackendActive && !PlayerPrefs.HasKey(StoryProgress.ShownPiecesKey))
                     next.Put(StoryProgress.ShownPiecesKey, cleared);

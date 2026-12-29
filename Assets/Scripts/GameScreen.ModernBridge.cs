@@ -151,6 +151,16 @@ namespace SortStreak
             modernShell.HudView.OnRestartClicked += () => SetModernPopup(ModernPopupKind.ConfirmRestart);
 
             // Wire Finish events (1:1 Godot InterstitialGateStep on NEXT + finish_ad_reward rewarded video)
+            modernShell.FinishView.OnFinishPresented += snap =>
+            {
+#if UNITY_ANDROID || UNITY_EDITOR
+                if (snap == null || snap.LevelId < 5 || snap.IsPreviewMode || snap.IsCoinBonusLevel ||
+                    !InCampaign || !AllowRewards || ModernPopupsView.RateUsShown ||
+                    modernShell.ActivePopup != ModernPopupKind.None ||
+                    Application.internetReachability == NetworkReachability.NotReachable) return;
+                SetModernPopup(ModernPopupKind.RateUs);
+#endif
+            };
             modernShell.FinishView.OnNextClicked += () =>
             {
                 int wonLv = Mathf.Max(1, CurrentLevelId);
@@ -196,9 +206,11 @@ namespace SortStreak
             modernShell.RankView.OnSeasonExpired += () => SyncModernShell(true);
             modernShell.RankView.OnClaimSeasonClicked += () =>
             {
+                int before = Economy.Balance;
                 ClaimSeason();
                 InvalidateProgressCache();
-                AudioService.Instance.PlaySfx("coin_fly");
+                if (Economy.Balance > before) AudioService.Instance.PlaySfx("rank_season_win", .65f);
+                modernShell.CoinFlights.Play(Economy.Balance - before, modernShell.RankView.ClaimSource);
                 SyncModernShell(true);
             };
 
@@ -206,7 +218,9 @@ namespace SortStreak
             modernShell.PopupsView.OnClosePopup += () =>
             {
                 bool sceneReward = lastModernPopup == ModernPopupKind.SceneComplete;
+                bool rating = lastModernPopup == ModernPopupKind.RateUs;
                 SetModernPopup(ModernPopupKind.None);
+                if (rating) return;
                 if (sceneReward)
                 {
                     SyncModernShell(true);
@@ -271,6 +285,7 @@ namespace SortStreak
 
         private void GrantFinishAdReward(string rewardKind, int rewardCount)
         {
+            int before = Economy.Balance;
             modernAdClaimed = true;
             int safeCount = Mathf.Max(1, rewardCount);
             if (rewardKind == "hint")
@@ -297,7 +312,7 @@ namespace SortStreak
             }
             PlayerPrefs.Save();
             InvalidateProgressCache();
-            AudioService.Instance.PlaySfx("coin_fly");
+            modernShell.CoinFlights.Play(Economy.Balance - before, modernShell.FinishView.AdCoinSource);
             modernShell.FinishView.MarkAdRewardClaimed(PlayerPrefs.GetInt(RewardKey, 0));
             if (modernShell.HudView != null && verifiedPreview != null)
                 modernShell.HudView.Sync(BuildBoardSnapshot(), modernShell.BoardView.QuotaDisplayLimit);
@@ -335,7 +350,7 @@ namespace SortStreak
             }
             else if (verifiedPreview != null)
             {
-                bool waitForBasket = lastModernScreen == ModernScreenKind.Board && modernShell.BoardView.IsHarvesting;
+                bool waitForBasket = lastModernScreen == ModernScreenKind.Board && modernShell.BoardView.WaitingForFinish;
                 desired = verifiedPreview.Won && !waitForBasket ? ModernScreenKind.Finish : ModernScreenKind.Board;
             }
             else
@@ -412,9 +427,7 @@ namespace SortStreak
 
         private System.Collections.IEnumerator PlayGodotWinRankCollectSequence()
         {
-            // Wait briefly for the final basket/gift flight to settle into QuotaTray
-            yield return new WaitForSecondsRealtime(0.55f);
-
+            // The shared finish gate already waited for the last basket to settle.
             if (modernShell == null || modernShell.HudView == null || modernShell.BoardView == null || verifiedPreview == null || !verifiedPreview.Won)
             {
                 CancelWinRankCollectSequence();
@@ -423,12 +436,12 @@ namespace SortStreak
 
             int awarded = Mathf.Max(1, rankAward);
             int scoreBefore = season != null ? Mathf.Max(0, season.score - awarded) : 0;
-            string iconName = season != null ? RankIcon : "elk";
+            string iconName = season != null ? RankIcon : RankSeason.ParrotIcon;
 
             // 1. Slide RankCollectBar IN from right edge (0.30s Cubic Out)
             yield return modernShell.HudView.ShowRankBarSlideIn(iconName, scoreBefore, 0.30f);
 
-            // 2. Fly collectibles from the Gift Box slot in QuotaTray -> RankCollectBar icon
+            // 2. Fly collectibles from the rank slot in QuotaTray -> RankCollectBar icon
             bool allArrived = false;
             Vector3 fromWorld = modernShell.HudView.GetRankGiftSlotWorldPos(modernRankGiftSlot);
             modernShell.BoardView.PlayWinRankCollectFly(
@@ -549,6 +562,7 @@ namespace SortStreak
                 quotaColors.Add(pickColor);
             }
 
+            int before = Economy.Balance;
             verifiedPreview.ForceWinForQa();
             if (AllowRewards && mainExpansionIndex >= 0)
             {
@@ -570,8 +584,8 @@ namespace SortStreak
                 InvalidateProgressCache();
             }
 
+            modernShell.CoinFlights.HoldWin(Economy.Balance - before);
             RefreshVerifiedStateCache();
-            AudioService.Instance.PlaySfx("level_complete_rich");
             modernHintFrom = modernHintCut = modernHintTo = -1;
             modernBoardVersion++;
             SyncModernShell(true);
@@ -646,11 +660,20 @@ namespace SortStreak
             return cleared <= 0 && NextUnifiedLevelIndex() == 0;
         }
 
-        private string TutorialKey => "SortStreak.GuidedMechanic." + CurrentLevelId;
+        private BoosterLesson LevelBoosterLesson => CurrentLevelId switch
+        {
+            RewardEconomy.HintUnlockLevel => BoosterLesson.Hint,
+            RewardEconomy.RopeUnlockLevel => BoosterLesson.AddRope,
+            _ => BoosterLesson.None
+        };
+        private BoosterLesson GuidedBooster => modernTutorialActive && InCampaign ? LevelBoosterLesson : BoosterLesson.None;
+        private string TutorialKey => (LevelBoosterLesson == BoosterLesson.None
+            ? "SortStreak.GuidedMechanic." : "SortStreak.GuidedBooster.") + CurrentLevelId;
 
         private void RequestBoardMove(int from, int cut, int to)
         {
-            if (verifiedPreview == null || verifiedPreview.Won || (modernTutorialActive && tutorialIntroPending)) return;
+            if (verifiedPreview == null || verifiedPreview.Won || (modernTutorialActive && tutorialIntroPending)
+                || GuidedBooster != BoosterLesson.None) return;
             if (modernTutorialActive && (from != modernHintFrom || cut != modernHintCut || to != modernHintTo))
             {
                 AudioService.Instance.PlaySfx("move_rejected");
@@ -659,7 +682,11 @@ namespace SortStreak
             else
             {
                 modernHintFrom = modernHintCut = modernHintTo = -1;
+                int before = Economy.Balance;
                 AttemptVerified(from, cut, to);
+                int earned = Economy.Balance - before;
+                if (verifiedPreview.Won) modernShell.CoinFlights.HoldWin(earned);
+                else modernShell.CoinFlights.Play(earned, modernShell.HudView.QuotaCounter);
                 RefreshBoardTutorial();
             }
             modernBoardVersion++;
@@ -680,10 +707,18 @@ namespace SortStreak
                 return;
             }
 
+            if (LevelBoosterLesson != BoosterLesson.None)
+            {
+                // Never force a purchase, an ad or a move on an interrupted board.
+                if (verifiedPreview.Moves != 0 || accepted.Count != 0 || PlayerPrefs.GetInt(TutorialKey) != 0) return;
+                modernTutorialActive = LevelBoosterLesson == BoosterLesson.Hint ? !HintLocked : CanAddLevelRope;
+                tutorialIntroPending = modernTutorialActive && PlayerPrefs.GetInt(TutorialKey + ".Intro") == 0;
+                return;
+            }
+
             bool present = CurrentLevelId switch
             {
                 1 => verifiedPreview.Cups == 0,
-                3 => verifiedPreview.Cups == 0,
                 6 => verifiedPreview.ContainsCoveredFlowers(),
                 11 => verifiedOrder.Exists(i => verifiedPreview.Get(i)?.Condition == VerifiedBoard.LockCondition.CollectType),
                 21 => verifiedOrder.Exists(i => verifiedPreview.Get(i)?.Condition == VerifiedBoard.LockCondition.CollectCount),
@@ -718,23 +753,38 @@ namespace SortStreak
             bool triggered = CurrentLevelId switch
             {
                 1 => fx.CupsCollected > 0,
-                3 => fx.ArrivalSlots != null && fx.ArrivalSlots.Length > 0,
                 6 => fx.MysteryRevealed,
                 11 or 21 => fx.LocksOpened > 0,
                 26 => fx.IceShattered,
                 41 => fx.SunlightTriggered,
                 _ => false
             };
-            if (!triggered) return;
-            modernTutorialActive = false;
+            if (triggered) CompleteBoardTutorial();
+        }
+
+        private void CompleteBoardTutorial()
+        {
+            modernTutorialActive = tutorialIntroPending = false;
             PlayerPrefs.SetInt(TutorialKey, 1);
             PlayerPrefs.Save();
+        }
+
+        private void ReleaseBoosterLesson()
+        {
+            // A failed hint or grant must not leave the board locked.
+            modernTutorialActive = tutorialIntroPending = false;
+            modernBoardVersion++;
+            SyncModernShell(true);
         }
 
         private string BoardTutorialText()
         {
             if (!modernTutorialActive) return "";
             bool vi = GodotLocalization.IsVietnamese;
+            if (GuidedBooster == BoosterLesson.Hint)
+                return vi ? "Nhấn Gợi ý để xem nước đi tiếp theo." : "Tap Hint to see your next move.";
+            if (GuidedBooster == BoosterLesson.AddRope)
+                return vi ? "Nhấn +1 dây để có thêm chỗ xếp quả." : "Tap +1 Rope to make room for more fruit.";
             int source = verifiedOrder.IndexOf(modernHintFrom) + 1;
             int target = verifiedOrder.IndexOf(modernHintTo) + 1;
             string instruction = vi ? $"Kéo từ dây {source} sang dây {target}" : $"Drag from rope {source} to rope {target}";
@@ -749,8 +799,6 @@ namespace SortStreak
                     return verifiedPreview.Moves == 0
                         ? (vi ? "Giữ quả sáng để kéo cả nhóm bên dưới." : "Hold the glowing fruit to move the group below it.")
                         : (vi ? "Gom đủ quả cùng loại để thu giỏ đầu tiên!" : "Match the fruit to fill your first basket!");
-                case 3:
-                    return vi ? "Làm đầy giỏ theo hướng dẫn để dây mới xuất hiện." : "Follow the hand to fill a basket and bring in a new rope.";
                 case 6:
                     return vi ? "Dọn các quả dưới hộp quà để lộ quả ẩn." : "Clear the fruit below a gift to reveal what’s inside.";
                 case 11:
@@ -940,8 +988,9 @@ namespace SortStreak
 
         public void ModernRequestUndo()
         {
-            if (modernTutorialActive) return;
-            if (verifiedPreview == null || verifiedPreview.Won) return;
+            if (verifiedPreview == null || verifiedPreview.Won || modernTutorialActive || UndoLocked) return;
+            var view = modernShell?.BoardView;
+            if (view != null && view.UndoBlockedByMotion) return;
             if (!verifiedPreview.CanUndo)
             {
                 AudioService.Instance.PlaySfx("move_rejected");
@@ -958,18 +1007,28 @@ namespace SortStreak
             }
 
             modernHintFrom = modernHintCut = modernHintTo = -1;
+            var move = verifiedPreview.LastMove;
+            int movesBefore = verifiedPreview.Moves;
+            int cupsBefore = verifiedPreview.Cups;
             UndoVerifiedMove();
+            if (verifiedPreview.Moves == movesBefore) return;
+            // Capture the old geometry before SyncModernShell restores the previous layout.
+            int start = verifiedPreview.Get(move.Destination).Count;
+            var origin = view?.UndoOrigin(move.Destination, start, verifiedPreview.Cups < cupsBefore);
             if (stagedBooster != null) { Persist(stagedBooster); stagedBooster = null; }
             InvalidateProgressCache();
             RefreshBoardTutorial();
             modernBoardVersion++;
             SyncModernShell(true);
+            view?.PlayUndo(move, origin);
         }
 
         public void ModernRequestHint()
         {
-            if (modernTutorialActive) return;
-            if (verifiedPreview == null || verifiedPreview.Won) return;
+            if (verifiedPreview == null || verifiedPreview.Won || HintLocked) return;
+            if (modernShell?.BoardView?.IsUndoing == true) return;
+            bool guided = GuidedBooster == BoosterLesson.Hint;
+            if (modernTutorialActive && (tutorialIntroPending || !guided)) return;
 
             // 1:1 Godot: do not double-charge when a hint is already highlighted on the board!
             if (modernHintFrom >= 0 && modernHintTo >= 0)
@@ -978,7 +1037,7 @@ namespace SortStreak
                 return;
             }
 
-            bool charge = PaidBoard && AllowRewards;
+            bool charge = PaidBoard && AllowRewards && !guided;
             if (charge && Economy.Hints <= 0 && Economy.Balance < RewardEconomy.HintPrice)
             {
                 int grant = GodotAdManager.Instance.Config != null ? GodotAdManager.Instance.Config.hint_ad_grant : 3;
@@ -994,13 +1053,14 @@ namespace SortStreak
 
             if (found && verifiedPreview.Inspect(hint) == VerifiedMoveStatus.Applied)
             {
+                if (charge && !StageBooster().ChargeHint())
+                {
+                    AudioService.Instance.PlaySfx("move_rejected");
+                    return;
+                }
+                roundIq.usedProp = true;
                 if (charge)
                 {
-                    if (!StageBooster().ChargeHint())
-                    {
-                        AudioService.Instance.PlaySfx("move_rejected");
-                        return;
-                    }
                     TrackSkill(s => s.hints++);
                     if (stagedBooster != null) { Persist(stagedBooster); stagedBooster = null; }
                     InvalidateProgressCache();
@@ -1011,6 +1071,7 @@ namespace SortStreak
                 modernHintFrom = hint.Source;
                 modernHintCut = hint.StartIndex;
                 modernHintTo = hint.Destination;
+                if (guided) CompleteBoardTutorial();
                 AudioService.Instance.PlaySfx("juice_pick");
                 HapticService.Instance.Trigger(HapticEvent.PickUp);
                 modernBoardVersion++;
@@ -1018,6 +1079,7 @@ namespace SortStreak
             }
             else
             {
+                if (guided) ReleaseBoosterLesson();
                 AudioService.Instance.PlaySfx("move_rejected");
                 modernShell?.HudView?.ShowToast(GodotLocalization.Tr("JUICE_PROP_HINT_EMPTY_TOAST", "No moves to suggest"));
             }
@@ -1025,19 +1087,22 @@ namespace SortStreak
 
         public void ModernRequestAddRope()
         {
-            if (modernTutorialActive) return;
-            if (verifiedPreview == null || verifiedPreview.Won) return;
+            if (verifiedPreview == null || verifiedPreview.Won || RopeLocked) return;
+            if (modernShell?.BoardView?.IsUndoing == true) return;
+            bool guided = GuidedBooster == BoosterLesson.AddRope;
+            if (modernTutorialActive && (tutorialIntroPending || !guided)) return;
 
             // 1:1 Godot rule (juice_board_view.gd has_rope): 1 extra neutral rope per level!
-            if (verifiedPreview.AddedRopes >= 1 || verifiedPreview.Count >= 10)
+            if (!CanAddLevelRope)
             {
+                if (guided) ReleaseBoosterLesson();
                 AudioService.Instance.PlaySfx("move_rejected");
                 HapticService.Instance.Trigger(HapticEvent.MoveRejected);
                 modernShell?.HudView?.ShowToast(GodotLocalization.Tr("JUICE_PROP_ROPE_USED_TOAST", "Rope already used this level"));
                 return;
             }
 
-            bool charge = PaidBoard && AllowRewards;
+            bool charge = PaidBoard && AllowRewards && !guided;
             bool useVoucher = Economy.Vouchers > 0;
             if (charge && !useVoucher && Economy.Balance < RewardEconomy.RopePrice)
             {
@@ -1046,34 +1111,20 @@ namespace SortStreak
                 return;
             }
 
-            var settings = new VerifiedBoard.AddRopeSettings { UnlockLevel = 1, UsageLimit = 1, Cost = 0 };
-            int cap = PlayingLevel != null && PlayingLevel.addRopeCapacity > 0
-                ? PlayingLevel.addRopeCapacity
-                : Mathf.Max(4, GetMaxBoardCapacity());
-            if (verifiedPreview.AddRope(settings, cap, Mathf.Max(1, CurrentLevelId)) == VerifiedMoveStatus.Applied)
+            bool added;
+            if (guided && AllowRewards)
+                added = StageBooster().GrantTutorialRope(BoosterId, TryAddLevelRope);
+            else if (charge)
+                added = StageBooster().Purchase(BoosterId, 0, useVoucher, TryAddLevelRope);
+            else
+                added = TryAddLevelRope();
+            if (added)
             {
-                if (charge)
-                {
-                    if (BoosterId > 0)
-                    {
-                        StageBooster().Purchase(BoosterId, ownedRibbons, useVoucher, () => true);
-                        ownedRibbons++;
-                    }
-                    else
-                    {
-                        if (useVoucher)
-                            PlayerPrefs.SetInt(RewardEconomy.Tickets, Mathf.Max(0, Economy.Vouchers - 1));
-                        else
-                            PlayerPrefs.SetInt(RewardEconomy.Wallet, Mathf.Max(0, Economy.Balance - RewardEconomy.RopePrice));
-                        PlayerPrefs.Save();
-                    }
-                }
-
-                verifiedOrderHistory.Push(verifiedOrder.ToArray());
                 modernHintFrom = modernHintCut = modernHintTo = -1;
                 ShowVerifiedExtraRope();
                 if (stagedBooster != null) { Persist(stagedBooster); stagedBooster = null; }
                 InvalidateProgressCache();
+                if (guided) CompleteBoardTutorial();
                 modernJustArrived.Add(verifiedPreview.Count - 1);
                 AudioService.Instance.PlaySfx("wood_unlock");
                 HapticService.Instance.Trigger(HapticEvent.CupDone);
@@ -1083,6 +1134,7 @@ namespace SortStreak
             }
             else
             {
+                if (guided) ReleaseBoosterLesson();
                 AudioService.Instance.PlaySfx("move_rejected");
                 modernShell?.HudView?.ShowToast(GodotLocalization.Tr("JUICE_PROP_ROPE_USED_TOAST", "Rope already used this level"));
             }
@@ -1152,11 +1204,20 @@ namespace SortStreak
             {
                 bloomTowerWinAppliedForLevel = true;
                 // ApplyWin already grants and records each tier. The banner only presents it.
+                int before = Economy.Balance;
                 bloomTowerStore.ApplyWin(CurrentLevelId, false, GrantTowerTierReward,
                     out _, out reward, out _);
+                modernShell.CoinFlights.HoldTree(Economy.Balance - before);
                 modernShell.HudView.Sync(BuildBoardSnapshot(), modernShell.BoardView.QuotaDisplayLimit);
             }
             var finish = BuildFinishSnapshot();
+            if (PaidBoard && AllowRewards)
+            {
+                const string firstWinSoundDay = "SortStreak.Audio.FirstWinDay";
+                int day = (int)(Security.SecureSaveGuard.GetMonotonicLocalDate().Ticks / TimeSpan.TicksPerDay);
+                finish.FirstWinToday = day > PlayerPrefs.GetInt(firstWinSoundDay, 0);
+                if (finish.FirstWinToday) PlayerPrefs.SetInt(firstWinSoundDay, day);
+            }
             // Use the settled round order. Refreshing the season here can move bots a second time.
             if (finish.RankAward > 0 && InCampaign && season != null && rankEvent == season.id &&
                 season.Active(RankNow) && rankOrder != null && rankScores != null && opponents != null)
@@ -1189,6 +1250,7 @@ namespace SortStreak
             if (!home.SceneGiftReady || home.ChapterIndex != scene) return;
 
             // Clear the gift and grant its contents in the same recoverable transaction.
+            int before = Economy.Balance;
             var tx = ledger.Begin();
             tx.Put(RewardEconomy.SceneGiftKey(scene), 0);
             tx.Put(StoryProgress.ShownPiecesKey, (scene + 1) * StoryProgress.PiecesPerScene);
@@ -1198,6 +1260,8 @@ namespace SortStreak
             tx.Put(RewardEconomy.Tickets, Economy.Vouchers + 1);
             Persist(tx);
             if (saveFault) return;
+            AudioService.Instance.PlaySfx("outerloop_chapter_bg_claim", .8f);
+            modernShell.CoinFlights.Play(Economy.Balance - before, modernShell.PopupsView.CoinSource);
             InvalidateProgressCache();
             SetModernPopup(ModernPopupKind.None);
             SyncModernShell(true);
@@ -1243,10 +1307,11 @@ namespace SortStreak
             int safeMult = Mathf.Clamp(multiplier, 1, 2);
             if (ledger != null && !saveFault && ledger.Current.special.phase == SpecialChallenge.Phase.RewardPending)
             {
+                int before = Economy.Balance;
                 ClaimSpecial(ledger.Current.special.instance, safeMult);
                 InvalidateProgressCache();
                 AudioService.Instance.PlaySfx("prop_reward_arrive");
-                AudioService.Instance.PlaySfx("coin_fly");
+                modernShell.CoinFlights.Play(Economy.Balance - before, modernShell.PopupsView.CoinSource);
             }
             SetModernPopup(ModernPopupKind.None);
             SyncModernShell(true);
@@ -1255,11 +1320,13 @@ namespace SortStreak
         public void ModernClaimDailyCheckIn()
         {
             UpdateCalendar();
+            int before = Economy.Balance;
             if (Economy.Claim(Security.SecureSaveGuard.GetMonotonicLocalDate()))
             {
                 claimReady = false;
                 InvalidateProgressCache();
-                AudioService.Instance.PlaySfx("coin_fly");
+                AudioService.Instance.PlaySfx("daily_win_checkin_chest_open", .78f);
+                modernShell.CoinFlights.Play(Economy.Balance - before, modernShell.PopupsView.CoinSource, count: 6);
                 SyncModernShell(true);
                 // Refresh open Calendar popup live so the user immediately sees today's checkmark!
                 SetModernPopup(ModernPopupKind.DailyCheckIn);
@@ -1431,7 +1498,7 @@ namespace SortStreak
                 RankPosition = Mathf.Max(1, rankPos),
                 RankTier = season == null ? 1 : Mathf.Clamp(season.tier, 1, 7),
                 RankEndsAtMs = season != null && season.guided ? season.end : 0,
-                RankItem = season != null && season.item >= 0 ? RankIcon : "elk",
+                RankItem = season != null && season.item >= 0 ? RankIcon : RankSeason.ParrotIcon,
                 TowerAnchorDay = towerDay,
                 ProfileCountry = season?.country,
                 RankTierName = tierName,
@@ -1481,13 +1548,15 @@ namespace SortStreak
                 Coins = Economy.Balance,
                 ShowFruitTreeStreak = tree != null && !tree.IsEmpty && !BloomTowerRules.IsCompleted(tree),
                 WinStreak = tree?.Progress ?? 0,
-                RestartStreakAtRisk = StreakAtRisk(),
                 ComboStreak = verifiedComboStreak,
                 IqScore = verifiedRoundScoreIq,
                 IsWon = verifiedPreview.Won,
                 IsDead = !verifiedPreview.Won && verifiedPosition == VerifiedPositionStatus.NoLegalMove,
-                CanUndo = verifiedPreview.CanUndo,
-                CanAddRope = verifiedPreview.AddedRopes < 1 && verifiedPreview.Count < 10,
+                UndoLocked = UndoLocked,
+                HintLocked = HintLocked,
+                RopeLocked = RopeLocked,
+                CanUndo = !UndoLocked && verifiedPreview.CanUndo,
+                CanAddRope = CanAddLevelRope,
                 UndoCount = Economy.Undos,
                 HintCount = Economy.Hints,
                 AddRopeCount = Economy.Vouchers,
@@ -1501,6 +1570,7 @@ namespace SortStreak
                     : GodotLocalization.TrFmt("LEVEL_NUM", Mathf.Max(1, CurrentLevelId)),
                 ToastMessage = Time.unscaledTime < messageUntil ? verifiedMessage : "",
                 IsTutorialLevel = modernTutorialActive,
+                GuidedBooster = GuidedBooster,
                 ShowTutorialIntro = modernTutorialActive && tutorialIntroPending && !verifiedPreview.Won,
                 TutorialText = tutorialIntroPending ? "" : BoardTutorialText(),
                 SunColor = sunColor,
@@ -1667,7 +1737,7 @@ namespace SortStreak
                         RankBefore = 42,
                         RankAfter = 35,
                         RankMultiplier = 2,
-                        RankCollectIcon = season != null ? RankIcon : "elk",
+                        RankCollectIcon = season != null ? RankIcon : RankSeason.ParrotIcon,
                         IsPreviewMode = true,
                         ForceRiseBadge = true,
                         PreviewLabel = "QA 4/6: High Streak + Rank Award"
@@ -1732,7 +1802,8 @@ namespace SortStreak
                 StreakBonusCoins = streak >= 2 ? baseCoins : 0,
                 AdBonusCoins = 20,
                 Moves = verifiedPreview != null ? verifiedPreview.Moves : 0,
-                Seconds = Mathf.Max(5, Mathf.RoundToInt(Time.unscaledTime - verifiedStartedAt)),
+                Seconds = verifiedPreview != null ? RoundSeconds : 5,
+                InitialItemCount = iqItemCount,
                 StreakCount = Mathf.Max(1, streak),
                 IqScore = verifiedRoundScoreIq,
                 ClearProgressCurrent = ((levelId - 1) % 9) + 1,
@@ -1744,7 +1815,7 @@ namespace SortStreak
                 RankBefore = (RankUnlocked && season != null && rankBefore > 0) ? rankBefore : 1,
                 RankAfter = (RankUnlocked && season != null && rankAfter > 0) ? rankAfter : 1,
                 RankMultiplier = (RankUnlocked && season != null) ? Mathf.Max(1, season.multiplier) : 1,
-                RankCollectIcon = (RankUnlocked && season != null) ? RankIcon : "elk"
+                RankCollectIcon = (RankUnlocked && season != null) ? RankIcon : RankSeason.ParrotIcon
             };
         }
 

@@ -44,12 +44,12 @@ namespace SortStreak.Modern
         private VerticalLayoutGroup _contentVlg;
         private TMP_Text _balanceText;
         private TMP_Text _undoStock, _hintStock, _ropeStock;
-        private RectTransform _coinPillRt;
+        private Image _coinIcon;
+        internal (Image icon, TMP_Text label) CoinTarget => (_coinIcon, _balanceText);
         private RectTransform _toastRt;
         private Image _toastBg;
         private TMP_Text _toastText;
         private float _toastTimer;
-        private float _balancePulse;
         private Vector2 _lastRootSize;
         private float _lastBannerSlot;
         private Rect _lastSafeArea;
@@ -62,9 +62,6 @@ namespace SortStreak.Modern
         private Sprite _roundedSp;
         private Sprite _stockFrame;
         private Sprite _woodCardSp;
-        private Sprite _btnGreenSp;
-        private Sprite _btnGoldSp;
-        private Sprite _btnGraySp;
         private Sprite _awningSp;
         private Sprite _wallStripesSp;
         private Sprite _noAdsSp;
@@ -87,9 +84,6 @@ namespace SortStreak.Modern
             if (_roundedSp != null) Destroy(_roundedSp);
             if (_stockFrame != null) Destroy(_stockFrame);
             if (_woodCardSp != null) Destroy(_woodCardSp);
-            if (_btnGreenSp != null) Destroy(_btnGreenSp);
-            if (_btnGoldSp != null) Destroy(_btnGoldSp);
-            if (_btnGraySp != null) Destroy(_btnGraySp);
             if (ShopManager.Instance != null)
                 ShopManager.Instance.OnShopStateChanged -= HandleShopChanged;
         }
@@ -179,9 +173,9 @@ namespace SortStreak.Modern
             _ropeStock = CreateStockCounter(stockPill, "rope", 176f);
 
             // Right: Live Coin Balance pill inside awning
-            _coinPillRt = ModernHudView.CreateCoinPill(_headerControlsRt, null,
-                out var cpBg, out var coinIcon, out _balanceText);
-            ModernHudView.ApplyCoinArt(cpBg, coinIcon, BoardVisualTheme.FruitSwipeArt);
+            ModernHudView.CreateCoinPill(_headerControlsRt, null,
+                out var cpBg, out _coinIcon, out _balanceText);
+            ModernHudView.ApplyCoinArt(cpBg, _coinIcon, BoardVisualTheme.FruitSwipeArt);
             var frame = cpBg.sprite;
             if (frame != null)
             {
@@ -215,9 +209,6 @@ namespace SortStreak.Modern
         {
             _roundedSp = CreateRoundedSprite(32, 10);
             _woodCardSp = LoadSlicedShopSprite("shop_wood_card", new Vector4(36, 46, 36, 36));
-            _btnGreenSp = LoadSlicedShopSprite("shop_btn_green", new Vector4(26, 24, 26, 28));
-            _btnGoldSp = LoadSlicedShopSprite("shop_btn_gold", new Vector4(26, 24, 26, 28));
-            _btnGraySp = LoadSlicedShopSprite("shop_btn_gray", new Vector4(26, 24, 26, 28));
 
             _awningSp = LoadRawShopSprite("shop_awning_header");
             _wallStripesSp = LoadRawShopSprite("shop_wall_stripes");
@@ -338,8 +329,8 @@ namespace SortStreak.Modern
 
             CreateRewards(card, item, 106f, 14f, 116f, 84f);
 
-            var btn = CreatePillButton(card, new Vector2(106f, -94f), new Vector2(296f, 68f), _btnGreenSp, OutlineStyle.Green, out var btnImg, out var btnTxt);
-            btn.onClick.AddListener(() => OnBuyClicked(item.id));
+            var btn = CreatePillButton(card, new Vector2(106f, -94f), new Vector2(296f, 68f), OutlineStyle.Green, out var btnImg, out var btnTxt);
+            btn.onClick.AddListener(() => OnBuyClicked(item.id, (RectTransform)btn.transform));
 
             TMP_Text sealTxt = null;
             if (isPlus)
@@ -353,13 +344,13 @@ namespace SortStreak.Modern
                 if (sealTxt != null) sealTxt.text = item.GetBadge(vi);
                 if (mgr.IsNoAdsOwned)
                 {
-                    btnImg.sprite = _btnGraySp;
+                    btnImg.material = PlayButtonStyle.Surface(PlayButtonStyle.Tone.Gray);
                     btn.interactable = false;
                     btnTxt.text = vi ? "ĐÃ SỞ HỮU" : "OWNED";
                 }
                 else
                 {
-                    btnImg.sprite = _btnGreenSp;
+                    btnImg.material = PlayButtonStyle.Surface(PlayButtonStyle.Tone.Green);
                     btn.interactable = true;
                     btnTxt.text = mgr.GetDisplayPrice(item, vi);
                 }
@@ -379,8 +370,8 @@ namespace SortStreak.Modern
             title.fontStyle = FontStyles.Bold;
             CreateRewards(card, item, 84f, 14f, 116f, 84f);
 
-            var btn = CreatePillButton(card, new Vector2(84f, -94f), new Vector2(296f, 68f), _btnGreenSp, OutlineStyle.Green, out _, out var btnTxt);
-            btn.onClick.AddListener(() => OnBuyClicked(item.id));
+            var btn = CreatePillButton(card, new Vector2(84f, -94f), new Vector2(296f, 68f), OutlineStyle.Green, out _, out var btnTxt);
+            btn.onClick.AddListener(() => OnBuyClicked(item.id, (RectTransform)btn.transform));
 
             _refreshCallbacks.Add(() =>
             {
@@ -424,12 +415,12 @@ namespace SortStreak.Modern
             var barTxt = CreateTmp("PiggyVal", barBgRt, Vector2.zero, new Vector2(400f, 32f), "0 / 3,000", 21, TextAlignmentOptions.Center, InkEspresso, OutlineStyle.None);
             barTxt.fontStyle = FontStyles.Bold;
 
-            var btn = CreatePillButton(card, new Vector2(82f, -72f), new Vector2(296f, 68f), _btnGoldSp, OutlineStyle.Gold, out var btnImg, out var btnTxt);
-            btn.onClick.AddListener(() => OnBuyClicked(item.id));
+            var btn = CreatePillButton(card, new Vector2(82f, -72f), new Vector2(296f, 68f), OutlineStyle.Gold, out var btnImg, out var btnTxt);
+            btn.onClick.AddListener(() => OnBuyClicked(item.id, (RectTransform)btn.transform));
 
 #if UNITY_EDITOR || SORTSTREAK_QA_TEST
             // Tucked neatly in top-left corner away from the Piggy Bank artwork
-            var qaBtn = CreatePillButton(card, new Vector2(-346f, 108f), new Vector2(126f, 36f), _btnGoldSp, OutlineStyle.Gold, out _, out var qaLbl);
+            var qaBtn = CreatePillButton(card, new Vector2(-346f, 108f), new Vector2(126f, 36f), OutlineStyle.Gold, out _, out var qaLbl);
             qaLbl.fontSize = 17f;
             qaLbl.text = "QA +3000";
             qaBtn.onClick.AddListener(() =>
@@ -454,12 +445,12 @@ namespace SortStreak.Modern
 
                 if (mgr.CanBreakPiggy)
                 {
-                    btnImg.sprite = _btnGreenSp;
+                    btnImg.material = PlayButtonStyle.Surface(PlayButtonStyle.Tone.Green);
                     btnTxt.text = (vi ? "ĐẬP HEO - " : "BREAK - ") + mgr.GetDisplayPrice(item, vi);
                 }
                 else
                 {
-                    btnImg.sprite = _btnGraySp;
+                    btnImg.material = PlayButtonStyle.Surface(PlayButtonStyle.Tone.Gray);
                     btnTxt.text = vi ? $"Cần {mgr.PiggyUnlockMin:N0} Xu" : $"Need {mgr.PiggyUnlockMin:N0}";
                 }
             });
@@ -478,8 +469,8 @@ namespace SortStreak.Modern
 
             CreateRewards(card, item, 0f, -24f, 108f, 86f);
 
-            var btn = CreateSlotBottomButton(slot, _btnGreenSp, OutlineStyle.Green, out _, out var btnTxt);
-            btn.onClick.AddListener(() => OnBuyClicked(item.id));
+            var btn = CreateSlotBottomButton(slot, OutlineStyle.Green, out _, out var btnTxt);
+            btn.onClick.AddListener(() => OnBuyClicked(item.id, (RectTransform)btn.transform));
 
             _refreshCallbacks.Add(() =>
             {
@@ -509,8 +500,8 @@ namespace SortStreak.Modern
             }
             else CreateIcon("Icon", card, new Vector2(0f, 24f), new Vector2(138f, 138f), iconSp);
 
-            var btn = CreateSlotBottomButton(slot, _btnGreenSp, OutlineStyle.Green, out var btnImg, out var btnTxt);
-            btn.onClick.AddListener(() => OnBuyClicked(item.id));
+            var btn = CreateSlotBottomButton(slot, OutlineStyle.Green, out var btnImg, out var btnTxt);
+            btn.onClick.AddListener(() => OnBuyClicked(item.id, (RectTransform)btn.transform));
 
             Image vidIcon = null;
             if (isVideoAd && _videoIconSp != null)
@@ -540,14 +531,14 @@ namespace SortStreak.Modern
 
                 if (rem <= 0)
                 {
-                    btnImg.sprite = _btnGraySp;
+                    btnImg.material = PlayButtonStyle.Surface(PlayButtonStyle.Tone.Gray);
                     btn.interactable = false;
                     btnTxt.rectTransform.anchoredPosition = new Vector2(0f, 2f);
                     btnTxt.text = vi ? "ĐÃ NHẬN" : "DONE";
                 }
                 else
                 {
-                    btnImg.sprite = _btnGreenSp;
+                    btnImg.material = PlayButtonStyle.Surface(PlayButtonStyle.Tone.Green);
                     btn.interactable = true;
                     btnTxt.rectTransform.anchoredPosition = new Vector2(isVideoAd ? 18f : 0f, 2f);
                     btnTxt.text = isVideoAd ? (vi ? "MIỄN PHÍ" : "FREE") : (vi ? "NHẬN" : "FREE");
@@ -571,8 +562,8 @@ namespace SortStreak.Modern
             if (sealSp != null)
                 CreateCornerSeal(card, sealSp, out sealTxt, 78f);
 
-            var btn = CreateSlotBottomButton(slot, _btnGreenSp, OutlineStyle.Green, out _, out var btnTxt);
-            btn.onClick.AddListener(() => OnBuyClicked(item.id));
+            var btn = CreateSlotBottomButton(slot, OutlineStyle.Green, out _, out var btnTxt);
+            btn.onClick.AddListener(() => OnBuyClicked(item.id, (RectTransform)btn.transform));
 
             _refreshCallbacks.Add(() =>
             {
@@ -593,10 +584,10 @@ namespace SortStreak.Modern
 
             CreateRewards(card, item, 0f, -6f, 128f, item.id == "coin_combo_helper" ? 100f : 128f);
 
-            var btn = CreateSlotBottomButton(slot, _btnGoldSp, OutlineStyle.Gold, out var btnImg, out var btnTxt);
+            var btn = CreateSlotBottomButton(slot, OutlineStyle.Gold, out var btnImg, out var btnTxt);
             CreateIcon("CoinSm", btn.transform, new Vector2(-68f, 2f), new Vector2(36f, 36f), LoadHomeSprite("game_coin_icon"));
             btnTxt.rectTransform.anchoredPosition = new Vector2(18f, 2f);
-            btn.onClick.AddListener(() => OnBuyClicked(item.id));
+            btn.onClick.AddListener(() => OnBuyClicked(item.id, (RectTransform)btn.transform));
 
             _refreshCallbacks.Add(() =>
             {
@@ -604,7 +595,7 @@ namespace SortStreak.Modern
                 var mgr = ShopManager.Instance;
                 sealTxt.text = item.GetBadge(vi);
                 btnTxt.text = mgr.GetDisplayPrice(item, vi);
-                btnImg.sprite = mgr.Coins >= item.coinCost ? _btnGoldSp : _btnGraySp;
+                btnImg.material = PlayButtonStyle.Surface(mgr.Coins >= item.coinCost ? PlayButtonStyle.Tone.Gold : PlayButtonStyle.Tone.Gray);
             });
         }
 
@@ -638,7 +629,7 @@ namespace SortStreak.Modern
             OnShopEconomyChanged?.Invoke();
         }
 
-        private void OnBuyClicked(string itemId)
+        private void OnBuyClicked(string itemId, RectTransform button)
         {
             ShopManager.Instance.TryPurchaseItem(itemId, res =>
             {
@@ -646,7 +637,7 @@ namespace SortStreak.Modern
                 if (!string.IsNullOrEmpty(res.Message))
                     ShowToast(res.Message, res.Success);
                 if (res.Success && res.GrantedCoins > 0)
-                    _balancePulse = 0.34f;
+                    GetComponent<ModernCoinFlights>()?.Play(res.GrantedCoins, IsOpen ? button : null, sound: false);
                 RefreshAll();
                 OnShopEconomyChanged?.Invoke();
             });
@@ -721,13 +712,6 @@ namespace SortStreak.Modern
                 _toastTimer -= Time.unscaledDeltaTime;
                 if (_toastTimer <= 0f && _toastRt != null)
                     _toastRt.gameObject.SetActive(false);
-            }
-
-            if (_balancePulse > 0f && _coinPillRt != null)
-            {
-                _balancePulse = Mathf.Max(0f, _balancePulse - Time.unscaledDeltaTime);
-                float s = 1f + 0.14f * Mathf.Sin((_balancePulse / 0.34f) * Mathf.PI);
-                _coinPillRt.localScale = Vector3.one * s;
             }
         }
 
@@ -816,14 +800,11 @@ namespace SortStreak.Modern
             return rt;
         }
 
-        private Button CreateSlotBottomButton(RectTransform slot, Sprite pillSp, OutlineStyle outline, out Image bg, out TMP_Text lbl)
+        private Button CreateSlotBottomButton(RectTransform slot, OutlineStyle outline, out Image bg, out TMP_Text lbl)
         {
             var rt = CreateRect("SlotBtn", slot, new Vector2(0.05f, 0f), new Vector2(0.95f, 0f), new Vector2(0f, 6f), new Vector2(0f, 76f));
             bg = rt.gameObject.AddComponent<Image>();
-            bg.sprite = pillSp ?? _roundedSp;
-            bg.type = Image.Type.Sliced;
-            bg.pixelsPerUnitMultiplier = 1.1f;
-            bg.color = Color.white;
+            PlayButtonStyle.Apply(bg, outline == OutlineStyle.Gold ? PlayButtonStyle.Tone.Gold : PlayButtonStyle.Tone.Green, rt.sizeDelta.y);
             var btn = rt.gameObject.AddComponent<Button>();
             btn.targetGraphic = bg;
             rt.gameObject.AddComponent<CommonButtonMotion>();
@@ -833,14 +814,11 @@ namespace SortStreak.Modern
             return btn;
         }
 
-        private Button CreatePillButton(Transform parent, Vector2 pos, Vector2 size, Sprite pillSp, OutlineStyle outline, out Image bg, out TMP_Text lbl)
+        private Button CreatePillButton(Transform parent, Vector2 pos, Vector2 size, OutlineStyle outline, out Image bg, out TMP_Text lbl)
         {
             var rt = CreateRect("PillBtn", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size);
             bg = rt.gameObject.AddComponent<Image>();
-            bg.sprite = pillSp ?? _roundedSp;
-            bg.type = Image.Type.Sliced;
-            bg.pixelsPerUnitMultiplier = 1.1f;
-            bg.color = Color.white;
+            PlayButtonStyle.Apply(bg, outline == OutlineStyle.Gold ? PlayButtonStyle.Tone.Gold : PlayButtonStyle.Tone.Green, rt.sizeDelta.y);
             var btn = rt.gameObject.AddComponent<Button>();
             btn.targetGraphic = bg;
             rt.gameObject.AddComponent<CommonButtonMotion>();

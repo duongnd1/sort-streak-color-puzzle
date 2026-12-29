@@ -32,7 +32,7 @@ namespace SortStreak
             internal int Read(string key)
             {
                 foreach(var e in writes) if(e.key==key) return e.value;
-                return PlayerPrefs.GetInt(key,key==RewardEconomy.UndoStock ? RewardEconomy.InitialUndos : 0);
+                return PlayerPrefs.GetInt(key, RewardEconomy.InitialStock(key));
             }
 
             internal void Put(string key,int value)

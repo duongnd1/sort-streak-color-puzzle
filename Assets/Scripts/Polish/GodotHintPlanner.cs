@@ -114,7 +114,7 @@ namespace SortStreak.Polish
         /// Exact 1:1 Godot hint_move() entry point operating on VerifiedBoard.
         /// Guarantees any returned move passes board.Inspect(move) == VerifiedMoveStatus.Applied.
         /// </summary>
-        public static bool FindBestHint(VerifiedBoard board, out Board.SegmentMove bestMove, int msBudget = 55)
+        public static bool FindBestHint(VerifiedBoard board, out Board.SegmentMove bestMove, int msBudget = 55, bool allowGuess = true)
         {
             bestMove = default;
             if (board == null || board.Won) return false;
@@ -163,7 +163,7 @@ namespace SortStreak.Polish
             }
 
             // Tier 3: Exact Godot _guess_move() fallback (move_score + shuffle penalty + mystery/ice priority)
-            return RunGuessMove(board, root, out bestMove);
+            return allowGuess && RunGuessMove(board, root, out bestMove);
         }
 
         private static SearchState BuildSearchState(VerifiedBoard board)

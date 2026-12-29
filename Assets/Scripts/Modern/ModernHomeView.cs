@@ -28,6 +28,11 @@ namespace SortStreak.Modern
         static readonly Color Ink = new Color32(33,46,60,255);
         static readonly Color Blue = new Color32(22,69,124,255);
         RectTransform root, page, header, logo, streak, rankRoot, tower, playButton;
+        RectTransform coinPill, shopShortcut;
+        Image coinIcon;
+        internal (Image icon, TMP_Text label) CoinTarget => (coinIcon, coins);
+        const float AvatarLeft = 26f;
+        const float LogoCenterY = 220.5f;
         TMP_Text difficultyLabel;
         float lastBannerSlot;
         TMP_Text coins, level, chapter, progress, wins, position, rankClock, towerClock, profileTitle, profileOk, shopLabel;
@@ -70,7 +75,9 @@ namespace SortStreak.Modern
             return rt;
         }
 
-        static Sprite Art(string key) => key.Contains("/") || key=="game_logo"
+        static Sprite Art(string key) => key == "FruitRank/" + RankSeason.ParrotIcon
+            ? GodotThemeCatalog.GetRankCollectSprite(RankSeason.ParrotIcon)
+            : key.Contains("/") || key=="game_logo"
             ? GodotThemeCatalog.LoadResourceSprite(Ui+key)
             : Resources.Load<Sprite>(Path+key);
 
@@ -154,15 +161,19 @@ namespace SortStreak.Modern
             header = Box(root, "HomeHeader", 0, 0, 0, 0);
             header.anchorMax = Vector2.one;
             var pill = ModernHudView.CreateCoinPill(header, () => OnShopClicked?.Invoke(),
-                out var background, out var icon, out coins);
-            ModernHudView.ApplyCoinArt(background, icon, BoardVisualTheme.FruitSwipeArt);
+                out var background, out coinIcon, out coins);
+            coinPill = pill;
+            ModernHudView.ApplyCoinArt(background, coinIcon, BoardVisualTheme.FruitSwipeArt);
             coinShopDot = Pic(pill, "common_reddot", pill.sizeDelta.x - 38f, 0f, 38f, 38f, true);
             coinShopDot.gameObject.SetActive(false);
 
             float centerY = -pill.anchoredPosition.y + pill.sizeDelta.y * 0.5f;
-            avatar = Pic(header, "common_rank_avatar_animal_06", 34, centerY - 50, 100, 100, true);
+            const float portraitSize = 100f * 1.07f, frameSize = 116f * 1.07f;
+            avatar = Pic(header, "common_rank_avatar_animal_06", AvatarLeft + (frameSize - portraitSize) * .5f,
+                centerY - portraitSize * .5f, portraitSize, portraitSize, true);
             avatar.gameObject.AddComponent<IconEntrance>();
-            var frame = Pic(header, "common_rank_avatar_frame_current", 26, centerY - 58, 116, 116, true);
+            var frame = Pic(header, "common_rank_avatar_frame_current", AvatarLeft,
+                centerY - frameSize * .5f, frameSize, frameSize, true);
             Click(frame,OpenAvatars);
             var settings = Pic(header, "common_nav_round_bg", 0, 0, 134, 134, true);
             settings.rectTransform.anchorMin = settings.rectTransform.anchorMax = Vector2.one;
@@ -178,18 +189,20 @@ namespace SortStreak.Modern
             Label(qaBtnGo.transform, "QA: CHON LV", 0, 0, 286, 88, 34, Color.white, Blue);
 #endif
 
-            var brand = Pic(page,"game_logo",125.5f,124f,342f,194f,true);
+            var brand = Pic(page,"game_logo",125.5f,LogoCenterY - 97f,342f,194f,true);
             logo = brand.rectTransform;
             brand.gameObject.AddComponent<IconEntrance>();
             BuildBoard();
             BuildEvents();
 
             var play = Pic(page,"common_btn_bg_secondary",75,1004,435,120);
+            PlayButtonStyle.Apply(play, PlayButtonStyle.Tone.Blue, play.rectTransform.sizeDelta.y);
             playButton = play.rectTransform;
             play.rectTransform.pivot = new Vector2(.5f,.5f);
             play.rectTransform.anchoredPosition = new Vector2(292.5f,-1064);
             Click(play,()=>OnPlayClicked?.Invoke());
             level = Label(play.transform,"",72,1,289,108,52,Color.white,Blue);
+            PlayButtonStyle.StyleLabel(level, PlayButtonStyle.Tone.Blue);
             Fit(level,31);
             difficultyLabel = Label(play.transform,"",72,64,289,37,30,Color.white,Blue);
             Fit(difficultyLabel,18);
@@ -405,6 +418,7 @@ namespace SortStreak.Modern
             Fit(countryName,15);
             toggle=Pic(bar.transform,"avatar_select_country_toggle_expand",340,-1,109,88,true);
             var ok=Pic(panel,"common_btn_bg_primary",52,733,426,117);
+            PlayButtonStyle.Apply(ok, PlayButtonStyle.Tone.Green, ok.rectTransform.sizeDelta.y);
             ok.pixelsPerUnitMultiplier=1.85f;
             Click(ok,SaveProfile);
             profileOk = Label(ok.transform,GodotLocalization.Tr("RANK_AVATAR_CONFIRM","Confirm"),0,0,426,100,54,Color.white,new Color32(10,115,20,255));
@@ -555,28 +569,29 @@ namespace SortStreak.Modern
 
         void BuildEvents()
         {
-            var rank = Pic(page,"common_rank_home_ranks_icon_bg",16,204,116,116,true);
+            var rank = Pic(page,"common_rank_home_ranks_icon_bg",0,0,116,116,true);
             rankRoot = rank.rectTransform;
             Click(rank,()=>OnRankClicked?.Invoke());
             trophy = Pic(rank.transform,"FruitRank/trophy_1",16,-7,80,88,true);
-            collectible = Pic(rank.transform,"FruitRank/elk",0,42,43,43,true);
+            collectible = Pic(rank.transform,"FruitRank/"+RankSeason.ParrotIcon,0,42,43,43,true);
             rankBadge = Pic(rank.transform,"common_rank_home_rank_subscript_level_1",61,-10,51,51,true);
             position = Label(rankBadge.transform,"",9,8,33,25,16,Color.white,new Color32(36,98,18,255));
             Fit(position,11);
             Pic(rank.transform,"common_rank_home_ranks_countdown_bg",0,68,116,62);
             rankClock = Label(rank.transform,"",9,81,98,33,20,Color.white,Blue);
 
-            var bird = Pic(page,"common_rank_home_ranks_icon_bg",16,340,116,116,true);
+            var bird = Pic(page,"common_rank_home_ranks_icon_bg",0,0,116,116,true);
             tower = bird.rectTransform;
             Click(bird,()=>OnSpecialClicked?.Invoke());
             Pic(tower,"tower_entry_icon",12,-4,91,105,true);
             Pic(tower,"common_rank_home_ranks_countdown_bg",0,68,116,62);
             towerClock = Label(tower,"",9,81,98,33,20,Color.white,Blue);
-            reward = Pic(page,"chest",479,211,89,86,true);
+            reward = Pic(page,"chest",0,0,89,86,true);
             Click(reward,()=>OnSpecialClicked?.Invoke());
 
             // Right-edge Market Stall Shop shortcut button (balanced symmetrically with Rank/Tower on left)
-            var shopBg = Pic(page, "common_rank_home_ranks_icon_bg", 464, 326, 106, 106, true);
+            var shopBg = Pic(page, "common_rank_home_ranks_icon_bg", 0, 0, 106, 106, true);
+            shopShortcut = shopBg.rectTransform;
             Click(shopBg, () => OnShopClicked?.Invoke());
             Pic(shopBg.transform, "Shop/shop_stall_icon", 10, 2, 86, 86, true);
             Pic(shopBg.transform, "common_rank_home_ranks_countdown_bg", -3, 62, 112, 54);
@@ -603,6 +618,19 @@ namespace SortStreak.Modern
             float extra = Mathf.Max(0f, height - 1064f * scale) * .5f;
             page.anchoredPosition = new Vector2(0,-top - extra);
             playButton.anchoredPosition = new Vector2(292.5f, -(height-extra)/scale);
+
+            // Convert the header edges to the centered page's local coordinates.
+            float pageLeft = (lastSize.x - page.sizeDelta.x * scale) * .5f;
+            float left = (AvatarLeft - pageLeft) / scale;
+            float right = (lastSize.x + coinPill.anchoredPosition.x - pageLeft) / scale;
+            // The center of "Fruit" is about one third down the logo, before its idle bob.
+            float fruitY = -LogoCenterY + logo.sizeDelta.y / 6f;
+            float secondY = fruitY - 144f;
+            rankRoot.anchoredPosition = new Vector2(left + rankRoot.sizeDelta.x * .5f, fruitY);
+            tower.anchoredPosition = new Vector2(left + tower.sizeDelta.x * .5f, model.RankUnlocked ? secondY : fruitY);
+            float shopX = right - shopShortcut.sizeDelta.x * .5f;
+            shopShortcut.anchoredPosition = new Vector2(shopX, fruitY);
+            reward.rectTransform.anchoredPosition = new Vector2(shopX, secondY);
         }
 
         public void Sync(HomeSnapshot snap)
@@ -624,14 +652,10 @@ namespace SortStreak.Modern
             int badge = snap.RankPosition<=3 ? 6-Mathf.Max(1,snap.RankPosition) : snap.RankPosition<=10 ? 2 : 1;
             rankBadge.sprite = Art("common_rank_home_rank_subscript_level_"+badge);
             trophy.sprite = Art("FruitRank/trophy_"+Mathf.Clamp(snap.RankTier,1,7));
-            collectible.sprite = Art("FruitRank/"+snap.RankItem) ?? Art("FruitRank/elk");
+            collectible.sprite = Art("FruitRank/"+snap.RankItem) ?? GodotThemeCatalog.GetRankCollectSprite(RankSeason.ParrotIcon);
             reward.gameObject.SetActive(snap.TowerUnlocked && snap.SpecialCanClaimReward);
             if (rankRoot) rankRoot.gameObject.SetActive(snap.RankUnlocked);
-            if (tower)
-            {
-                tower.gameObject.SetActive(snap.TowerUnlocked);
-                tower.anchoredPosition = new Vector2(74f, snap.RankUnlocked ? -398f : -262f);
-            }
+            if (tower) tower.gameObject.SetActive(snap.TowerUnlocked);
             avatar.sprite = Art("FruitRank/"+Portrait(SelectedIndex));
             bool shopNotify = SortStreak.Shop.ShopManager.Instance.HasAnyBadgeNotification;
             if (coinShopDot) coinShopDot.gameObject.SetActive(shopNotify);
@@ -730,6 +754,7 @@ namespace SortStreak.Modern
             if (shownCount == targetCount) PlayerPrefs.Save();
             RefreshSceneCounter();
             if (effects) GodotVfxLibrary.SpawnHexCellReveal(effects, effects.InverseTransformPoint(rt.position), 96);
+            if (shownCount == PieceCount) AudioService.Instance.PlaySfx("outerloop_chapter_bg_unlock", .85f);
         }
 
         static string TimeLeft(long seconds) => $"{seconds/3600:00}:{seconds/60%60:00}:{seconds%60:00}";
@@ -761,7 +786,7 @@ namespace SortStreak.Modern
                 float angle = 12f * Mathf.Sin(t * 6f * Mathf.PI) * Mathf.Sin(t * Mathf.PI);
                 sceneGift.localRotation = Quaternion.Euler(0, 0, angle);
             }
-            logo.anchoredPosition = new Vector2(296.5f,-220.5f+3*Mathf.Sin(elapsed*1.6f));
+            logo.anchoredPosition = new Vector2(296.5f,-LogoCenterY+3*Mathf.Sin(elapsed*1.6f));
             streak.localRotation = Quaternion.Euler(0,0,3*Mathf.Sin(elapsed*3));
             float u = Mathf.Repeat(elapsed*.28f,1);
             sparkle.rectTransform.anchoredPosition = new Vector2(34+365*u,-13);

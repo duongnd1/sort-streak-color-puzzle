@@ -5,7 +5,7 @@ namespace SortStreak
 {
     public sealed partial class GameScreen
     {
-        static readonly string[] RankItems = {"elk","tree","snow","gingerbread","bell"};
+        static readonly string[] RankItems = {RankSeason.ParrotIcon,"tree","snow","gingerbread","bell"};
         static readonly string[] RankTrophies = {"bronze","silver","gold","platinum","amethyst","diamond","glory"};
         readonly Dictionary<string,Texture2D> rankTextures = new Dictionary<string,Texture2D>();
         bool draggingRank;

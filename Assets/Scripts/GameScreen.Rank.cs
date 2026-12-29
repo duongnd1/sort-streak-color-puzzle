@@ -253,7 +253,7 @@ namespace SortStreak
                         capacity = pair.Value;
                     }
 
-                // Prefer a visible box and reindeer for the lesson. Repeated targets
+                // Prefer a visible nest and parrot for the lesson. Repeated targets
                 // can have several boxes, so count the items across the whole board.
                 if (IsModernBackendActive && (rankColor < 0 || CurrentLevelId == RankUnlockConfig.DefaultLevel))
                 {

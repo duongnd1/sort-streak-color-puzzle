@@ -26,7 +26,12 @@ namespace SortStreak
         private int levelPage;
         private readonly ConditionalWeakTable<Board, IqRound> iqRounds = new ConditionalWeakTable<Board, IqRound>();
         private bool ShowsIq { get { return flow.CurrentMode == Mode.Main && flow.Index + 1 >= IqRound.FirstLevel; } }
-        private IqRound CurrentIq { get { return iqRounds.GetValue(board, key => new IqRound(key.Goal)); } }
+        private IqRound CurrentIq => iqRounds.GetValue(board, key =>
+        {
+            int rows = 1;
+            for (int i = 0; i < key.Count; i++) rows = Mathf.Max(rows, key.Get(i)?.Capacity ?? 0);
+            return new IqRound(key.Goal, rows, LevelIntro.CampaignTier(flow.Index + 1));
+        });
         private Board board { get { return flow.Board; } }
         private int selected = -1;
         private int pressed = -1;
@@ -648,11 +653,11 @@ namespace SortStreak
             int score = CurrentIq.Score;
             var bar = new Rect(x, 116, width, 18);
             Surface(bar, Cream, new Color32(188, 110, 48, 255), 9);
-            Fill(new Rect(x + 3, 119, (width - 6) * score / IqRound.Maximum, 12), Honey, 6);
+            Fill(new Rect(x + 3, 119, (width - 6) * IqRound.Fill(score), 12), Honey, 6);
             for (int i = 0; i < IqMarkers.Length; i++)
             {
                 int mark = IqMarkers[i];
-                float point = x + width * mark / IqRound.Maximum;
+                float point = x + 3 + (width - 6) * IqRound.Fill(mark);
                 Fill(new Rect(point - 1, 118, 2, 14), new Color32(94, 57, 38, 120), 1);
                 Text(new Rect(point - 17, 91, 34, 24), mark.ToString(), 13, Ink,
                     true, TextAnchor.MiddleCenter);
@@ -754,11 +759,14 @@ namespace SortStreak
         private void DrawControls()
         {
             bool deadEnd = !board.Won && !board.HasMove();
-            bool ropeUnlocked = IsMainComplete(RopeUnlockLevel - 1);
+            bool undoUnlocked = LegacyBoosterUnlocked(RewardEconomy.UndoUnlockLevel);
+            bool hintUnlocked = LegacyBoosterUnlocked(RewardEconomy.HintUnlockLevel);
+            bool ropeUnlocked = LegacyBoosterUnlocked(RewardEconomy.RopeUnlockLevel);
+            bool canUndo = undoUnlocked && board.Moves > 0 && !RopesAnimating;
             bool canAddRope = ropeUnlocked && !board.HasExtraRope && !board.Won && !RopesAnimating;
             string recovery = ropeUnlocked && !board.HasExtraRope
-                ? (board.Moves > 0 ? "Add a rope, undo a move, or restart." : "Add a rope or restart.")
-                : (board.Moves > 0 ? "Undo a move to keep playing, or restart." : "Restart to try again.");
+                ? (canUndo ? "Add a rope, undo a move, or restart." : "Add a rope or restart.")
+                : (canUndo ? "Undo a move to keep playing, or restart." : "Restart to try again.");
             if (deadEnd)
             {
                 var warning = new Rect(30, 546 + FooterOffset, 360, 74);
@@ -781,18 +789,18 @@ namespace SortStreak
                     false, TextAnchor.MiddleCenter);
             }
 
-            if (ToolButton(new Rect(22, ScreenLayout.ToolbarTop(canvasHeight), 88, 64), "↶", "Undo", board.Moves > 0 && !RopesAnimating, deadEnd && board.Moves > 0 && !RopesAnimating))
+            if (ToolButton(new Rect(22, ScreenLayout.ToolbarTop(canvasHeight), 88, 64), "↶", "Undo", canUndo, deadEnd && canUndo))
             {
                 UndoBoardMove();
             }
-            if (ToolButton(new Rect(118, ScreenLayout.ToolbarTop(canvasHeight), 88, 64), "?", "Hint", !board.Won && !deadEnd && !RopesAnimating))
+            if (ToolButton(new Rect(118, ScreenLayout.ToolbarTop(canvasHeight), 88, 64), "?", "Hint", hintUnlocked && !board.Won && !deadEnd && !RopesAnimating))
             {
                 if (board.FindHint(out selected, out hintTarget))
                     message = "Move " + (CurrentRopes.PositionOf(selected) + 1) + " to " + (CurrentRopes.PositionOf(hintTarget) + 1) + ".";
                 else
                     message = "No solution found. Try undo.";
             }
-            string ropeLabel = !ropeUnlocked ? "After Lv. 5" : board.HasExtraRope ? "Rope used" : "Add rope";
+            string ropeLabel = !ropeUnlocked ? $"Lv. {RewardEconomy.RopeUnlockLevel}" : board.HasExtraRope ? "Rope used" : "Add rope";
             if (ToolButton(new Rect(214, ScreenLayout.ToolbarTop(canvasHeight), 88, 64), "+", ropeLabel, canAddRope,
                 deadEnd && canAddRope))
                 AddRope();
@@ -800,18 +808,19 @@ namespace SortStreak
                 ShowRestart();
         }
 
-        private const int RopeUnlockLevel = 5;
+        private bool LegacyBoosterUnlocked(int level) => flow.CurrentMode == Mode.Main
+            ? flow.Index + 1 >= level : IsMainComplete(level - 2);
 
         private void AddRope()
         {
             RopeOrder order = CurrentRopes;
             int column;
-            if (!IsMainComplete(RopeUnlockLevel - 1) || !board.TryAddRope(out column))
+            if (!LegacyBoosterUnlocked(RewardEconomy.RopeUnlockLevel) || !board.TryAddRope(out column))
                 return;
 
             ClearSelection();
             refilledColumns.Add(column);
-            order.RecordMove(board, refilledColumns);
+            order.RecordAddedRope(column);
             refillTime = Time.unscaledTime;
             message = "Empty rope added";
         }
@@ -873,7 +882,7 @@ namespace SortStreak
             if (!board.Undo())
                 return false;
 
-            ropes.RestoreAfterUndo();
+            ropes.RestoreAfterUndo(board);
             ClearBoardInput();
             return true;
         }

@@ -5,18 +5,20 @@ namespace SortStreak
 {
     public sealed class RewardEconomy
     {
-        public const int RopePrice = 1200;
+        public const int RopePrice = 1200, InitialVouchers = 1, RopeUnlockLevel = 5;
         public const string FillStock="SortStreak.Inventory.FillPot",FillGranted="SortStreak.Inventory.FillGranted";
         public const int FillPrice=800;
         public int Fills => Math.Max(0,read(FillStock));
         public bool ChargeFill() => Charge(FillStock,Fills,FillPrice);
-        public const int HintPrice = 400, InitialHints = 3, HintUnlockLevel = 3;
-        public const int UndoPrice = 400, InitialUndos = 3, UndoUnlockLevel = 2;
+        public const int HintPrice = 400, InitialHints = 2, HintUnlockLevel = 3;
+        public const int UndoPrice = 400, InitialUndos = 2, UndoUnlockLevel = 2;
         public const string HintStock = "SortStreak.Inventory.Hint";
         public const int WorldBonus = 100, ChapterBonus = 30;
         public const string Wallet = "SortStreak.RewardCoins";
         const string LastClaim = "SortStreak.Daily.Last", Days = "SortStreak.Daily.Count";
         internal const string Tickets = "SortStreak.Inventory.Ribbon", UndoStock="SortStreak.Inventory.Undo";
+        internal static int InitialStock(string key) => key == UndoStock ? InitialUndos :
+            key == HintStock ? InitialHints : key == Tickets ? InitialVouchers : 0;
         static readonly int[] DailyCoins = {20,30,40,50,0,80,150};
         readonly Func<string,int> read;
         readonly Action<string,int> write;
@@ -76,13 +78,26 @@ namespace SortStreak
         // Recheck the displayed offer at confirmation. No payment on cancellation or failed grant.
         public bool Purchase(int id, int expected, bool voucher, Func<bool> grant)
         {
-            if (id <= 0 || Purchased(id) != expected || (voucher && Vouchers < 1) ||
+            if (id <= 0 || expected != 0 || Purchased(id) != 0 || (voucher && Vouchers < 1) ||
                 (!voucher && Balance < RopePrice) || !grant()) return false;
             if (voucher) write(Tickets,Vouchers - 1);
             else write(Wallet,Balance - RopePrice);
-            write(RibbonKey(id),expected + 1);
-            save();
+            SaveLevelRope(id);
             return true;
+        }
+
+        // The lesson uses the level's one extra slot, never the player's inventory.
+        internal bool GrantTutorialRope(int id, Func<bool> grant)
+        {
+            if (id != RopeUnlockLevel || Purchased(id) != 0 || !grant()) return false;
+            SaveLevelRope(id);
+            return true;
+        }
+
+        private void SaveLevelRope(int id)
+        {
+            write(RibbonKey(id),1);
+            save();
         }
 
         internal static string SceneGiftKey(int scene) => "SortStreak.SceneGift.Pending." + scene;

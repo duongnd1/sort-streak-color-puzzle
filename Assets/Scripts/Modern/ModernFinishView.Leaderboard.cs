@@ -10,6 +10,10 @@ namespace SortStreak.Modern
     {
         private RectTransform _winStandings;
 
+        // Use the same rounded rank as the moving card, including jumps onto the podium.
+        internal static int RivalsPassed(int previous, int place, float motion) =>
+            Mathf.Max(0, previous - Mathf.RoundToInt(Mathf.Lerp(previous, place, motion)));
+
         private void ClearWinStandings()
         {
             if (!_winStandings) return;
@@ -235,6 +239,9 @@ namespace SortStreak.Modern
             float landTime = moving ? moveStart + (crossPodium ? .88f : .72f) : countEnd;
             float extra = landTime - countEnd;
             float lastMotion = -1f;
+            bool climbing = previous > place;
+            int passed = 0;
+            int collected = 0;
             for (float t=0; t<4.35f+extra; t+=Time.unscaledDeltaTime)
             {
                 long seconds = System.Math.Max(0,board.EndsAtMs-System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())/1000;
@@ -263,12 +270,27 @@ namespace SortStreak.Modern
                     tokens[i].anchoredPosition = Vector2.Lerp(new Vector2(0,-730),target,p)
                         + new Vector2((i%2==0 ? 155 : -155)*arc,65*arc);
                     tokens[i].localScale = Vector3.one * Mathf.Clamp01(arc*3);
+                    if (p >= 1f && i >= collected)
+                    {
+                        collected = i + 1;
+                        AudioService.Instance.PlaySfx("rank_collect", .48f);
+                    }
                 }
                 if (moving && lastMotion < 1f)
                 {
                     float u = Mathf.SmoothStep(0,1,Mathf.InverseLerp(moveStart,landTime,t));
                     if (u != lastMotion)
                     {
+                        if (climbing && u > 0f)
+                        {
+                            if (lastMotion <= 0f) AudioService.Instance.PlaySfx("rank_rise_begin", .75f);
+                            int crossed = RivalsPassed(previous, place, u);
+                            if (crossed > passed)
+                            {
+                                passed = crossed;
+                                AudioService.Instance.PlaySfx("rank_over_item_" + Mathf.Min(passed, 10), .62f);
+                            }
+                        }
                         foreach (var motion in motions) motion(u);
                         lastMotion = u;
                     }
@@ -276,6 +298,8 @@ namespace SortStreak.Modern
                 if (!landed && t>=landTime)
                 {
                     landed = true;
+                    if (climbing)
+                        AudioService.Instance.PlaySfx(place <= 3 ? "rank_podium_landed" : "rank_rise_landed", .8f);
                     if (place == 1)
                     {
                         title.text = vi ? "Bùng cháy!" : "On Fire!";

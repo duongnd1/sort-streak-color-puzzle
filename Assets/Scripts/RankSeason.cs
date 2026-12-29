@@ -7,6 +7,7 @@ namespace SortStreak
     [Serializable]
     internal sealed class RankSeason
     {
+        internal const string ParrotIcon = "parrot";
         internal enum Timing { Local48, Update24, Update48 }
         internal enum Collect { Original, Replace, ColumnCount }
 
@@ -72,7 +73,7 @@ namespace SortStreak
             var daily = Create(local, Timing.Local48, previous);
             if (daily == previous) return daily;
             daily.end = NextMidnight(local);
-            daily.cycle = -1; // Begin selects the reindeer every day.
+            daily.cycle = -1; // Begin selects the parrot every day.
             return daily;
         }
 

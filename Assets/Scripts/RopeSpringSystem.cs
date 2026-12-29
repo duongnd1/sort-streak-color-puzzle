@@ -4,7 +4,6 @@ namespace SortStreak
 {
     public static class AdaptiveFrameRate
     {
-        private const string HighFpsKey = "SortStreak.HighFps";
         private const float IdleCooldownSeconds = 1.6f;
 
         private static int deviceMaxFps = 60;
@@ -23,10 +22,11 @@ namespace SortStreak
 
         public static bool HighFpsEnabled
         {
-            get { return PlayerPrefs.GetInt(HighFpsKey, 1) != 0; }
+            get { return false; }
             set
             {
-                PlayerPrefs.SetInt(HighFpsKey, value ? 1 : 0);
+                // The game is intentionally capped at 60 FPS on every display mode.
+                // Keep the property for existing settings UI and save data compatibility.
                 PlayerPrefs.Save();
                 Wake(2.0f);
             }
@@ -37,7 +37,7 @@ namespace SortStreak
             get
             {
                 EnsureInitialized();
-                return HighFpsEnabled ? deviceMaxFps : 60;
+                return 60;
             }
         }
 
@@ -47,33 +47,7 @@ namespace SortStreak
             initialized = true;
             QualitySettings.vSyncCount = 0;
 
-            int detected = 60;
-#if UNITY_2022_2_OR_NEWER
-            double ratio = Screen.currentResolution.refreshRateRatio.value;
-            if (ratio > 0)
-                detected = Mathf.RoundToInt((float)ratio);
-            // Some Android 120Hz devices (Samsung/Xiaomi) report 60Hz on frame 0 before elevating;
-            // scan supported display modes to detect hardware 90Hz/120Hz capability reliably.
-            var modes = Screen.resolutions;
-            if (modes != null)
-            {
-                for (int i = 0; i < modes.Length; i++)
-                {
-                    int hz = Mathf.RoundToInt((float)modes[i].refreshRateRatio.value);
-                    if (hz > detected) detected = hz;
-                }
-            }
-#else
-            if (Screen.currentResolution.refreshRate > 0)
-                detected = Screen.currentResolution.refreshRate;
-#endif
-            // Support 90Hz and 120Hz displays cleanly; default to 120 ceiling on desktop/editor or high-refresh mobile
-            if (detected >= 88)
-                deviceMaxFps = Mathf.Clamp(detected, 90, 120);
-            else if (!Application.isMobilePlatform)
-                deviceMaxFps = 120;
-            else
-                deviceMaxFps = 60;
+            deviceMaxFps = 60;
 
             Wake(2.5f);
         }
@@ -105,7 +79,7 @@ namespace SortStreak
 
     public static class HapticFeedback
     {
-        private const string VibrationKey = "SortStreak.Vibration";
+        internal const string VibrationKey = "SortStreak.Vibration";
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         private static bool jniInitialized;
@@ -201,6 +175,7 @@ namespace SortStreak
     /// </summary>
     public sealed class RopeSpringSystem
     {
+        internal const float ItemMotionScale = 0.25f;
         public const int MaxColumns = 16;
         public const int SegmentCount = 10;
 
@@ -264,8 +239,8 @@ namespace SortStreak
         public void SetPull(int col, Vector2 dragDelta, float cutDepth01)
         {
             if ((uint)col >= MaxColumns) return;
-            float targetX = Mathf.Clamp(dragDelta.x * 0.24f, -MaxPullOffset, MaxPullOffset);
-            float targetY = Mathf.Clamp(dragDelta.y * 0.06f, -3.5f, 5.5f);
+            float targetX = Mathf.Clamp(dragDelta.x * 0.24f, -MaxPullOffset, MaxPullOffset) * ItemMotionScale;
+            float targetY = Mathf.Clamp(dragDelta.y * 0.06f, -3.5f, 5.5f) * ItemMotionScale;
             ref ColumnSpring s = ref springs[col];
             s.pulling = true;
             s.pullTarget = targetX;
@@ -300,7 +275,7 @@ namespace SortStreak
         {
             if ((uint)col >= MaxColumns) return;
             ref ColumnSpring s = ref springs[col];
-            float weight = Mathf.Clamp(0.85f + flowerCountWeight * 0.12f, 0.85f, 1.35f);
+            float weight = Mathf.Clamp(0.85f + flowerCountWeight * 0.12f, 0.85f, 1.35f) * ItemMotionScale;
             float dir = Mathf.Abs(horizontalDirection) < 0.01f ? 0.35f : Mathf.Sign(horizontalDirection);
             s.velocity = Mathf.Clamp(s.velocity + dir * 112f * weight, -210f, 210f);
             s.verticalVelocity += 52f * weight;

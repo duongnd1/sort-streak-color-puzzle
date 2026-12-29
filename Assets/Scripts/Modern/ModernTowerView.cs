@@ -284,7 +284,6 @@ namespace SortStreak.Modern
         private Rect _lastSafeArea;
         private Vector2 _lastScreenSize;
         private Image _playBtnImg;
-        private Sprite _slicedBlueBtnSp;
         private TMP_Text _playBtnText;
 
         // Reward Tooltip & Toast
@@ -1263,7 +1262,7 @@ namespace SortStreak.Modern
 
             yield return new WaitForSecondsRealtime(1.15f);
 
-            AudioService.Instance.PlaySfx("coin_fly");
+            PlayChestCoins(receipt.RewardId, receipt.Reward.Coins);
             if (receipt.Reward.Hint > 0 || receipt.Reward.Undo > 0)
                 AudioService.Instance.PlaySfx("prop_reward_arrive");
 
@@ -1323,6 +1322,12 @@ namespace SortStreak.Modern
             onFinished?.Invoke();
         }
 
+        private void PlayChestCoins(string rewardId, int amount)
+        {
+            var floor = _floors.Find(f => f.Tier.Id == rewardId);
+            GetComponent<ModernCoinFlights>()?.Play(amount, floor?.ChestHitRt);
+        }
+
         private void HandleChestTapped(string rewardId)
         {
             if (_busyAnimating || _state == null) return;
@@ -1338,7 +1343,7 @@ namespace SortStreak.Modern
                     if (_floors[i].Tier.Id == rewardId) { tappedFloor = _floors[i]; break; }
                 }
                 ShowChestRewardTooltip(tappedFloor, tier);
-                AudioService.Instance.PlaySfx("btn_click");
+                AudioService.Instance.PlaySfx("button_click");
                 return;
             }
 
@@ -1348,7 +1353,7 @@ namespace SortStreak.Modern
                 _state.MarkClaimed(rewardId);
                 TriggerChestOpen(rewardId);
                 PlayBirdAnim("happy_fly", false, "idle_fly");
-                AudioService.Instance.PlaySfx("coin_fly");
+                PlayChestCoins(rewardId, tier.Coins);
                 if (tier.Hint > 0 || tier.Undo > 0) AudioService.Instance.PlaySfx("prop_reward_arrive");
                 ShowToast($"+{tier.Coins} Coins" +
                     (tier.Hint > 0 ? $"  +{tier.Hint} Hint" : "") +
@@ -1739,39 +1744,9 @@ namespace SortStreak.Modern
             sg.Update(0f);
         }
 
-        private void ApplyBluePrimaryPillSprite(Image img)
+        private static void ApplyBluePrimaryPillSprite(Image img)
         {
-            if (img == null) return;
-            if (_slicedBlueBtnSp == null)
-            {
-                var baseSp = GodotThemeCatalog.GetGodotSprite("common_btn_bg_secondary");
-                if (baseSp != null && baseSp.texture != null)
-                {
-                    var tex = baseSp.texture;
-                    float bx = tex.width * 0.42f;
-                    float by = tex.height * 0.42f;
-                    _slicedBlueBtnSp = Sprite.Create(
-                        tex,
-                        new Rect(0f, 0f, tex.width, tex.height),
-                        new Vector2(0.5f, 0.5f),
-                        100f,
-                        0u,
-                        SpriteMeshType.FullRect,
-                        new Vector4(bx, by, bx, by));
-                }
-            }
-            if (_slicedBlueBtnSp != null)
-            {
-                img.sprite = _slicedBlueBtnSp;
-                img.type = Image.Type.Sliced;
-                img.fillCenter = true;
-                img.pixelsPerUnitMultiplier = _slicedBlueBtnSp.rect.height / 146f;
-                img.color = Color.white;
-            }
-            else
-            {
-                img.color = new Color(0.10f, 0.56f, 0.98f, 1f);
-            }
+            PlayButtonStyle.Apply(img, PlayButtonStyle.Tone.Blue, img.rectTransform.sizeDelta.y);
         }
 
         private static void ApplyBlueButtonTextStyle(TMP_Text tmp)

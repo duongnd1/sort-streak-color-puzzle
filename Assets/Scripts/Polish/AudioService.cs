@@ -7,12 +7,14 @@ namespace SortStreak.Polish
     /// <summary>
     /// 1:1 port of Godot audio_manager.gd:
     /// - 12-slot SFX AudioSource pool with priority stealing, max_concurrent, and cooldown_msec.
-    /// - All 105 Godot SFX IDs mapped to AudioClips in Assets/GameArt/Audio via PolishMaterialRegistry.
+    /// - SFX IDs mapped to AudioClips via PolishMaterialRegistry.
     /// - 2-channel BGM crossfader (bgm1, bgm2, bgm3) with 0.3s fade and playlist cycling.
     /// </summary>
     public sealed class AudioService : MonoBehaviour
     {
         public const int SfxPoolSize = 12;
+        private const float SfxGain = 0.82f;
+        internal const float MusicGain = 0.75f;
         public const float DefaultMusicFadeSec = 0.3f;
 
         private struct SfxRule
@@ -97,6 +99,15 @@ namespace SortStreak.Polish
             { "level_complete", new SfxRule("game_completed", 100, 1, 0) },
             { "level_complete_simple", new SfxRule("level_complete_simple", 100, 1, 0) },
             { "level_complete_rich", new SfxRule("level_complete_rich", 100, 1, 0) },
+            { "level_complete_spirited_1", new SfxRule("level_complete_spirited_1", 100, 1, 0) },
+            { "level_complete_spirited_2", new SfxRule("level_complete_spirited_2", 100, 1, 0) },
+            { "level_complete_spirited_3", new SfxRule("level_complete_spirited_3", 100, 1, 0) },
+            { "finish_cart_appear_hard", new SfxRule("finish_cart_appear_hard", 80, 1, 0) },
+            { "record_break_praise", new SfxRule("record_break_praise", 100, 1, 0) },
+            { "last_pot_full_bloom", new SfxRule("last_pot_full_bloom", 100, 1, 0) },
+            { "daily_first_win_praise_v2", new SfxRule("daily_first_win_praise_v2", 100, 1, 0) },
+            { "daily_win_checkin_appear", new SfxRule("daily_win_checkin_appear", 80, 1, 0) },
+            { "daily_win_checkin_chest_open", new SfxRule("daily_win_checkin_chest_open", 100, 1, 0) },
             { "special_challenge_chest_open", new SfxRule("special_challenge_chest_open", 100, 1, 0) },
             { "special_challenge_chest_fly", new SfxRule("special_challenge_chest_fly", 100, 1, 0) },
             { "bonus_pig_fly", new SfxRule("special_challenge_chest_fly", 100, 1, 0) },
@@ -117,6 +128,15 @@ namespace SortStreak.Polish
             { "finish_data_streak", new SfxRule("finish_data_streak", 100, 1, 0) },
             { "streak_celebration", new SfxRule("finish_data_streak", 100, 1, 0) },
             { "juice_pick", new SfxRule("juice_pick", 20, 4, 0) },
+            { "pick_light_1_2", new SfxRule("pick_light_1_2", 40, 2, 0) },
+            { "pick_medium_3_4", new SfxRule("pick_medium_3_4", 40, 2, 0) },
+            { "pick_heavy_5_plus", new SfxRule("pick_heavy_5_plus", 40, 2, 0) },
+            { "drop_light_1_2", new SfxRule("drop_light_1_2", 40, 2, 0) },
+            { "drop_medium_3_4", new SfxRule("drop_medium_3_4", 40, 2, 0) },
+            { "drop_heavy_5_plus", new SfxRule("drop_heavy_5_plus", 40, 2, 0) },
+            { "supply_pot_refill", new SfxRule("juice_move", 20, 1, 100) },
+            { "frozen_pot_thaw", new SfxRule("frozen_pot_thaw", 70, 1, 150) },
+            { "mystery_material_ice_reveal", new SfxRule("mystery_material_ice_reveal", 60, 1, 80) },
             { "juice_move", new SfxRule("juice_move", 20, 4, 0) },
             { "juice_merge_set1", new SfxRule("juice_merge_set1", 20, 4, 0) },
             { "juice_merge_set2", new SfxRule("juice_merge_set2", 20, 4, 0) },
@@ -179,7 +199,7 @@ namespace SortStreak.Polish
         public bool SfxEnabled { get; set; } = true;
         public bool MusicEnabled { get; set; } = true;
         public float SfxVolume { get; set; } = 1.0f;
-        public float MusicVolume { get; set; } = 0.65f;
+        public float MusicVolume { get; set; } = 0.65f * MusicGain;
 
         private void Awake()
         {
@@ -190,6 +210,20 @@ namespace SortStreak.Polish
             }
             _instance = this;
             InitializePool();
+        }
+
+        internal static AudioSource CreateSfxSource(Transform parent, string sourceName)
+        {
+            // Keep the high-frequency rolloff off the music channels on the parent.
+            var channel = new GameObject(sourceName);
+            channel.transform.SetParent(parent, false);
+            var source = channel.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.volume = SfxGain;
+            var filter = channel.AddComponent<AudioLowPassFilter>();
+            filter.cutoffFrequency = 6000f;
+            filter.lowpassResonanceQ = 1f;
+            return source;
         }
 
         private void InitializePool()
@@ -213,10 +247,7 @@ namespace SortStreak.Polish
 
             for (int i = 0; i < SfxPoolSize; i++)
             {
-                var src = gameObject.AddComponent<AudioSource>();
-                src.playOnAwake = false;
-                src.loop = false;
-                _sfxSources[i] = src;
+                _sfxSources[i] = CreateSfxSource(transform, $"SFX {i}");
                 _slotIds[i] = "";
             }
         }
@@ -347,7 +378,9 @@ namespace SortStreak.Polish
             var clip = reg.GetAudio(rule.FileStem);
             if (clip == null) return false;
 
-            // Count concurrent active slots of same sfxId and find free / stealable slot
+            // Share one voice slot and limit overlapping ticks on long rank jumps.
+            bool praise = IsPraiseVoice(sfxId);
+            bool overtake = sfxId.StartsWith("rank_over_item_", StringComparison.Ordinal);
             int sameCount = 0;
             int oldestSameSlot = -1;
             long oldestSameTime = long.MaxValue;
@@ -366,7 +399,9 @@ namespace SortStreak.Polish
                     continue;
                 }
 
-                if (string.Equals(_slotIds[i], sfxId, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(_slotIds[i], sfxId, StringComparison.OrdinalIgnoreCase) ||
+                    (praise && IsPraiseVoice(_slotIds[i])) ||
+                    (overtake && _slotIds[i].StartsWith("rank_over_item_", StringComparison.Ordinal)))
                 {
                     sameCount++;
                     if (_slotStartMs[i] < oldestSameTime)
@@ -385,7 +420,7 @@ namespace SortStreak.Polish
             }
 
             int chosenSlot;
-            if (sameCount >= rule.MaxConcurrent)
+            if (sameCount >= (overtake ? 3 : rule.MaxConcurrent))
             {
                 chosenSlot = oldestSameSlot;
             }
@@ -408,7 +443,7 @@ namespace SortStreak.Polish
             chosen.Stop();
             chosen.clip = clip;
             chosen.pitch = Mathf.Clamp(pitch, 0.5f, 2.0f);
-            chosen.volume = Mathf.Clamp01(SfxVolume * volumeScale);
+            chosen.volume = Mathf.Clamp01(SfxVolume * volumeScale) * SfxGain;
             chosen.Play();
 
             _slotIds[chosenSlot] = sfxId;
@@ -418,10 +453,35 @@ namespace SortStreak.Polish
             return true;
         }
 
-        public void PlayComboSfx(int comboLevel)
+        private static bool IsPraiseVoice(string id) =>
+            !string.IsNullOrEmpty(id) && (
+                (id.StartsWith("combo_", StringComparison.OrdinalIgnoreCase) &&
+                 !id.StartsWith("combo_set1_", StringComparison.OrdinalIgnoreCase)) ||
+                id.StartsWith("first_link_", StringComparison.Ordinal) || id == "smart_move" ||
+                id == "last_pot_full_bloom" || id == "record_break_praise" || id == "daily_first_win_praise_v2");
+
+        internal static string FruitSound(int count, bool pick)
+        {
+            if (count >= 5) return pick ? "pick_heavy_5_plus" : "drop_heavy_5_plus";
+            if (count >= 3) return pick ? "pick_medium_3_4" : "drop_medium_3_4";
+            return pick ? "pick_light_1_2" : "drop_light_1_2";
+        }
+
+        internal static string WinSound(int difficulty) => difficulty >= 2 ? "level_complete_spirited_3" :
+            difficulty == 1 ? "level_complete_spirited_2" : "level_complete_spirited_1";
+
+        internal void StopSfx(string id)
+        {
+            if (_sfxSources == null) return;
+            for (int i = 0; i < _sfxSources.Length; i++)
+                if (_slotIds[i] == id) _sfxSources[i].Stop();
+        }
+
+        public void PlayComboSfx(int comboLevel, bool playVoice = true)
         {
             int clamped = Mathf.Clamp(comboLevel, 1, 8);
-            PlaySfx("combo_set1_level" + clamped);
+            PlaySfx("combo_set1_level" + clamped, clamped >= 2 ? 0.45f : 1f);
+            if (!playVoice) return;
             switch (clamped)
             {
                 case 2: PlaySfx("combo_nice"); break;

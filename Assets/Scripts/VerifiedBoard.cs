@@ -36,6 +36,14 @@ namespace SortStreak
             lastDone = done;
         }
 
+        internal void Restore(int steps, int done, int count, int cupStep, int cupMs)
+        {
+            SyncProgress(steps, done);
+            streak = count;
+            lastCupStep = count > 0 ? cupStep : -1;
+            lastCupTimeMs = cupMs;
+        }
+
         internal int[] OnMove(int steps, int done, int elapsedMs)
         {
             if (steps <= lastStep || done < lastDone) return Array.Empty<int>();
@@ -167,7 +175,8 @@ namespace SortStreak
             internal SortedDictionary<int, int> ColorCollections;
         }
 
-        private readonly Stack<State> undo = new Stack<State>();
+        private readonly Stack<(State before, Board.SegmentMove move)> undo = new Stack<(State, Board.SegmentMove)>();
+        internal Board.SegmentMove LastMove => undo.Peek().move;
         private readonly Rope[] incoming;
         private readonly bool revealFinalMysteries;
         private State state;
@@ -324,7 +333,7 @@ namespace SortStreak
             if (!HasValidConfiguration() || settings == null || settings.UnlockLevel < 1 ||
                 settings.UsageLimit < 1 || settings.Cost != 0 || capacity < 1)
                 return VerifiedMoveStatus.InvalidConfig;
-            return !Won && settings.IsUnlocked(clearedLevel) && AddedRopes < settings.UsageLimit
+            return !Won && settings.IsUnlocked(clearedLevel) && AddedRopes == 0
                 ? VerifiedMoveStatus.Applied : VerifiedMoveStatus.Rejected;
         }
 
@@ -333,9 +342,17 @@ namespace SortStreak
             var result = InspectAddRope(settings, capacity, clearedLevel);
             if (result != VerifiedMoveStatus.Applied) return result;
 
-            undo.Push(state);
-            state = WithNeutralRope(state, new Rope(capacity, -1, new int[0]));
+            AddPersistentRope(capacity);
             return result;
+        }
+
+        // Older saved rounds can reference several purchased slots in later moves.
+        // Replay only the recorded slots, without granting or charging a new booster.
+        internal bool RestoreRecordedRope(int capacity)
+        {
+            if (Won || Count >= 10 || capacity < 1 || !HasValidConfiguration()) return false;
+            AddPersistentRope(capacity);
+            return true;
         }
 
         // Applies a fulfillment reported by the host after authorization. Currency handling belongs to that host.
@@ -349,14 +366,19 @@ namespace SortStreak
                 !IsClosedDeadLoop())
                 return VerifiedMoveStatus.Rejected;
 
-            // The fulfilled grant persists when Undo restores an earlier move.
+            AddPersistentRope(capacity);
+            return VerifiedMoveStatus.Applied;
+        }
+
+        // Only item moves consume an Undo step. Older positions also own the empty rope.
+        private void AddPersistentRope(int capacity)
+        {
             var grant = new Rope(capacity, -1, new int[0]);
-            State[] previous = undo.ToArray();
+            var previous = undo.ToArray();
             undo.Clear();
             for (int i = previous.Length - 1; i >= 0; i--)
-                undo.Push(WithNeutralRope(previous[i], grant));
+                undo.Push((WithNeutralRope(previous[i].before, grant), previous[i].move));
             state = WithNeutralRope(state, grant);
-            return VerifiedMoveStatus.Applied;
         }
 
         private static State WithNeutralRope(State previous, Rope rope)
@@ -787,7 +809,7 @@ namespace SortStreak
             effects.ArrivalSlots = SettledArrivals(collections);
             if (effects.ArrivalSlots.Length > 0)
                 effects.ArrivalSlot = effects.ArrivalSlots[0];
-            undo.Push(state);
+            undo.Push((state, move));
             state = next;
             return outcome;
         }
@@ -817,7 +839,7 @@ namespace SortStreak
             if (arrivals != null)
                 foreach (int slot in SettledArrivals(collections))
                     arrivals.Add(slot);
-            if (retainHistory) undo.Push(state);
+            if (retainHistory) undo.Push((state, move));
             state = next;
             return outcome;
         }
@@ -826,7 +848,7 @@ namespace SortStreak
         {
             if (!CanUndo)
                 return false;
-            state = undo.Pop();
+            state = undo.Pop().before;
             return true;
         }
 
@@ -941,6 +963,53 @@ namespace SortStreak
         {
             if (legal > 0) return VerifiedPositionStatus.Playable;
             return unsupported > 0 ? VerifiedPositionStatus.Unknown : VerifiedPositionStatus.NoLegalMove;
+        }
+
+        internal string PreviousPositionKey() =>
+            new VerifiedBoard(this) { state = undo.Peek().before }.StateKey();
+
+        internal bool IsLuckyReveal(int slot, int index)
+        {
+            if (!CanUndo || !undo.Peek().before.Ropes[slot].IsCovered(index)) return false;
+            int color = Get(slot).At(index);
+            if (color < 0) return false;
+            bool connects = false;
+            for (int other = 0; other < Count && !connects; other++)
+            {
+                var rope = Get(other);
+                if (other == slot || rope == null || rope.Count == 0) continue;
+                if (rope.At(rope.Count - 1) == color)
+                    for (int i = index; i >= 0 && Get(slot).At(i) == color; i--)
+                        if (Inspect(new Board.SegmentMove(slot, i, other)) == VerifiedMoveStatus.Applied)
+                        { connects = true; break; }
+                for (int i = 0; !connects && i < rope.Count; i++)
+                    connects = rope.At(i) == color &&
+                        Inspect(new Board.SegmentMove(other, i, slot)) == VerifiedMoveStatus.Applied;
+            }
+            if (!connects) return false;
+
+            // Explore only moves that reveal nothing. An incomplete search earns no bonus.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var board = new VerifiedBoard(this) { state = undo.Peek().before };
+            var seen = new HashSet<string> { board.StateKey() };
+            var pending = new Stack<State>();
+            pending.Push(board.state);
+            while (pending.Count > 0)
+            {
+                board.state = pending.Pop();
+                foreach (var move in board.Candidates())
+                {
+                    if (clock.ElapsedMilliseconds >= 5) return false;
+                    if (board.Plan(move, null, out var next, out _, out int revealed, out _) != VerifiedMoveStatus.Applied ||
+                        revealed != 0) continue;
+                    if (next.Cups > board.Cups) return false;
+                    var child = new VerifiedBoard(board) { state = next };
+                    if (!seen.Add(child.StateKey())) continue;
+                    if (seen.Count > 300) return false;
+                    pending.Push(next);
+                }
+            }
+            return true;
         }
 
         public string StateKey()

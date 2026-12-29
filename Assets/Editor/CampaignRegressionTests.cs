@@ -97,7 +97,7 @@ namespace SortStreak
             var e = new RewardEconomy(k=>data.TryGetValue(k,out var v)?v:0,(k,v)=>data[k]=v,()=>{});
             data[RewardEconomy.HintStock]=RewardEconomy.InitialHints;
             data[RewardEconomy.Wallet]=400;
-            for (int count=2;count>=0;count--)
+            for (int count=RewardEconomy.InitialHints-1;count>=0;count--)
                 Require(e.ChargeHint() && e.Hints==count && e.Balance==400,"Hint stock first");
             Require(e.ChargeHint() && e.Balance==0 && e.Hints==0,"Exact hint price");
             data[RewardEconomy.Wallet]=399;
@@ -111,7 +111,8 @@ namespace SortStreak
             Require(e.Purchase(1,0,false,grant) && grants==1 && e.Balance==0 && e.Purchased(1)==1,"Exact price");
             data[RewardEconomy.Wallet] = 1200;
             Require(!e.Purchase(1,0,false,grant) && grants==1 && e.Balance==1200,"Duplicate confirmation");
-            Require(e.Purchase(1,1,false,grant) && e.Balance==0 && grants==2,"Second price");
+            Require(!e.Purchase(1,1,false,grant) && e.Balance==1200 && grants==1,"One rope per level");
+            Require(e.Purchase(3,0,false,grant) && e.Balance==0 && grants==2,"Another level can add a rope");
             var start = new DateTime(2026,12,29);
             for (int i=0;i<7;i++)
             {
@@ -119,6 +120,7 @@ namespace SortStreak
                 Require(e.Claim(date) && !e.Claim(date) && !e.Claim(date.AddDays(-1)), "Daily day "+i);
             }
             Require(e.Day==0 && e.Vouchers==1 && e.Balance==370,"7-day cycle");
+            Require(!e.Purchase(1,1,true,grant) && e.Vouchers==1 && grants==2,"An owned rope cannot spend a voucher");
             Require(e.Purchase(2,0,true,grant) && e.Balance==370 && e.Vouchers==0 &&
                 !e.Purchase(2,1,true,grant),"Voucher");
             int worlds=0,chapters=0;
@@ -147,7 +149,7 @@ namespace SortStreak
             var type=typeof(GameScreen);
             void Call(string name,params object[] args) => type.GetMethod(name,flags).Invoke(screen,args);
             type.GetField("economy",flags).SetValue(screen,e);
-            Call("LoadMainExpansion",0);
+            Call("LoadMainExpansion",RewardEconomy.RopeUnlockLevel-1);
             var board=(VerifiedBoard)type.GetField("verifiedPreview",flags).GetValue(screen);
             Call("OpenRibbonOffer");
             Call("LeaveOverlay");
@@ -159,14 +161,11 @@ namespace SortStreak
             Require(e.Balance==1200 && board.AddedRopes==1,"First purchase");
             type.GetField("verifiedFlightEnd",flags).SetValue(screen,0f);
             Call("UndoVerifiedMove");
-            Call("ApplyOwnedRibbon");
-            Require(board.AddedRopes==1 && e.Balance==1200,"Free reapply after Undo");
+            Require(board.AddedRopes==1 && !board.CanUndo && e.Balance==1200,"Rope purchase is not an Undo step");
             Call("RestartCurrentVerifiedLevel");
-            Call("ApplyOwnedRibbon");
             board=(VerifiedBoard)type.GetField("verifiedPreview",flags).GetValue(screen);
             Require(board.AddedRopes==1 && e.Balance==1200,"Retained after restart");
-            Call("LoadMainExpansion",1);
-            Call("ApplyOwnedRibbon");
+            Call("LoadMainExpansion",RewardEconomy.RopeUnlockLevel);
             board=(VerifiedBoard)type.GetField("verifiedPreview",flags).GetValue(screen);
             Require(board.AddedRopes==0 && e.Balance==1200,"Other level");
             Debug.Log("[Economy] Play Mode PASS cancel, first purchase, Undo, Restart, level isolation");
@@ -301,15 +300,18 @@ namespace SortStreak
                         Require(board.Undo() && board.StateKey() == initial, "Deviation undo");
                         break;
                     }
-                    Require(board.Execute(level.guide[0].Move) == VerifiedMoveStatus.Applied, "Pre-booster");
-                    if (!board.Won)
+                    var boosted = VerifiedBoard.FromSnapshot(board.ExportSnapshot());
+                    Require(boosted.Execute(level.guide[0].Move) == VerifiedMoveStatus.Applied, "Pre-booster");
+                    if (!boosted.Won)
                     {
-                        string prior = board.StateKey();
                         var settings = new VerifiedBoard.AddRopeSettings { UnlockLevel=1, UsageLimit=1 };
-                        Require(board.AddRope(settings,5,1) == VerifiedMoveStatus.Applied &&
-                            board.AddedRopes == 1 && board.Undo() && board.StateKey() == prior, "Booster undo " + level.id);
+                        var expected = VerifiedBoard.FromSnapshot(board.ExportSnapshot());
+                        Require(expected.AddRope(settings,5,1) == VerifiedMoveStatus.Applied && !expected.CanUndo,
+                            "Empty rope alone cannot be undone " + level.id);
+                        Require(boosted.AddRope(settings,5,1) == VerifiedMoveStatus.Applied &&
+                            boosted.Moves == 1 && boosted.Undo() && boosted.StateKey() == expected.StateKey() &&
+                            !boosted.CanUndo, "Undo item move retains extra rope " + level.id);
                     }
-                    Require(board.Undo() && board.StateKey() == initial, "Retain history " + level.id);
                     foreach (var g in level.guide)
                     {
                         object[] args = { null };

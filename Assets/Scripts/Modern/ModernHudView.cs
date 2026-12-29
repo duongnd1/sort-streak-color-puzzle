@@ -50,7 +50,10 @@ namespace SortStreak.Modern
         private Image _flameIconImg;
         private Image _coinPillImg;
         private Image _coinIconImg;
+        internal (Image icon, TMP_Text label) CoinTarget => (_coinIconImg, _coinsText);
+        internal RectTransform QuotaCounter => _quotaText.rectTransform;
         private Image _iqBadgeImg;
+        private RectTransform _iqScaleRow, _iqGauge;
         internal const float ShelfBottom = 478f;
         private Image _quotaFill;
         private float _displayedQuotaFill = 0.25f;
@@ -93,7 +96,6 @@ namespace SortStreak.Modern
         private Vector2 _rankIconBasePos = new Vector2(-42f, 0f);
 
         private TMP_Text _levelTitle;
-        private TMP_Text _restartLabel;
         private TMP_Text _streakText;
         private RectTransform _streakRow;
         private TMP_Text _coinsText;
@@ -102,8 +104,8 @@ namespace SortStreak.Modern
         private CanvasGroup _toastGroup;
 
         private Material _progressBlingMat;
-        private Image _undoRipple;
-        private Image _undoRipple2;
+        private BoosterGuide _undoGuide;
+        private BoosterGuide _ropeGuide;
         private Material _undoRippleMat;
         private Material _disabledGrayMat;
         private float _targetQuotaFill;
@@ -142,7 +144,55 @@ namespace SortStreak.Modern
 
         private float _blingAngle;
         private float _rippleTime;
-        private bool _showUndoGuide;
+        private sealed class BoosterGuide
+        {
+            private readonly Image _icon;
+            private readonly Image _ring;
+            private readonly Image _echo;
+            public bool Active { get; private set; }
+
+            public BoosterGuide(Transform parent, Image icon, Sprite sprite, Material material)
+            {
+                _icon = icon;
+                _ring = CreateRing("BoosterRipple");
+                _echo = CreateRing("BoosterRippleEcho");
+
+                Image CreateRing(string name)
+                {
+                    var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+                    go.transform.SetParent(parent, false);
+                    go.transform.SetAsFirstSibling();
+                    var ring = go.GetComponent<Image>();
+                    ring.rectTransform.sizeDelta = new Vector2(226f, 226f);
+                    ring.raycastTarget = false;
+                    ring.sprite = sprite;
+                    ring.material = material;
+                    ring.color = Color.clear;
+                    go.SetActive(false);
+                    return ring;
+                }
+            }
+
+            public void SetActive(bool active)
+            {
+                if (Active == active) return;
+                Active = active;
+                _ring.gameObject.SetActive(active);
+                _echo.gameObject.SetActive(active);
+                if (active) return;
+                _icon.rectTransform.localScale = Vector3.one;
+                _icon.rectTransform.localRotation = Quaternion.identity;
+            }
+
+            public void Animate(float time, float scale, Quaternion rotation)
+            {
+                if (!Active) return;
+                ApplyUndoRing(_ring, time - 0.18f, 1f);
+                ApplyUndoRing(_echo, time - 0.44f, 0.65f);
+                _icon.rectTransform.localScale = Vector3.one * scale;
+                _icon.rectTransform.localRotation = rotation;
+            }
+        }
         private float _toastTimer;
         private bool _lastCanUndo = true;
         private bool _lastCanAddRope = true;
@@ -153,6 +203,8 @@ namespace SortStreak.Modern
         private static readonly Color InkWarmStreak = new Color32(223, 78, 66, 255);
         private static readonly Color HeaderInk = new Color32(23, 34, 48, 255);
 
+        private CanvasGroup _hudInput;
+
         public void Build(Transform canvasParent)
         {
             if (_root != null) return;
@@ -161,6 +213,7 @@ namespace SortStreak.Modern
             var rootGo = new GameObject("ModernHudView", typeof(RectTransform));
             rootGo.transform.SetParent(canvasParent, false);
             _root = rootGo.GetComponent<RectTransform>();
+            _hudInput = rootGo.AddComponent<CanvasGroup>();
             Stretch(_root);
 
             var disSh = reg != null ? reg.GetShader("SortStreak/DisabledGray") : Shader.Find("SortStreak/DisabledGray");
@@ -182,6 +235,11 @@ namespace SortStreak.Modern
             homeRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnHomeClicked?.Invoke());
             homeRt.gameObject.AddComponent<CommonButtonMotion>();
 
+            var restartRt = CreateAlignedPanel("BtnRestart", topBar, homeRt.anchorMin, homeRt.pivot,
+                homeRt.anchoredPosition + Vector2.right * (homeRt.sizeDelta.x + 14f), homeRt.sizeDelta, out _restartIcon);
+            restartRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnRestartClicked?.Invoke());
+            restartRt.gameObject.AddComponent<CommonButtonMotion>();
+
             // Settings gear hidden on gameplay HUD per UX request (Settings remains accessible from Home)
             var setRt = CreateAlignedPanel("BtnSettings", topBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(162f, -38f), new Vector2(78f, 78f), out _settingsImg);
             setRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnSettingsClicked?.Invoke());
@@ -189,14 +247,14 @@ namespace SortStreak.Modern
             setRt.gameObject.SetActive(false);
 
 #if UNITY_EDITOR || SORTSTREAK_QA_TEST
-            // QA Test Mode compact buttons tucked cleanly beside Back button (compiled ONLY in Editor & TEST APK!)
-            var qaWinRt = CreateAlignedPanel("BtnQaAutoWin", topBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(160f, 0f), new Vector2(118f, 48f), out var qaWinImg);
+            // Keep QA controls below the navigation row and clear of the level title.
+            var qaWinRt = CreateAlignedPanel("BtnQaAutoWin", topBar, homeRt.anchorMin, homeRt.pivot, new Vector2(40f, -126f), new Vector2(116f, 48f), out var qaWinImg);
             qaWinImg.color = new Color32(46, 176, 68, 240);
             qaWinRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnQaAutoWinClicked?.Invoke());
             qaWinRt.gameObject.AddComponent<CommonButtonMotion>();
             CreateTmp("QaWinLabel", qaWinRt, Vector2.zero, new Vector2(110f, 42f), "WIN", 26, TextAlignmentOptions.Center, Color.white, true);
 
-            var qaLvRt = CreateAlignedPanel("BtnQaLevelPick", topBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(160f, -56f), new Vector2(118f, 48f), out var qaLvImg);
+            var qaLvRt = CreateAlignedPanel("BtnQaLevelPick", topBar, restartRt.anchorMin, restartRt.pivot, new Vector2(170f, -126f), new Vector2(116f, 48f), out var qaLvImg);
             qaLvImg.color = new Color32(36, 134, 224, 240);
             qaLvRt.gameObject.AddComponent<Button>().onClick.AddListener(() => OnQaPickerClicked?.Invoke());
             qaLvRt.gameObject.AddComponent<CommonButtonMotion>();
@@ -279,6 +337,7 @@ namespace SortStreak.Modern
             }
 
             var iqScaleRow = CreateRect("IqScaleRow", trayRt, topCenter, topCenter, new Vector2(-260f, 4f), new Vector2(260f, 60f));
+            _iqScaleRow = iqScaleRow;
             const float halfWidth = 205f;
             const float endLabel = halfWidth - 17f;
             const float division = halfWidth / 3f;
@@ -290,6 +349,7 @@ namespace SortStreak.Modern
 
             var gauge = CreateRect("IqTroughFrame", trayRt, topCenter, topCenter,
                 new Vector2(-halfWidth, -10f - IqFrameHeight), new Vector2(halfWidth, -10f));
+            _iqGauge = gauge;
             var frame = GodotThemeCatalog.LoadResourceTexture("FruitSwipeArt/Sprites/UI/iq_bar_empty");
             if (frame != null)
             {
@@ -340,7 +400,7 @@ namespace SortStreak.Modern
             hlg.childAlignment = TextAnchor.LowerCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
             // Rank Collect Bar tucked cleanly into open sky pocket BELOW CoinPill (-118) and ABOVE QuotaTray right wing (-224)
@@ -389,8 +449,7 @@ namespace SortStreak.Modern
             _dockRootRt = dockRoot;
             BuildNoMovesPanel(dockRoot);
 
-            // 4 Centered glossy gold-rimmed round booster buttons cleanly balanced in the dock zone (no text labels beneath!)
-            float[] btnXs = { -339f, -113f, 113f, 339f };
+            float[] btnXs = { -226f, 0f, 226f };
             float btnY = UiViewportMetrics.BoosterCenter;
 
             // 1. Undo button + dual-ring UndoGuideRipple
@@ -400,31 +459,7 @@ namespace SortStreak.Modern
             var ripSh = reg != null ? reg.GetShader("SortStreak/UndoGuideRipple") : Shader.Find("SortStreak/UndoGuideRipple");
             if (ripSh != null) _undoRippleMat = new Material(ripSh);
 
-            var ripGo = new GameObject("UndoGuideRipple", typeof(RectTransform), typeof(Image));
-            ripGo.transform.SetParent(undoGo.transform, false);
-            ripGo.transform.SetAsFirstSibling();
-            var ripRt = ripGo.GetComponent<RectTransform>();
-            ripRt.anchorMin = new Vector2(0.5f, 0.5f);
-            ripRt.anchorMax = new Vector2(0.5f, 0.5f);
-            ripRt.sizeDelta = new Vector2(226f, 226f);
-            _undoRipple = ripGo.GetComponent<Image>();
-            _undoRipple.raycastTarget = false;
-            _undoRipple.sprite = ringSp;
-            if (_undoRippleMat != null) _undoRipple.material = _undoRippleMat;
-            ripGo.SetActive(false);
-
-            var ripGo2 = new GameObject("UndoGuideRippleEcho", typeof(RectTransform), typeof(Image));
-            ripGo2.transform.SetParent(undoGo.transform, false);
-            ripGo2.transform.SetAsFirstSibling();
-            var ripRt2 = ripGo2.GetComponent<RectTransform>();
-            ripRt2.anchorMin = new Vector2(0.5f, 0.5f);
-            ripRt2.anchorMax = new Vector2(0.5f, 0.5f);
-            ripRt2.sizeDelta = new Vector2(226f, 226f);
-            _undoRipple2 = ripGo2.GetComponent<Image>();
-            _undoRipple2.raycastTarget = false;
-            _undoRipple2.sprite = ringSp;
-            if (_undoRippleMat != null) _undoRipple2.material = _undoRippleMat;
-            ripGo2.SetActive(false);
+            _undoGuide = new BoosterGuide(undoGo.transform, _undoIcon, ringSp, _undoRippleMat);
 
             // 2. Hint button
             var hintGo = CreateBoosterButton("BtnHint", dockRoot, new Vector2(btnXs[1], btnY), "Hint", () => OnHintClicked?.Invoke(), out _hintBtn, out _hintBadge, out _hintIcon, out _hintBadgeBg);
@@ -433,17 +468,7 @@ namespace SortStreak.Modern
             // 3. Add Rope button
             var ropeGo = CreateBoosterButton("BtnAddRope", dockRoot, new Vector2(btnXs[2], btnY), "+Rope", () => OnAddRopeClicked?.Invoke(), out _addRopeBtn, out _addRopeBadge, out _addRopeIcon, out _addRopeBadgeBg);
             _addRopePill = CreateBoosterCoinBadge(ropeGo.transform, RewardEconomy.RopePrice);
-
-            // 4. Restart button (no count badge - matching reference Image 2!)
-            CreateBoosterButton("BtnRestart", dockRoot, new Vector2(btnXs[3], btnY), "Reset", () => OnRestartClicked?.Invoke(), out _, out _restartLabel, out _restartIcon, out var resetBadgeBg);
-            resetBadgeBg.sprite = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/btn_pill_orange");
-            resetBadgeBg.preserveAspect = false;
-            resetBadgeBg.rectTransform.anchoredPosition = new Vector2(-26f, 20f);
-            resetBadgeBg.rectTransform.sizeDelta = new Vector2(184f, 78f);
-            resetBadgeBg.raycastTarget = true;
-            _restartLabel.rectTransform.sizeDelta = new Vector2(164f, 60f);
-            _restartLabel.fontSize = 37f;
-            _restartLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            _ropeGuide = new BoosterGuide(ropeGo.transform, _addRopeIcon, ringSp, _undoRippleMat);
 
             ApplyTheme(_theme);
             ApplySafeAreaLayout(true);
@@ -473,8 +498,6 @@ namespace SortStreak.Modern
 
         private void SyncNoMovesPanel(bool dead)
         {
-            _hintBtn.interactable = !dead;
-            _hintIcon.material = dead ? _disabledGrayMat : null;
             if (dead)
             {
                 if (!_noMovesPanel.gameObject.activeSelf)
@@ -669,9 +692,11 @@ namespace SortStreak.Modern
             int collected = Mathf.Clamp(snap.CupsCollected, 0, Mathf.Min(goal, displayLimit));
             _quotaText.text = $"{collected}/{goal}";
 
-            float iqRatio = Mathf.Clamp01((snap.IqScore - 40f) / 140f);
-            float cupRatio = (float)collected / goal;
-            _targetQuotaFill = Mathf.Clamp01(Mathf.Lerp(Mathf.Max(0.16f, iqRatio * 0.45f), 1.0f, cupRatio));
+            bool showIq = snap.IqScore >= IqRound.StartScore;
+            _iqScaleRow.gameObject.SetActive(showIq);
+            _iqGauge.gameObject.SetActive(showIq);
+            // Each divider spans a third of the bar, but the last band is only 40 points.
+            _targetQuotaFill = showIq ? IqRound.Fill(snap.IqScore) : 0f;
             if (snap.Moves == 0 || _targetQuotaFill < _displayedQuotaFill)
             {
                 _displayedQuotaFill = _targetQuotaFill;
@@ -684,6 +709,7 @@ namespace SortStreak.Modern
         public void Sync(BoardViewSnapshot snap, int displayLimit = int.MaxValue)
         {
             if (_root == null || snap == null) return;
+            _hudInput.blocksRaycasts = !snap.IsWon;
             ApplySafeAreaLayout();
             SyncTutorialIntro(snap);
 
@@ -692,8 +718,8 @@ namespace SortStreak.Modern
             _levelTitle.rectTransform.anchoredPosition = new Vector2(0f, snap.ShowFruitTreeStreak ? -8f : -25f);
             if (snap.ShowFruitTreeStreak)
                 _streakText.text = GodotLocalization.TrFmt("RANK_OPPONENT_STREAK", snap.WinStreak);
-            _coinsText.text = snap.Coins.ToString();
-            _restartLabel.text = GodotLocalization.IsVietnamese ? "Chơi lại" : "Restart";
+            var flights = GetComponent<ModernCoinFlights>();
+            _coinsText.text = (flights != null ? flights.DisplayBalance(snap.Coins) : snap.Coins).ToString();
 
             SyncQuota(snap, displayLimit);
 
@@ -713,35 +739,39 @@ namespace SortStreak.Modern
             int hintAdGrant = adCfg != null ? adCfg.hint_ad_grant : 3;
             int ropeAdGrant = adCfg != null ? adCfg.rope_ad_grant : 1;
 
-            SyncBoosterBadge(_undoBadgeBg, _undoBadge, _undoPill, snap.UndoCount, RewardEconomy.UndoPrice, snap.Coins, undoAdGrant);
-            SyncBoosterBadge(_hintBadgeBg, _hintBadge, _hintPill, snap.HintCount, RewardEconomy.HintPrice, snap.Coins, hintAdGrant);
-            SyncBoosterBadge(_addRopeBadgeBg, _addRopeBadge, _addRopePill, snap.AddRopeCount, RewardEconomy.RopePrice, snap.Coins, ropeAdGrant);
+            SyncBoosterBadge(_undoBadgeBg, _undoBadge, _undoPill, snap.UndoCount, RewardEconomy.UndoPrice, snap.Coins,
+                undoAdGrant, snap.UndoLocked ? RewardEconomy.UndoUnlockLevel : 0);
+            SyncBoosterBadge(_hintBadgeBg, _hintBadge, _hintPill, snap.HintCount, RewardEconomy.HintPrice, snap.Coins,
+                hintAdGrant, snap.HintLocked ? RewardEconomy.HintUnlockLevel : 0, snap.GuidedBooster == BoosterLesson.Hint);
+            if (snap.CanAddRope || snap.RopeLocked || snap.AddRopeCount > 0)
+                SyncBoosterBadge(_addRopeBadgeBg, _addRopeBadge, _addRopePill, snap.AddRopeCount, RewardEconomy.RopePrice, snap.Coins,
+                    ropeAdGrant, snap.RopeLocked ? RewardEconomy.RopeUnlockLevel : 0, snap.GuidedBooster == BoosterLesson.AddRope);
+            else
+            {
+                _addRopeBadgeBg.gameObject.SetActive(false);
+                _addRopePill.Root.SetActive(false);
+            }
 
             bool stateChanged = _lastCanUndo != snap.CanUndo || _lastCanAddRope != snap.CanAddRope;
             _lastCanUndo = snap.CanUndo;
             _lastCanAddRope = snap.CanAddRope;
             if (stateChanged) RefreshBoosterSprites();
 
-            if (_undoBtn != null) _undoBtn.interactable = snap.CanUndo;
-            if (_undoIcon != null) _undoIcon.material = null;
-
-            if (_addRopeBtn != null) _addRopeBtn.interactable = snap.CanAddRope;
-            if (_addRopeIcon != null) _addRopeIcon.material = null;
+            var lesson = snap.ShowTutorialIntro ? BoosterLesson.None : snap.GuidedBooster;
+            _undoBtn.interactable = snap.CanUndo && !snap.IsTutorialLevel;
+            _hintBtn.interactable = !snap.HintLocked && !snap.IsDead &&
+                (!snap.IsTutorialLevel || lesson == BoosterLesson.Hint);
+            _addRopeBtn.interactable = snap.CanAddRope &&
+                (!snap.IsTutorialLevel || lesson == BoosterLesson.AddRope);
+            _undoIcon.material = snap.UndoLocked || snap.IsTutorialLevel ? _disabledGrayMat : null;
+            _hintIcon.material = !_hintBtn.interactable ? _disabledGrayMat : null;
+            _addRopeIcon.material = !_addRopeBtn.interactable ? _disabledGrayMat : null;
+            SyncBoosterPointer(lesson);
 
             SyncNoMovesPanel(snap.IsDead);
-            if (snap.IsTutorialLevel)
-            {
-                _undoBtn.interactable = _hintBtn.interactable = _addRopeBtn.interactable = false;
-                _undoIcon.material = _hintIcon.material = _addRopeIcon.material = _disabledGrayMat;
-            }
-            _showUndoGuide = snap.IsDead && snap.CanUndo;
-            if (_undoRipple != null) _undoRipple.gameObject.SetActive(_showUndoGuide);
-            if (_undoRipple2 != null) _undoRipple2.gameObject.SetActive(_showUndoGuide);
-            if (!_showUndoGuide && _undoIcon != null)
-            {
-                _undoIcon.rectTransform.localScale = Vector3.one;
-                _undoIcon.rectTransform.localRotation = Quaternion.identity;
-            }
+            _undoGuide.SetActive(snap.IsDead && _undoBtn.interactable);
+            _ropeGuide.SetActive(snap.IsDead && _addRopeBtn.interactable);
+            if (!_undoGuide.Active && !_ropeGuide.Active) _rippleTime = 0f;
 
             if (!snap.IsDead && !string.IsNullOrEmpty(snap.ToastMessage))
                 ShowToast(snap.ToastMessage);
@@ -751,6 +781,16 @@ namespace SortStreak.Modern
                 _tutorialText.text = snap.TutorialText;
             if (_tutorialRt != null)
                 _tutorialRt.gameObject.SetActive(_tutorialVisible && _toastTimer <= 0.05f);
+        }
+
+        internal static float BasketSlotWidth(int slotCount, float rowWidth, out float spacing)
+        {
+            // Keep the handles below the IQ bar and leave space for the landing pulse.
+            float cellWidth = rowWidth / slotCount;
+            float width = Mathf.Min(107f, cellWidth * .90f);
+            // Short rows stay centered without spreading a few baskets to opposite ends.
+            spacing = slotCount == 1 ? 0f : Mathf.Min(cellWidth - width, width * 2f / 3f);
+            return width;
         }
 
         private void SyncBasketRow(int collected, int goal, int rankGiftSlotIndex = -1, string rankIcon = "", int[] harvestedColors = null, int sunColor = -1)
@@ -766,28 +806,29 @@ namespace SortStreak.Modern
                 _basketSlots.Clear();
 
                 var hlg = _basketsRowRt.GetComponent<HorizontalLayoutGroup>();
-                hlg.spacing = slotCount >= 12 ? 5f : 8f;
-                float usableWidth = _basketsRowRt.rect.width - hlg.padding.horizontal - (slotCount - 1) * hlg.spacing;
-                float slotWidth = usableWidth / slotCount;
-                // Leave headroom for the collection pulse under the IQ bar.
-                float slotHeight = Mathf.Min(116f, slotWidth * 1.17f);
-                // Keep the ledge fixed. Allow 10 units above the handle for the 13% pulse.
+                float rowWidth = _basketsRowRt.rect.width - hlg.padding.horizontal;
+                float slotWidth = BasketSlotWidth(slotCount, rowWidth, out float spacing);
+                hlg.spacing = spacing;
+                float slotHeight = slotWidth * 1.17f;
                 float trayHeight = 10f + IqFrameHeight + 10f + slotHeight + hlg.padding.bottom + _basketsRowRt.offsetMin.y;
                 _quotaTrayRt.offsetMax = new Vector2(_quotaTrayRt.offsetMax.x, _quotaTrayRt.offsetMin.y + Mathf.Max(222f, trayHeight));
 
                 for (int i = 0; i < slotCount; i++)
                 {
-                    var bGo = new GameObject($"BasketSlot_{i}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                    var bGo = new GameObject($"BasketSlot_{i}", typeof(RectTransform), typeof(LayoutElement));
                     bGo.transform.SetParent(_basketsRowRt, false);
                     var le = bGo.GetComponent<LayoutElement>();
-                    le.flexibleWidth = 1f;
                     le.preferredHeight = slotHeight;
                     le.minHeight = 0f;
-                    le.preferredWidth = 0f;
+                    le.preferredWidth = slotWidth;
                     le.minWidth = 0f;
-                    var img = bGo.GetComponent<Image>();
+                    var art = new GameObject("Basket", typeof(RectTransform), typeof(Image), typeof(Shadow));
+                    var img = art.GetComponent<Image>();
+                    img.rectTransform.SetParent(bGo.transform, false);
                     img.rectTransform.pivot = new Vector2(0.5f, 0f);
-                    var shadow = bGo.AddComponent<Shadow>();
+                    img.rectTransform.sizeDelta = Vector2.zero;
+                    img.rectTransform.anchoredPosition = Vector2.zero;
+                    var shadow = art.GetComponent<Shadow>();
                     shadow.effectColor = new Color32(82, 55, 41, 35);
                     shadow.effectDistance = new Vector2(2f, -3f);
                     img.preserveAspect = true;
@@ -818,11 +859,13 @@ namespace SortStreak.Modern
             {
                 var img = _basketSlots[i];
                 if (img == null) continue;
+                bool sun = false, giftBox = false, flowerPot = false;
                 if (i < filledCount)
                 {
                     if (i == mappedGiftSlot && rankGiftSp != null)
                     {
                         img.sprite = rankGiftSp;
+                        giftBox = rankIcon != RankSeason.ParrotIcon;
                     }
                     else
                     {
@@ -835,7 +878,9 @@ namespace SortStreak.Modern
                         Sprite harvestedSp = null;
                         if (colorIdx >= 0)
                         {
-                            harvestedSp = (sunColor >= 0 && colorIdx == sunColor)
+                            sun = sunColor >= 0 && colorIdx == sunColor;
+                            flowerPot = !sun && _theme != BoardVisualTheme.FruitSwipeArt;
+                            harvestedSp = sun
                                 ? GodotThemeCatalog.GetSunPotSprite()
                                 : GodotThemeCatalog.GetHarvestSprite(colorIdx, _theme);
                         }
@@ -848,6 +893,13 @@ namespace SortStreak.Modern
                     img.sprite = _basketEmptySp;
                     img.color = new Color32(255, 255, 255, 205);
                 }
+                // Only the art extends past the layout slot, by its transparent padding.
+                float factor = ModernBoardView.BasketWidthFactor(sun, giftBox, flowerPot);
+                float bottom = sun ? 31f / 198f : giftBox ? 66f / 540f : flowerPot ? 21f / 184f : 0f;
+                float inset = (1f - factor) * .5f;
+                float baseY = -bottom * factor / 1.17f;
+                img.rectTransform.anchorMin = new Vector2(inset, baseY);
+                img.rectTransform.anchorMax = new Vector2(1f - inset, baseY + factor);
             }
             _lastBasketCollected = filledCount;
         }
@@ -862,7 +914,8 @@ namespace SortStreak.Modern
                 var img = _basketSlots[idx];
                 if (img != null)
                 {
-                    Vector3 wp = img.rectTransform.TransformPoint(img.rectTransform.rect.center);
+                    var slot = (RectTransform)img.rectTransform.parent;
+                    Vector3 wp = slot.TransformPoint(slot.rect.center);
                     return new Vector3(wp.x, wp.y, 0f);
                 }
             }
@@ -1110,8 +1163,7 @@ namespace SortStreak.Modern
             bool visible = clamped > 0.005f;
             _quotaFill.enabled = visible;
             if (!visible) return;
-            // Minimum width keeps left+right rounded capsule caps clean without squashing
-            float w = Mathf.Lerp(0.08f, 1.0f, clamped);
+            float w = Mathf.Max(0.04f, clamped);
             rt.anchorMin = new Vector2(0f, 0f);
             rt.anchorMax = new Vector2(w, 1f);
             rt.offsetMin = Vector2.zero;
@@ -1236,6 +1288,7 @@ namespace SortStreak.Modern
             if (_root == null || !_root.gameObject.activeInHierarchy) return;
             ApplySafeAreaLayout();
             FitTutorialIntro();
+            AnimateBoosterPointer();
             float dt = Time.unscaledDeltaTime;
 
             if (_progressBlingMat != null)
@@ -1259,37 +1312,31 @@ namespace SortStreak.Modern
             {
                 _quotaPunchTimer = Mathf.Max(0f, _quotaPunchTimer - dt);
                 float u = 1f - _quotaPunchTimer / 0.28f;
-                float s = 1f + 0.13f * Mathf.Sin(u * Mathf.PI);
+                float s = 1f + 0.08f * Mathf.Sin(u * Mathf.PI);
                 int idx = Mathf.Clamp(_lastBasketCollected - 1, 0, _basketSlots.Count - 1);
                 if (idx >= 0 && idx < _basketSlots.Count && _basketSlots[idx] != null)
-                    _basketSlots[idx].rectTransform.localScale = Vector3.one * (_quotaPunchTimer > 0f ? s : 1f);
+                    _basketSlots[idx].rectTransform.localScale = _quotaPunchTimer > 0f
+                        ? new Vector3(Mathf.Min(s, ModernBoardView.MaxBasketWidthPulse), s, 1f) : Vector3.one;
             }
 
-            // Godot undo_guide_motion.gd: 2.0s cycle (icon grow/shake +-13 deg + dual expanding ripple rings)
-            if (_showUndoGuide && _undoRipple != null)
+            // Both available recovery actions share the same two-second pulse.
+            if (_undoGuide.Active || _ropeGuide.Active)
             {
-                _rippleTime = Mathf.Repeat(_rippleTime + dt, 2.0f);
-                ApplyUndoRing(_undoRipple, _rippleTime - 0.18f, 1.0f);
-                if (_undoRipple2 != null)
-                    ApplyUndoRing(_undoRipple2, _rippleTime - 0.44f, 0.65f);
-
-                if (_undoIcon != null)
+                _rippleTime = Mathf.Repeat(_rippleTime + dt, 2f);
+                float sc = 1f;
+                float rotDeg = 0f;
+                if (_rippleTime < 0.20f)
+                    sc = Mathf.Lerp(1f, 1.24f, _rippleTime / 0.20f);
+                else if (_rippleTime < 0.48f)
                 {
-                    float sc = 1f;
-                    float rotDeg = 0f;
-                    if (_rippleTime < 0.20f)
-                        sc = Mathf.Lerp(1f, 1.24f, _rippleTime / 0.20f);
-                    else if (_rippleTime < 0.48f)
-                    {
-                        sc = 1.24f;
-                        rotDeg = Mathf.Sin(((_rippleTime - 0.20f) / 0.28f) * Mathf.PI * 2f) * 13f;
-                    }
-                    else if (_rippleTime < 0.62f)
-                        sc = Mathf.Lerp(1.24f, 1f, (_rippleTime - 0.48f) / 0.14f);
-
-                    _undoIcon.rectTransform.localScale = Vector3.one * sc;
-                    _undoIcon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, rotDeg);
+                    sc = 1.24f;
+                    rotDeg = Mathf.Sin(((_rippleTime - 0.20f) / 0.28f) * Mathf.PI * 2f) * 13f;
                 }
+                else if (_rippleTime < 0.62f)
+                    sc = Mathf.Lerp(1.24f, 1f, (_rippleTime - 0.48f) / 0.14f);
+                var rotation = Quaternion.Euler(0f, 0f, rotDeg);
+                _undoGuide.Animate(_rippleTime, sc, rotation);
+                _ropeGuide.Animate(_rippleTime, sc, rotation);
             }
 
             if (_toastTimer > 0f && _toastGroup != null)
@@ -1417,18 +1464,29 @@ namespace SortStreak.Modern
         }
 
         /// <summary>
-        /// Exact 1:1 Godot prop_btn.gd 3-state badge:
+        /// Locked boosters show their unlock level. Once unlocked:
         /// 1. stock > 0 -> circular count badge
         /// 2. stock == 0 && coins >= price -> golden coin price pill
         /// 3. stock == 0 && coins < price -> green Video AD badge (+3 / +1)
         /// </summary>
-        private void SyncBoosterBadge(Image countBg, TMP_Text countTxt, BoosterPillRefs pill, int stock, int coinPrice, int playerCoins, int adGrantAmount)
+        private void SyncBoosterBadge(Image countBg, TMP_Text countTxt, BoosterPillRefs pill, int stock,
+            int coinPrice, int playerCoins, int adGrantAmount, int lockedUntil, bool freeLesson = false)
         {
-            bool hasStock = stock > 0;
+            bool locked = lockedUntil > 0;
+            bool hasStock = !locked && !freeLesson && stock > 0;
             if (countBg != null) countBg.gameObject.SetActive(hasStock);
             if (countTxt != null && hasStock) countTxt.text = stock.ToString();
             if (pill.Root != null) pill.Root.SetActive(!hasStock);
             if (hasStock || pill.Bg == null) return;
+
+            pill.Bg.material = locked ? _disabledGrayMat : null;
+            pill.Icon.gameObject.SetActive(!locked && !freeLesson);
+            pill.Label.rectTransform.anchoredPosition = new Vector2(locked || freeLesson ? 0f : 20f, 1f);
+            if (locked)
+            {
+                pill.Label.text = $"Lv. {lockedUntil}";
+                return;
+            }
 
             if (_pillOrangeSp == null)
                 _pillOrangeSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_pill_orange")
@@ -1437,7 +1495,7 @@ namespace SortStreak.Modern
                 _pillGreenSp = GodotThemeCatalog.LoadResourceSprite(ArtPrefix + "play_pill_green")
                     ?? GodotThemeCatalog.GetGodotSprite("prop_btn_badge_bg_green");
 
-            bool affordable = playerCoins >= coinPrice;
+            bool affordable = !freeLesson && playerCoins >= coinPrice;
             if (affordable)
             {
                 if (_pillOrangeSp != null)
@@ -1464,6 +1522,11 @@ namespace SortStreak.Modern
                 else
                 {
                     pill.Bg.color = new Color(0.18f, 0.78f, 0.28f, 1f);
+                }
+                if (freeLesson)
+                {
+                    pill.Label.text = GodotLocalization.IsVietnamese ? "Miễn phí" : "FREE";
+                    return;
                 }
                 if (pill.Icon != null)
                 {

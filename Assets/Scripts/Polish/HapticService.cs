@@ -70,7 +70,36 @@ namespace SortStreak.Polish
             }
         }
 
-        public bool Enabled { get; set; } = true;
+        public bool Enabled
+        {
+            get => HapticFeedback.IsEnabled;
+            set
+            {
+                if (Enabled == value) return;
+                PlayerPrefs.SetInt(HapticFeedback.VibrationKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                if (!value) StopHaptics();
+            }
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) StopHaptics();
+        }
+
+        private void StopHaptics()
+        {
+            _busyUntilSec = 0;
+            _currentPriority = -1;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var vibrator = GetAndroidVibrator())
+                    vibrator?.Call("cancel");
+            }
+            catch (AndroidJavaException) { }
+#endif
+        }
         public ShakeStyle ActiveStyle { get; set; } = ShakeStyle.Style1V2; // Full-Juice default
 
         // Diagnostic counters for Editor / FxShowcase visual verification
@@ -198,14 +227,19 @@ namespace SortStreak.Polish
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
+        private static AndroidJavaObject GetAndroidVibrator()
+        {
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                return activity?.Call<AndroidJavaObject>("getSystemService", "vibrator");
+        }
+
         private static void PlayAndroidWaveform(long[] timings, int[] amplitudes)
         {
             if (timings == null || timings.Length == 0) return;
             try
             {
-                using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
-                using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
-                using (var vibrator = activity.Call<AndroidJavaObject>("getSystemService", "vibrator"))
+                using (var vibrator = GetAndroidVibrator())
                 {
                     if (vibrator == null) return;
                     using (var version = new AndroidJavaClass("android.os.Build$VERSION"))
@@ -215,15 +249,23 @@ namespace SortStreak.Polish
                         {
                             using (var veClass = new AndroidJavaClass("android.os.VibrationEffect"))
                             {
-                                AndroidJavaObject effect = timings.Length == 1
+                                using (var effect = timings.Length == 1
                                     ? veClass.CallStatic<AndroidJavaObject>("createOneShot", timings[0], Mathf.Clamp(amplitudes[0], 1, 255))
-                                    : veClass.CallStatic<AndroidJavaObject>("createWaveform", timings, amplitudes, -1);
-                                vibrator.Call("vibrate", effect);
+                                    : veClass.CallStatic<AndroidJavaObject>("createWaveform", timings, amplitudes, -1))
+                                    vibrator.Call("vibrate", effect);
                             }
                         }
                         else
                         {
-                            vibrator.Call("vibrate", timings[0]);
+                            // API 25 alternates silence and vibration, starting with silence.
+                            var pattern = new List<long> { 0 };
+                            for (int i = 0; i < timings.Length; i++)
+                            {
+                                bool vibrating = pattern.Count % 2 == 0;
+                                if (vibrating != (amplitudes[i] > 0)) pattern.Add(0);
+                                pattern[pattern.Count - 1] += timings[i];
+                            }
+                            vibrator.Call("vibrate", pattern.ToArray(), -1);
                         }
                     }
                 }

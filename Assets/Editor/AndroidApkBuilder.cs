@@ -99,6 +99,7 @@ namespace SortStreak.EditorTools
         public static void ApplyAppIcon()
         {
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            PlayerSettings.Android.optimizedFramePacing = false;
             PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { LoadIcon("play_store_512") }, IconKind.Any);
             var kinds = new[] { AndroidPlatformIconKind.Adaptive, AndroidPlatformIconKind.Round, AndroidPlatformIconKind.Legacy };
             foreach (var kind in kinds)

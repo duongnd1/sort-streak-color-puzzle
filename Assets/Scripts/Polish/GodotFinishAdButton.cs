@@ -82,6 +82,7 @@ namespace SortStreak.Polish
         private Color _tierTint = new Color(1f, 0.8f, 0.25f, 1f);
 
         public bool IsSettled => _settled;
+        internal RectTransform RewardIcon => _rowA.Icon.rectTransform;
 
         public static GodotFinishAdButton Create(Transform parent, Vector2 anchoredPos, Vector2 size)
         {
@@ -131,7 +132,7 @@ namespace SortStreak.Polish
             _btn.onClick.AddListener(() =>
             {
                 if (!_settled || _claimed) return;
-                AudioService.Instance.PlaySfx("coin_fly");
+                AudioService.Instance.PlaySfx("button_click");
                 HapticService.Instance.Trigger(HapticEvent.CoinFly);
                 OnClaimClicked?.Invoke(_reward.Kind, _reward.Count);
             });
@@ -173,12 +174,7 @@ namespace SortStreak.Polish
         public void ApplyTheme(BoardVisualTheme theme)
         {
             if (_bgImg == null) return;
-            // Native 760x136 crisp Godot orange pill with uniform white border
-            var sp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/Finish/godot_btn_ad_orange")
-                ?? (PolishMaterialRegistry.Instance != null ? PolishMaterialRegistry.Instance.GetSprite("btn_primary_bg_orange") : null);
-            _bgImg.sprite = sp;
-            _bgImg.color = Color.white;
-            _bgImg.type = Image.Type.Simple;
+            PlayButtonStyle.Apply(_bgImg, PlayButtonStyle.Tone.Gold, _rt.sizeDelta.y);
         }
 
         public void ResetHidden()

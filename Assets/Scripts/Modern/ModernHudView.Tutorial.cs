@@ -13,6 +13,35 @@ namespace SortStreak.Modern
         private int _lessonLevel;
         private float _lessonStart;
         private float _firstLessonVisibleAt;
+        private RectTransform _boosterPointer;
+
+        private void SyncBoosterPointer(BoosterLesson lesson)
+        {
+            if (lesson == BoosterLesson.None)
+            {
+                if (_boosterPointer) _boosterPointer.gameObject.SetActive(false);
+                return;
+            }
+            var target = lesson == BoosterLesson.Hint ? _hintIcon.rectTransform : _addRopeIcon.rectTransform;
+            if (!_boosterPointer)
+            {
+                var hand = CreateChildIcon("BoosterPointer", target, Vector2.zero, Vector2.one * 112f);
+                hand.sprite = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/hand_pointer");
+                hand.enabled = hand.sprite != null;
+                _boosterPointer = hand.rectTransform;
+            }
+            _boosterPointer.SetParent(target, false);
+            _boosterPointer.gameObject.SetActive(true);
+            AnimateBoosterPointer();
+        }
+
+        private void AnimateBoosterPointer()
+        {
+            if (!_boosterPointer || !_boosterPointer.gameObject.activeSelf) return;
+            float lift = .5f + .5f * Mathf.Cos(Time.unscaledTime * 7f);
+            _boosterPointer.anchoredPosition = new Vector2(40f + 18f * lift, 36f + 18f * lift);
+            _boosterPointer.localScale = new Vector3(1f, -1f, 1f) * (.92f + .08f * lift);
+        }
 
         internal void TickFirstLesson(bool visible)
         {
@@ -116,13 +145,25 @@ namespace SortStreak.Modern
                     Art(Fruit(7),-201,30,94);
                     Art(Full(7),202,128,238);
                     break;
-                case 3:
-                    title = vi ? "Dây thay thế" : "New ropes";
-                    rule = vi ? "Sau khi bạn thu một giỏ, dây mới có thể xuất hiện ở vị trí đó. Hãy xem giỏ mới cần loại quả nào!"
-                        : "After you collect a basket, a new rope can take its place. Check which fruit the new basket needs!";
-                    Art(Full(7),-202,128,230);
-                    Art(Basket(2),201,192,164);
-                    Art(Fruit(2),201,48,136);
+                case RewardEconomy.HintUnlockLevel:
+                    title = vi ? "Gợi ý" : "Hint";
+                    rule = vi ? "Chạm vào nút Gợi ý để xem một nước đi. Kéo quả theo bàn tay hướng dẫn."
+                        : "Tap Hint to see a move. Follow the hand to drag the fruit to the right rope.";
+                    Art(_hintIcon.sprite,-202,128,214);
+                    Art(Fruit(7),190,185,124);
+                    Art(Fruit(7),190,68,124);
+                    Art(GodotThemeCatalog.LoadResourceSprite(path+"UI/hand_pointer"),252,58,121);
+                    break;
+                case RewardEconomy.RopeUnlockLevel:
+                    title = vi ? "Thêm dây" : "+1 Rope";
+                    rule = vi ? "Chạm vào nút + để thêm một dây trống. Mỗi màn chỉ được thêm một dây, kể cả khi chơi lại."
+                        : "Tap + to add an empty rope. You can add one per level, and it stays when you restart.";
+                    Art(_addRopeIcon.sprite,-202,128,214);
+                    var strand = Art(GodotThemeCatalog.LoadResourceSprite(path+"Ropes/rope_park_mid"),202,67,120);
+                    strand.preserveAspect = false;
+                    strand.rectTransform.sizeDelta = new Vector2(13,122);
+                    Art(GodotThemeCatalog.GetRopeBottomSprite(-1,theme),202,10,32);
+                    Art(Basket(-1),202,200,151);
                     break;
                 case 6:
                     title = vi ? "Quả bí ẩn" : "Hidden fruit";
@@ -134,10 +175,10 @@ namespace SortStreak.Modern
                     break;
                 case RankUnlockConfig.DefaultLevel:
                     title = vi ? "Mở bảng xếp hạng!" : "Leaderboard unlocked!";
-                    rule = vi ? "Gom tuần lộc vào hộp. Thắng màn để cộng số tuần lộc vào bảng xếp hạng.\nTop 3 nhận quà vào ngày mai.\nTop 10 có thể thăng hạng!"
-                        : "Fill the box with reindeer. Win the level to add them to your score.\nTop 3 earn rewards tomorrow.\nTop 10 can move up a league!";
-                    Art(GodotThemeCatalog.GetRankCollectSprite("elk"),-202,128,242);
-                    Art(GodotThemeCatalog.GetRankGiftSprite("elk"),202,128,246);
+                    rule = vi ? "Đưa vẹt về tổ. Thắng màn để cộng số vẹt đã gom vào điểm xếp hạng.\nTop 3 nhận quà vào ngày mai.\nTop 10 có thể thăng hạng!"
+                        : "Bring the parrots to their nest. Win the level to add them to your score.\nTop 3 earn rewards tomorrow.\nTop 10 can move up a league!";
+                    Art(GodotThemeCatalog.GetRankCollectSprite(RankSeason.ParrotIcon),-202,128,242);
+                    Art(GodotThemeCatalog.GetRankGiftSprite(RankSeason.ParrotIcon),202,128,246);
                     break;
                 case 11:
                 case 21:

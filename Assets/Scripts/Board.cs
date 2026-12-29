@@ -123,11 +123,17 @@ namespace SortStreak
             if (Won || HasExtraRope)
                 return false;
 
-            history.Push(CloneState());
             column = Count;
-            Array.Resize(ref state.Columns, Count + 1);
-            state.Columns[column] = new Column(-1, Math.Max(1, level.MaxCapacity));
+            AppendEmptyRope(state);
+            foreach (var previous in history) AppendEmptyRope(previous);
             return true;
+        }
+
+        private void AppendEmptyRope(State position)
+        {
+            int slot = position.Columns.Length;
+            Array.Resize(ref position.Columns, slot + 1);
+            position.Columns[slot] = new Column(-1, Math.Max(1, level.MaxCapacity));
         }
         public int Incoming { get { return level.Incoming.Length - state.Next; } }
         public bool Won { get { return Cups >= Goal; } }

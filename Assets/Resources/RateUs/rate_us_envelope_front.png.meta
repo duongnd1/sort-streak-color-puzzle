@@ -1,0 +1,1027 @@
+fileFormatVersion: 2
+guid: 59e2314d299300440b3b4cae3d0c1ec0
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 7114117380070236348
+    second: rate_us_envelope_front_0
+  - first:
+      213: -2199496342389514856
+    second: rate_us_envelope_front_1
+  - first:
+      213: 8019951827350383593
+    second: rate_us_envelope_front_2
+  - first:
+      213: -2845283263270730565
+    second: rate_us_envelope_front_3
+  - first:
+      213: -7587060044331827047
+    second: rate_us_envelope_front_4
+  - first:
+      213: -4708536425705059954
+    second: rate_us_envelope_front_5
+  - first:
+      213: 5055009694229465413
+    second: rate_us_envelope_front_6
+  - first:
+      213: -747181106307742628
+    second: rate_us_envelope_front_7
+  - first:
+      213: -1565500325684141302
+    second: rate_us_envelope_front_8
+  - first:
+      213: 7916739935767253188
+    second: rate_us_envelope_front_9
+  - first:
+      213: 8777331919781227699
+    second: rate_us_envelope_front_10
+  - first:
+      213: 3720119676723019719
+    second: rate_us_envelope_front_11
+  - first:
+      213: -2614072415966902858
+    second: rate_us_envelope_front_12
+  - first:
+      213: 5542737251321567366
+    second: rate_us_envelope_front_13
+  - first:
+      213: -3530297380110722130
+    second: rate_us_envelope_front_14
+  - first:
+      213: -4698438066825960771
+    second: rate_us_envelope_front_15
+  - first:
+      213: 4277762130891949221
+    second: rate_us_envelope_front_16
+  - first:
+      213: -1425617683157518261
+    second: rate_us_envelope_front_17
+  - first:
+      213: -7999581270601663344
+    second: rate_us_envelope_front_18
+  - first:
+      213: 4305982132794584759
+    second: rate_us_envelope_front_19
+  - first:
+      213: -611892056918905206
+    second: rate_us_envelope_front_20
+  - first:
+      213: -3867192345066439429
+    second: rate_us_envelope_front_21
+  - first:
+      213: 7572455924331805426
+    second: rate_us_envelope_front_22
+  - first:
+      213: -9075985443900568001
+    second: rate_us_envelope_front_23
+  - first:
+      213: 5551935304320410028
+    second: rate_us_envelope_front_24
+  - first:
+      213: 6365830506735019636
+    second: rate_us_envelope_front_25
+  - first:
+      213: 2846917299229741116
+    second: rate_us_envelope_front_26
+  - first:
+      213: -3527048322812177720
+    second: rate_us_envelope_front_27
+  - first:
+      213: 6138692411786726547
+    second: rate_us_envelope_front_28
+  - first:
+      213: 4628140419707710381
+    second: rate_us_envelope_front_29
+  - first:
+      213: -7503174059700390742
+    second: rate_us_envelope_front_30
+  - first:
+      213: 6450248000202267300
+    second: rate_us_envelope_front_31
+  - first:
+      213: 414455471521126620
+    second: rate_us_envelope_front_32
+  - first:
+      213: -4575326140840534460
+    second: rate_us_envelope_front_33
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: rate_us_envelope_front_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 1060
+        height: 527
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cb0e481a01c6ab260800000000000000
+      internalID: 7114117380070236348
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_1
+      rect:
+        serializedVersion: 2
+        x: 88
+        y: 524
+        width: 9
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 89d1a13eab1d971e0800000000000000
+      internalID: -2199496342389514856
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_2
+      rect:
+        serializedVersion: 2
+        x: 91
+        y: 269
+        width: 288
+        height: 261
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9ebe6f802b79c4f60800000000000000
+      internalID: 8019951827350383593
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_3
+      rect:
+        serializedVersion: 2
+        x: 870
+        y: 512
+        width: 37
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bb4426f62f58388d0800000000000000
+      internalID: -2845283263270730565
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_4
+      rect:
+        serializedVersion: 2
+        x: 914
+        y: 520
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 990ca00761955b690800000000000000
+      internalID: -7587060044331827047
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_5
+      rect:
+        serializedVersion: 2
+        x: 1002
+        y: 508
+        width: 28
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e89ccd5511be7aeb0800000000000000
+      internalID: -4708536425705059954
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_6
+      rect:
+        serializedVersion: 2
+        x: 1038
+        y: 502
+        width: 13
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 54904b8c880072640800000000000000
+      internalID: 5055009694229465413
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_7
+      rect:
+        serializedVersion: 2
+        x: 85
+        y: 512
+        width: 20
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c54c4a71eba71a5f0800000000000000
+      internalID: -747181106307742628
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_8
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 507
+        width: 6
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a03a6d78fb9364ae0800000000000000
+      internalID: -1565500325684141302
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_9
+      rect:
+        serializedVersion: 2
+        x: 1025
+        y: 492
+        width: 12
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4c05e82e609eddd60800000000000000
+      internalID: 7916739935767253188
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_10
+      rect:
+        serializedVersion: 2
+        x: 1038
+        y: 479
+        width: 16
+        height: 20
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3bce14270e85fc970800000000000000
+      internalID: 8777331919781227699
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_11
+      rect:
+        serializedVersion: 2
+        x: 1037
+        y: 455
+        width: 23
+        height: 26
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7cf340dc22580a330800000000000000
+      internalID: 3720119676723019719
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_12
+      rect:
+        serializedVersion: 2
+        x: 1030
+        y: 423
+        width: 7
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6b54525dcf2f8bbd0800000000000000
+      internalID: -2614072415966902858
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_13
+      rect:
+        serializedVersion: 2
+        x: 1038
+        y: 425
+        width: 7
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 688d854d922cbec40800000000000000
+      internalID: 5542737251321567366
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_14
+      rect:
+        serializedVersion: 2
+        x: 1041
+        y: 429
+        width: 13
+        height: 23
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: eab1203bc3dd10fc0800000000000000
+      internalID: -3530297380110722130
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_15
+      rect:
+        serializedVersion: 2
+        x: 1032
+        y: 410
+        width: 16
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: db26aabb87bcbceb0800000000000000
+      internalID: -4698438066825960771
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_16
+      rect:
+        serializedVersion: 2
+        x: 1050
+        y: 415
+        width: 10
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5a4ce655ef9ad5b30800000000000000
+      internalID: 4277762130891949221
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_17
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 396
+        width: 5
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b4871e93540373ce0800000000000000
+      internalID: -1425617683157518261
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_18
+      rect:
+        serializedVersion: 2
+        x: 1039
+        y: 391
+        width: 9
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 09c7bedc737cbf090800000000000000
+      internalID: -7999581270601663344
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_19
+      rect:
+        serializedVersion: 2
+        x: 1055
+        y: 293
+        width: 5
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7be666a8febe1cb30800000000000000
+      internalID: 4305982132794584759
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_20
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 248
+        width: 11
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a8e277a8a6f1287f0800000000000000
+      internalID: -611892056918905206
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_21
+      rect:
+        serializedVersion: 2
+        x: 1055
+        y: 250
+        width: 5
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bfc743a2d09f45ac0800000000000000
+      internalID: -3867192345066439429
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_22
+      rect:
+        serializedVersion: 2
+        x: 1049
+        y: 204
+        width: 11
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2fa7917ea84c61960800000000000000
+      internalID: 7572455924331805426
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_23
+      rect:
+        serializedVersion: 2
+        x: 3
+        y: 188
+        width: 18
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f3ec0bd435f9b0280800000000000000
+      internalID: -9075985443900568001
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_24
+      rect:
+        serializedVersion: 2
+        x: 1027
+        y: 182
+        width: 12
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ca1e7fd6ebf6c0d40800000000000000
+      internalID: 5551935304320410028
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_25
+      rect:
+        serializedVersion: 2
+        x: 1038
+        y: 193
+        width: 6
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 47629464e19f75850800000000000000
+      internalID: 6365830506735019636
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_26
+      rect:
+        serializedVersion: 2
+        x: 1050
+        y: 152
+        width: 10
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c30d0853338428720800000000000000
+      internalID: 2846917299229741116
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_27
+      rect:
+        serializedVersion: 2
+        x: 1038
+        y: 96
+        width: 6
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8c2942dcc386d0fc0800000000000000
+      internalID: -3527048322812177720
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_28
+      rect:
+        serializedVersion: 2
+        x: 8
+        y: 40
+        width: 23
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 39c0fed6934013550800000000000000
+      internalID: 6138692411786726547
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_29
+      rect:
+        serializedVersion: 2
+        x: 1038
+        y: 35
+        width: 7
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dab2e47d0357a3040800000000000000
+      internalID: 4628140419707710381
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_30
+      rect:
+        serializedVersion: 2
+        x: 7
+        y: 6
+        width: 23
+        height: 20
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: aa4f1ab32fe5fd790800000000000000
+      internalID: -7503174059700390742
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_31
+      rect:
+        serializedVersion: 2
+        x: 149
+        y: 0
+        width: 30
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4aada3d9162e38950800000000000000
+      internalID: 6450248000202267300
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_32
+      rect:
+        serializedVersion: 2
+        x: 1036
+        y: 20
+        width: 10
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cd8db333e0170c500800000000000000
+      internalID: 414455471521126620
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rate_us_envelope_front_33
+      rect:
+        serializedVersion: 2
+        x: 1041
+        y: 10
+        width: 9
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 44e14a3bd1d2180c0800000000000000
+      internalID: -4575326140840534460
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      rate_us_envelope_front_0: 7114117380070236348
+      rate_us_envelope_front_1: -2199496342389514856
+      rate_us_envelope_front_10: 8777331919781227699
+      rate_us_envelope_front_11: 3720119676723019719
+      rate_us_envelope_front_12: -2614072415966902858
+      rate_us_envelope_front_13: 5542737251321567366
+      rate_us_envelope_front_14: -3530297380110722130
+      rate_us_envelope_front_15: -4698438066825960771
+      rate_us_envelope_front_16: 4277762130891949221
+      rate_us_envelope_front_17: -1425617683157518261
+      rate_us_envelope_front_18: -7999581270601663344
+      rate_us_envelope_front_19: 4305982132794584759
+      rate_us_envelope_front_2: 8019951827350383593
+      rate_us_envelope_front_20: -611892056918905206
+      rate_us_envelope_front_21: -3867192345066439429
+      rate_us_envelope_front_22: 7572455924331805426
+      rate_us_envelope_front_23: -9075985443900568001
+      rate_us_envelope_front_24: 5551935304320410028
+      rate_us_envelope_front_25: 6365830506735019636
+      rate_us_envelope_front_26: 2846917299229741116
+      rate_us_envelope_front_27: -3527048322812177720
+      rate_us_envelope_front_28: 6138692411786726547
+      rate_us_envelope_front_29: 4628140419707710381
+      rate_us_envelope_front_3: -2845283263270730565
+      rate_us_envelope_front_30: -7503174059700390742
+      rate_us_envelope_front_31: 6450248000202267300
+      rate_us_envelope_front_32: 414455471521126620
+      rate_us_envelope_front_33: -4575326140840534460
+      rate_us_envelope_front_4: -7587060044331827047
+      rate_us_envelope_front_5: -4708536425705059954
+      rate_us_envelope_front_6: 5055009694229465413
+      rate_us_envelope_front_7: -747181106307742628
+      rate_us_envelope_front_8: -1565500325684141302
+      rate_us_envelope_front_9: 7916739935767253188
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

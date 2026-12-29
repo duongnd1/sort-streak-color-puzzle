@@ -30,6 +30,7 @@ namespace SortStreak.Polish
         public float Damping = 0.56f;
         public float MaxAngle = EnhancedMaxAngle; // Full-Juice default ON
         public float MaxOffset = 34.0f;
+        public float InteractionAmplitude = 1f;
         public bool EnhancedResponseEnabled = true;
 
         public void SetEnhancedResponseEnabled(bool enabled)
@@ -390,7 +391,8 @@ namespace SortStreak.Polish
             for (int i = 0; i < _boneY.Length; i++)
             {
                 float h = _boneY[i];
-                float dx = (baseDx != null ? baseDx(h) : 0f) + _feedbackOffsets[i];
+                // Scale after the spring limits so even a full pull has the same reduction.
+                float dx = (baseDx != null ? baseDx(h) : 0f) + _feedbackOffsets[i] * Settings.InteractionAmplitude;
                 _offsets[i] = dx;
                 _gpuControls[i] = new Vector4(h, dx, 0f, 0f);
             }

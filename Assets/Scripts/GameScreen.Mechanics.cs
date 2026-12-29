@@ -6,7 +6,7 @@ namespace SortStreak
 {
     public sealed partial class GameScreen
     {
-        string selectedTags,variantUid,replacedProp,propUnlock;
+        string selectedTags,variantUid,replacedProp;
         int sunColor=-1;
         Texture2D sunFruit,sunIce,sunGlow,sunBasket,fillActive,fillDisabled;
         Texture2D fillBack,fillBackDisabled,fillLocked,sunParticle;
@@ -58,7 +58,7 @@ namespace SortStreak
         {
             modernTutorialActive=false;
             sunColor=-1;
-            selectedTags=variantUid=replacedProp=propUnlock=null;
+            selectedTags=variantUid=replacedProp=null;
             fillFlights.Clear();
             fillingBoard=null;
             fillingOrder=null;
@@ -75,8 +75,6 @@ namespace SortStreak
         {
             if(CurrentLevelId<2) return;
             Experiments.Expose("prop_replace");
-            Experiments.Expose("prop_unlock");
-            propUnlock=saved?.propUnlock ?? Experiments.Read("prop_unlock","no");
             string group=saved?.replacement ?? Experiments.Read("prop_replace","no");
             replacedProp=group=="undo" || group=="hint" ? group : "no";
             if(replacedProp=="no") return;
@@ -97,12 +95,14 @@ namespace SortStreak
             if(!fillLocked) fillLocked=MechanicArt("prop_btn_locked");
         }
 
-        int UnlockProp(string key)
-        {
-            if(propUnlock=="yes") return 2;
-            if(propUnlock=="rope_2_undo_3_hint_5") return key=="undo"?3:key=="hint"?5:2;
-            return key=="undo"?2:key=="hint"?3:5;
-        }
+        static int UnlockProp(string key) => key == "undo" ? RewardEconomy.UndoUnlockLevel :
+            key == "hint" ? RewardEconomy.HintUnlockLevel : RewardEconomy.RopeUnlockLevel;
+
+        // Special challenges and standalone previews have no campaign level gate.
+        int BoosterLevel => SpecialPlaying || mainExpansionIndex < 0 ? int.MaxValue : CurrentLevelId;
+        bool UndoLocked => BoosterLevel < RewardEconomy.UndoUnlockLevel;
+        bool HintLocked => BoosterLevel < RewardEconomy.HintUnlockLevel;
+        bool RopeLocked => BoosterLevel < RewardEconomy.RopeUnlockLevel;
 
         void PrepareMechanics(CampaignLedger.Snapshot tx,bool restore)
         {
@@ -312,7 +312,10 @@ namespace SortStreak
             StartThaw(plan.effects,verifiedFlightEnd,pf);
             ScheduleCollections(plan.effects,pf,verifiedFlightEnd);
             ApplyFillBoard(plan);
-            verifiedCombo?.SyncProgress(verifiedPreview.Moves,verifiedPreview.Cups);
+            roundIq.usedProp = true;
+            roundIq.elapsedMs = RoundElapsedMs;
+            roundIq.highWater = Mathf.Max(roundIq.highWater, verifiedPreview.Cups);
+            verifiedCombo?.SyncProgress(roundIq.steps, verifiedPreview.Cups);
             victoryPending=verifiedPreview.Won;
             bool gift=verifiedEventColor>=0 && Array.Exists(plan.effects.Collections,c=>c.Color==verifiedEventColor);
             if(InCampaign)

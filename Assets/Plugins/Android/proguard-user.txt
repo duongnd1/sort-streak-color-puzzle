@@ -3,6 +3,8 @@
 -keep class com.google.firebase.** { *; }
 -keep class com.google.android.gms.** { *; }
 -keep class com.google.games.** { *; }
+# Unity IAP looks up Play Billing classes, methods and callbacks by name via JNI.
+-keep class com.android.billingclient.api.** { *; }
 -dontwarn com.google.firebase.**
 -dontwarn com.google.android.gms.**
 -dontwarn org.codehaus.**

@@ -123,9 +123,9 @@ namespace SortStreak.Shop
         }
 
         public int Coins => Mathf.Max(0, PlayerPrefs.GetInt(RewardEconomy.Wallet, 0));
-        public int Undos => Mathf.Max(0, PlayerPrefs.GetInt(RewardEconomy.UndoStock, 0));
-        public int Hints => Mathf.Max(0, PlayerPrefs.GetInt(RewardEconomy.HintStock, 0));
-        public int Ropes => Mathf.Max(0, PlayerPrefs.GetInt(RewardEconomy.Tickets, 0));
+        public int Undos => Mathf.Max(0, PlayerPrefs.GetInt(RewardEconomy.UndoStock, RewardEconomy.InitialUndos));
+        public int Hints => Mathf.Max(0, PlayerPrefs.GetInt(RewardEconomy.HintStock, RewardEconomy.InitialHints));
+        public int Ropes => Mathf.Max(0, PlayerPrefs.GetInt(RewardEconomy.Tickets, RewardEconomy.InitialVouchers));
 
         public bool IsNoAdsOwned => GodotAdPolicy.IsNoAdsPurchased;
         public bool IsStarterBought => PlayerPrefs.GetInt(PrefStarterBought, 0) != 0;

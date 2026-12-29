@@ -103,9 +103,10 @@ namespace SortStreak
         private void Start()
         {
             Security.SecureSaveGuard.InitializeOnBoot();
+            InitializeBoosterStock();
             EnforcePortraitOrientation();
             AdaptiveFrameRate.EnsureInitialized();
-            sound = gameObject.AddComponent<AudioSource>();
+            sound = Polish.AudioService.CreateSfxSource(transform, "Gameplay SFX");
             music = gameObject.AddComponent<AudioSource>();
             buttonTone = LoadBotanicalAudio("sfx_button");
             var apkMove = LoadBotanicalAudio("sfx_drop");
@@ -125,7 +126,7 @@ namespace SortStreak
                 293.66f, 349.23f, 392, 196 }, 0.45f);
             music.clip = musicLoop;
             music.loop = true;
-            music.volume = apkBgm != null ? 0.34f : 0.13f;
+            music.volume = (apkBgm != null ? 0.34f : 0.13f) * Polish.AudioService.MusicGain;
             ApplyMusic();
             InitModernShell();
         }
@@ -242,7 +243,7 @@ namespace SortStreak
             resultOpenedAt = -1;
             milestoneThisRound = false;
             bool firstClear = !IsComplete(flow.Index);
-            showRopeUnlock = firstClear && flow.CurrentMode == Mode.Main && flow.Index + 1 == RopeUnlockLevel;
+            showRopeUnlock = firstClear && flow.CurrentMode == Mode.Main && flow.Index + 2 == RewardEconomy.RopeUnlockLevel;
             PrepareVictoryAd(firstClear);
             showRankResult = firstClear && flow.CurrentMode == Mode.Main && flow.Index > 0;
             PlayerPrefs.SetInt(CompletionKey(flow.Index), 1);
@@ -512,7 +513,8 @@ namespace SortStreak
         private void DrawToggle(string setting, string displayLabel, float centerX, int defaultValue, float yTop = 178)
         {
             EnsureApkArt();
-            bool value = Enabled(setting, defaultValue);
+            // The game is intentionally locked to 60 FPS on every display refresh rate.
+            bool value = setting == "HighFps" ? false : Enabled(setting, defaultValue);
             // Horizontal Pill Switch matching Art Check/Vidu Settings!
             Rect pill = new Rect(centerX - 33f, yTop + 10f, 66f, 38f);
             Rect pv = PressVisualRect(pill);
@@ -524,6 +526,9 @@ namespace SortStreak
 
             Text(new Rect(centerX - 42f, yTop + 52f, 84f, 22f), displayLabel, 13, BarkInk, true, TextAnchor.MiddleCenter);
             if (!ClickButton(pill))
+                return;
+
+            if (setting == "HighFps")
                 return;
 
             bool nextVal = !value;

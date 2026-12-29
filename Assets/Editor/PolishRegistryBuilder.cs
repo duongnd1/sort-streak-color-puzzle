@@ -132,7 +132,7 @@ namespace SortStreak.EditorTools
                 }
             }
 
-            // 4. Optimize AudioImporters (Vorbis mobile compression) & index all 112 AudioClips
+            // 4. Optimize AudioImporters (Vorbis mobile compression) & index all AudioClips
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             OptimizeAudioFolder("Assets/GameArt/Audio");
             OptimizeAudioFolder("Assets/Resources/Rank");
@@ -142,11 +142,18 @@ namespace SortStreak.EditorTools
             foreach (string guid in audioGuids.OrderBy(g => AssetDatabase.GUIDToAssetPath(g)))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
-                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                string key = Path.GetFileNameWithoutExtension(path);
+                // Only spoken praise replaces the generated chimes. Keep combo_set1 effects.
+                bool isPraise = key.StartsWith("combo_", System.StringComparison.Ordinal) &&
+                                !key.StartsWith("combo_set1_", System.StringComparison.Ordinal);
+                var clip = isPraise
+                    ? AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/assets/audio/sfx/{key}.mp3")
+                    : null;
+                if (clip == null) clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
                 if (clip == null) continue;
                 reg.audioClips.Add(new NamedAudioEntry
                 {
-                    key = Path.GetFileNameWithoutExtension(path),
+                    key = key,
                     clip = clip
                 });
             }

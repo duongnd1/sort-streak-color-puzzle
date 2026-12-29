@@ -28,6 +28,7 @@ namespace SortStreak.Modern
         public ModernPopupsView PopupsView { get; private set; }
         public ModernShopView ShopView { get; private set; }
         public ModernLoadingView LoadingView { get; private set; }
+        internal ModernCoinFlights CoinFlights { get; private set; }
 #if UNITY_EDITOR || SORTSTREAK_QA_TEST
         public ModernQaOverlay QaOverlay { get; private set; }
 #endif
@@ -83,6 +84,7 @@ namespace SortStreak.Modern
             boardGo.transform.SetParent(transform, false);
             BoardView = boardGo.AddComponent<ModernBoardView>();
             BoardView.boardCamera = mainCam;
+            BoardView.HudCanvas = uiCanvas;
             BoardView.EnsureSetup();
 
             // 2. uGUI Views (in exact z-order: Home -> HUD -> Rank -> Finish -> Popups)
@@ -114,6 +116,9 @@ namespace SortStreak.Modern
             QaOverlay = gameObject.AddComponent<ModernQaOverlay>();
             QaOverlay.Build(uiCanvas.transform);
 #endif
+
+            CoinFlights = gameObject.AddComponent<ModernCoinFlights>();
+            CoinFlights.Build(this);
 
             // Always last sibling: full-screen Splash Loading & Flash Ad (AOA) Backdrop
             LoadingView = gameObject.AddComponent<ModernLoadingView>();
@@ -152,6 +157,7 @@ namespace SortStreak.Modern
             bool showBoard = screen == ModernScreenKind.Board;
             bool showFinish = screen == ModernScreenKind.Finish;
             bool showRank = screen == ModernScreenKind.Rank;
+            if (!showFinish && !(showBoard && board != null && board.IsWon)) CoinFlights.ClearHeld();
 
             HomeView.SetVisible(showHome);
             if (showHome && home != null) HomeView.Sync(home);

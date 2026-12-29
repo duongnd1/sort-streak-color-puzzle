@@ -138,7 +138,16 @@ namespace SortStreak.Polish
             }
         }
 
-        public static FinishEvaluation Evaluate(int levelId, int targetBaskets, int seconds, int moves, int streak, int iqScore, BoardVisualTheme theme, bool previewMode = false, bool forceRiseBadge = false)
+        internal static float TimePercentile(int itemCount, float seconds, int baskets)
+        {
+            EnsureBankLoaded();
+            float result = LookupTable(TimeTable, itemCount, seconds, true);
+            if (result >= 0f) return result;
+            float par = Mathf.Max(22f, baskets * 9.5f);
+            return Mathf.Clamp(Mathf.Round(96f - Mathf.Max(0f, (seconds - par * 0.55f) / par) * 65f), 25f, 99f);
+        }
+
+        public static FinishEvaluation Evaluate(int levelId, int targetBaskets, int seconds, int moves, int streak, int iqScore, BoardVisualTheme theme, bool previewMode = false, bool forceRiseBadge = false, int itemCount = 0)
         {
             EnsureBankLoaded();
             int keyCount = Mathf.Clamp(targetBaskets > 0 ? targetBaskets : 8, 3, 24);
@@ -146,16 +155,11 @@ namespace SortStreak.Polish
             int safeMoves = Mathf.Max(1, moves);
             int safeStreak = Mathf.Max(1, streak);
 
-            float timePct = LookupTable(TimeTable, keyCount, safeSeconds, true);
+            float timePct = TimePercentile(itemCount > 0 ? itemCount : keyCount, safeSeconds, keyCount);
             float stepsPct = LookupTable(StepTable, keyCount, safeMoves, true);
             float streakPct = LookupThresholds(_streakTable, safeStreak, false);
 
             // Graceful heuristic fallback when a target basket count is outside the Godot bank
-            if (timePct < 0f)
-            {
-                float parSec = Mathf.Max(22f, keyCount * 9.5f);
-                timePct = Mathf.Clamp(Mathf.Round(96f - Mathf.Max(0f, (safeSeconds - parSec * 0.55f) / parSec) * 65f), 25f, 99f);
-            }
             if (stepsPct < 0f)
             {
                 float parMoves = Mathf.Max(8f, keyCount * 3.8f);
@@ -192,8 +196,7 @@ namespace SortStreak.Polish
                 if (safeStreak > prevBestStreak) PlayerPrefs.SetInt(BestStreakKey, safeStreak);
             }
 
-            // Godot replaces Steps card with IQ card when IQ is strong (>= 115)
-            bool replaceWithIq = iqScore >= 115;
+            bool replaceWithIq = iqScore >= IqRound.Genius;
 
             FinishBadgeKind timeBadge = ComputeBadge(timePct, timeImproved);
             FinishBadgeKind secondBadge = replaceWithIq
@@ -230,7 +233,7 @@ namespace SortStreak.Polish
 
         public static FinishBadgeKind ComputeIqBadge(float iq)
         {
-            if (iq > 140f) return FinishBadgeKind.S;
+            if (iq >= IqRound.Genius) return FinishBadgeKind.S;
             if (iq > 130f) return FinishBadgeKind.A;
             if (iq > 115f) return FinishBadgeKind.B;
             return FinishBadgeKind.None;

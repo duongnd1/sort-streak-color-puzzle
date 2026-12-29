@@ -368,6 +368,7 @@ namespace SortStreak.Polish
 
         public static Sprite GetSpecialHaloSprite(bool sunlight, string rankIcon)
         {
+            if (!sunlight && rankIcon == RankSeason.ParrotIcon) return GetGodotSprite("et_glow_601");
             string key = sunlight ? "sunlight_sun_body_top_figma_halo" : rankIcon + "_rank_collectible_halo";
             return GetGodotSprite("Sprites/juice_sort/group_halo/" + key, "et_glow_601");
         }
@@ -388,13 +389,13 @@ namespace SortStreak.Polish
 
         public static Sprite GetRankGiftSprite(string iconName)
         {
-            if (string.IsNullOrEmpty(iconName)) iconName = "elk";
+            if (string.IsNullOrEmpty(iconName)) iconName = RankSeason.ParrotIcon;
             return LoadResourceSprite("Rank/gift_" + iconName) ?? GetRankCollectSprite(iconName);
         }
 
         public static Sprite GetRankEmptyPotSprite()
         {
-            return LoadResourceSprite("Rank/gift_empty") ?? LoadResourceSprite("Rank/gift_elk");
+            return LoadResourceSprite("Rank/gift_empty");
         }
 
         public static Texture2D GetRankRibbonMidTexture()

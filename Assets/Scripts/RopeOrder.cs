@@ -37,10 +37,21 @@ namespace SortStreak
             IsChanging = arrivals.Count > 0 || current.Length != previous.Length;
         }
 
-        internal void RestoreAfterUndo()
+        internal void RecordAddedRope(int column)
+        {
+            previous = current;
+            System.Array.Resize(ref current, current.Length + 1);
+            current[current.Length - 1] = column;
+            IsChanging = true;
+        }
+
+        internal void RestoreAfterUndo(Board board)
         {
             if (history.Count > 0)
                 current = history.Pop();
+            int extra = board.Count - 1;
+            if (board.HasExtraRope && board.Get(extra) != null && PositionOf(extra) < 0)
+                RecordAddedRope(extra);
             previous = current;
             IsChanging = false;
         }

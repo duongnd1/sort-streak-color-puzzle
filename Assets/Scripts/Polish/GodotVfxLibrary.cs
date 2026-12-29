@@ -513,9 +513,9 @@ namespace SortStreak.Polish
         /// <summary>
         /// 1:1 port of Godot juice_mystery_reveal_effects.gd: expanding flash ring + star sparkles + real 5x4 shards_atlas burst.
         /// </summary>
-        public static ParticleSystem SpawnMysteryReveal(Transform parent, Vector3 localPos, int sortingOrder = 78)
+        public static ParticleSystem SpawnMysteryReveal(Transform parent, Vector3 localPos, int sortingOrder = 78, bool iced = false)
         {
-            AudioService.Instance.PlaySfx("mystery_material_reveal");
+            AudioService.Instance.PlaySfx(iced ? "mystery_material_ice_reveal" : "mystery_material_reveal");
             var go = new GameObject("Vfx_MysteryReveal");
             if (parent != null) go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;

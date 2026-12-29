@@ -134,6 +134,7 @@ namespace SortStreak.Modern
         readonly RectTransform[] petals = new RectTransform[3];
         Image trophy, previous, next, left, right, padlock;
         TMP_Text titleLabel, tier, timer, actionLabel;
+        internal RectTransform ClaimSource => actionLabel.rectTransform;
         ScrollRect scroll;
         RankSnapshot data;
         int selected;
@@ -159,7 +160,9 @@ namespace SortStreak.Modern
             return rt;
         }
 
-        static Sprite Art(string key) => Resources.Load<Sprite>(Path + key);
+        static Sprite Art(string key) => key == RankSeason.ParrotIcon
+            ? GodotThemeCatalog.GetRankCollectSprite(key)
+            : Resources.Load<Sprite>(Path + key);
 
         static Image Pic(Transform parent, string key, float x, float y, float w, float h, bool fit = false)
         {
@@ -290,6 +293,7 @@ namespace SortStreak.Modern
             Pic(footer,"rank_bottom_bg",0,0,585,footerH+2f);
             Pic(footer,"rank_bottom_divider",0,-10,585,15);
             var btn = Pic(footer,"common_btn_bg_secondary",75,14,435,96);
+            PlayButtonStyle.Apply(btn, PlayButtonStyle.Tone.Blue, btn.rectTransform.sizeDelta.y);
             actionLabel = Label(btn.transform,GodotLocalization.Tr("RANK_NEW_SEASON_GO","GO!"),6,0,423,88,42,Color.white,new Color32(24,89,156,255));
             actionLabel.enableAutoSizing = true;
             actionLabel.fontSizeMin = 22;
@@ -467,7 +471,7 @@ namespace SortStreak.Modern
             if (!string.IsNullOrEmpty(row.CountryCode))
                 Pic(r,"country_pic_"+row.CountryCode.ToLowerInvariant(),top ? 313 : 357,39,43,30,true);
             Pic(r,line+"number"+suffix,434,32,97,44);
-            Pic(r,data.CollectIcon=="collect_item" ? "elk" : data.CollectIcon,411,27,54,54,true);
+            Pic(r,data.CollectIcon=="collect_item" ? RankSeason.ParrotIcon : data.CollectIcon,411,27,54,54,true);
             var score = Label(r,row.Score.ToString(),453,31,65,46,25,Ink);
             score.enableAutoSizing = true;
             score.fontSizeMin = 14;

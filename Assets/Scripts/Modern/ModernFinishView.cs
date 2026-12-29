@@ -16,7 +16,7 @@ namespace SortStreak.Modern
     /// - Dedicated Pre-Finish IQ GENIUS! phase (2.2s, NEVER overlaps the cart!):
     ///   custom Strawberry Scholar mascot on Fruit theme / Godot iq_genius Spine on Flower theme.
     /// - Huge curved arch Praise Title + FinishRainbowSweep + GlowRays/GlowCore
-    ///   + Full-width Fruit Picnic Cart on lush Orchard Grass Mound (7 dropping baskets + 2 spinning wooden wheels, ZERO flowers)
+    ///   + Fruit cart with seven dropping baskets that rolls left on Next
     ///   on Fruit theme / SortParad Spine on Flower theme + 3 hovering butterflies carried out on Disappear.
     /// - 3 GameData Cards (Time / Moves-or-IQ / Streak) with Normal/Hard/SuperHard backgrounds,
     ///   centered headers, and S/A/B/Rise badges stamped at BOTTOM-RIGHT (exact Godot reference!).
@@ -29,6 +29,7 @@ namespace SortStreak.Modern
     public sealed partial class ModernFinishView : MonoBehaviour
     {
         public event Action OnNextClicked;
+        public event Action<FinishSnapshot> OnFinishPresented;
         public event Action<string, int> OnAdRewardClicked;
         public event Action OnHomeClicked;
         public event Action OnPreviewRerollClicked;
@@ -36,7 +37,7 @@ namespace SortStreak.Modern
         internal bool IsShowingFinish => _root != null && _root.gameObject.activeSelf;
 
         private const float ExitUiFadeDur = 0.18f;
-        private const float CartExitDur = 0.90f;
+        private const float CartExitDur = GodotFruitCartHero.ExitDuration;
         private const int ProgressCellCount = 9;
 
         private struct DataCardSlot
@@ -103,6 +104,7 @@ namespace SortStreak.Modern
 
         // Bottom CTAs: GodotFinishAdButton (9-sliced orange) & NextButton (9-sliced blue)
         private GodotFinishAdButton _adButton;
+        internal RectTransform AdCoinSource => _adButton != null ? _adButton.RewardIcon : null;
         private FinishAdRewardEntry _drawnAdReward;
         private bool _adClaimed;
         private bool _canShowAdButton;
@@ -262,18 +264,33 @@ namespace SortStreak.Modern
             _rainbowImg.color = new Color(1f, 1f, 1f, 0f);
 
             // 3. Large Bold Curved Praise Title (exact Godot FinishTitleLabel arch spanning top above cart!)
-            _praiseTitleTmp = CreateTmp("PraiseTitle", rrt, new Vector2(0f, 745f), new Vector2(980f, 196f), "PERFECT!", 116, Color.white, true);
+            _praiseTitleTmp = CreateTmp("PraiseTitle", rrt, new Vector2(0f, 754f), new Vector2(930f, 196f), "PERFECT!", 132, Color.white, false);
             _praiseTitleTmp.fontStyle = FontStyles.Bold;
             _praiseTitleTmp.enableAutoSizing = true;
             _praiseTitleTmp.textWrappingMode = TextWrappingModes.NoWrap;
             _praiseTitleTmp.fontSizeMin = 58;
-            _praiseTitleTmp.fontSizeMax = 118;
-            _praiseTitleTmp.enableVertexGradient = true;
-            _praiseTitleTmp.outlineWidth = 0.34f;
+            _praiseTitleTmp.fontSizeMax = 132;
+            _praiseTitleTmp.characterSpacing = 1.5f;
+            _praiseTitleTmp.enableVertexGradient = false;
+            // Instance the SDF material so only the victory headline gets the raised blue edge.
+            var praiseMat = _praiseTitleTmp.fontMaterial;
+            if (praiseMat != null)
+            {
+                praiseMat.EnableKeyword("OUTLINE_ON");
+                praiseMat.EnableKeyword("UNDERLAY_ON");
+                praiseMat.SetColor(ShaderUtilities.ID_OutlineColor, new Color32(52, 151, 255, 255));
+                praiseMat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.36f);
+                praiseMat.SetFloat(ShaderUtilities.ID_FaceDilate, 0.08f);
+                praiseMat.SetColor(ShaderUtilities.ID_UnderlayColor, new Color32(28, 81, 191, 255));
+                praiseMat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.65f);
+                praiseMat.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.32f);
+                praiseMat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.06f);
+                _praiseTitleTmp.UpdateMeshPadding();
+            }
             _praiseTitleRt = _praiseTitleTmp.rectTransform;
             _praiseCurve = _praiseTitleTmp.gameObject.AddComponent<GodotCurvedTitleTMP>();
-            _praiseCurve.arcHeight = 46f;
-            _praiseCurve.maxHalfSpan = 410f;
+            _praiseCurve.arcHeight = 26f;
+            _praiseCurve.maxHalfSpan = 465f;
 
             // 4. Fruit Cart Hero (grounded on Orchard Grass with clean breathing gap above the 3 cards; Flower theme hidden):
             _fruitCart = GodotFruitCartHero.Create(rrt, new Vector2(0f, 355f), 0.87f);
@@ -326,8 +343,9 @@ namespace SortStreak.Modern
                 bg.preserveAspect = false;
                 bg.raycastTarget = false;
 
-                // Centered header in top colored band of gamedata_bg_*
-                var titleTmp = CreateTmp("Title", crt, new Vector2(0f, 80f), new Vector2(236f, 58f), titles[i], 37, Color.white, true);
+                // All three 300px card backgrounds have their header between rows 28 and 110.
+                float headerY = crt.sizeDelta.y * (0.5f - 69f / 300f);
+                var titleTmp = CreateTmp("Title", crt, new Vector2(0f, headerY), new Vector2(236f, 58f), titles[i], 37, Color.white, true);
                 titleTmp.fontStyle = FontStyles.Bold;
                 titleTmp.enableAutoSizing = true;
                 titleTmp.fontSizeMin = 19;
@@ -511,15 +529,8 @@ namespace SortStreak.Modern
             _theme = theme;
             if (_root == null) return;
 
-            // Native 760x156 crisp Godot blue pill with uniform white border
-            var nextSp = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/Finish/godot_btn_next_blue")
-                ?? (PolishMaterialRegistry.Instance != null ? PolishMaterialRegistry.Instance.GetSprite("common_btn_bg_secondary") : null);
             if (_nextBtnBg != null)
-            {
-                _nextBtnBg.sprite = nextSp;
-                _nextBtnBg.color = Color.white;
-                _nextBtnBg.type = Image.Type.Simple;
-            }
+                PlayButtonStyle.Apply(_nextBtnBg, PlayButtonStyle.Tone.Blue, _nextBtnRt.sizeDelta.y);
 
             if (_adButton != null) _adButton.ApplyTheme(theme);
             if (_iqOverlay != null) _iqOverlay.ApplyTheme(theme);
@@ -558,10 +569,10 @@ namespace SortStreak.Modern
                 snap.Seconds,
                 snap.Moves,
                 snap.StreakCount,
-                snap.IqScore,
+                snap.IsCoinBonusLevel ? 0 : snap.IqScore,
                 _theme,
                 snap.IsPreviewMode,
-                snap.ForceRiseBadge);
+                snap.ForceRiseBadge, snap.InitialItemCount);
             _drawnAdReward = GodotFinishRatings.DrawAdReward(snap.LevelId);
 
             // Exact Godot finish_ad_reward2.0 AB flag + reward availability check
@@ -599,8 +610,8 @@ namespace SortStreak.Modern
         private void ShowFinishIntro(FinishSnapshot snap)
         {
             // Separate Pre-Finish IQ GENIUS! celebration phase (Godot iq_genius_feedback_step.gd):
-            // Plays cleanly on its own canvas for 2.2s BEFORE the Cart rolls in -> ZERO overlap!
-            bool triggerIqGenius = snap.IqScore >= 115;
+            // The IQ phase finishes before the cart appears.
+            bool triggerIqGenius = !snap.IsCoinBonusLevel && snap.IqScore >= IqRound.Genius;
             if (triggerIqGenius && _iqOverlay != null)
             {
                 _mainContainer.gameObject.SetActive(false);
@@ -656,15 +667,10 @@ namespace SortStreak.Modern
             bool isHard = snap.Difficulty == 1;
             bool isSuperHard = snap.Difficulty >= 2;
 
-            // Large Curved Praise Title & Godot 3-tier difficulty color theme
+            // Keep the same headline treatment across difficulty tiers.
             _praiseTitleTmp.text = snap.IsCoinBonusLevel
                 ? GodotLocalization.Tr("BONUS_LEVEL_TITLE", "Bonus Level").ToUpperInvariant()
                 : _activeEval.PraiseTitle;
-            Color topCol = isSuperHard ? GodotFinishRatings.SuperHardTop : (isHard ? GodotFinishRatings.HardTop : GodotFinishRatings.NormalTop);
-            Color botCol = isSuperHard ? GodotFinishRatings.SuperHardBot : (isHard ? GodotFinishRatings.HardBot : GodotFinishRatings.NormalBot);
-            Color outCol = isSuperHard ? GodotFinishRatings.SuperHardOutline : (isHard ? GodotFinishRatings.HardOutline : GodotFinishRatings.NormalOutline);
-            _praiseTitleTmp.colorGradient = new VertexGradient(topCol, topCol, botCol, botCol);
-            _praiseTitleTmp.outlineColor = outCol;
             _praiseTitleRt.localScale = Vector3.one * 0.62f;
             _praiseTitleTmp.alpha = 0f;
             if (_praiseCurve != null) _praiseCurve.MarkDirty();
@@ -759,8 +765,10 @@ namespace SortStreak.Modern
                 if (!useFruitCart) GodotSpineHelper.ReplayUI(_flowerCartSpine, "Appear", false, "Loop", true);
             }
 
-            AudioService.Instance.PlaySfx("level_complete_rich");
-            AudioService.Instance.PlaySfx("finish_cart_appear_iterated");
+            var audio = AudioService.Instance;
+            audio.PlaySfx(AudioService.WinSound(_activeSnap.Difficulty), _activeSnap.FirstWinToday ? .5f : .72f);
+            audio.PlaySfx(_activeSnap.Difficulty > 0 ? "finish_cart_appear_hard" : "finish_cart_appear", .52f);
+            if (_activeSnap.FirstWinToday) audio.PlaySfx("daily_first_win_praise_v2", .9f);
             HapticService.Instance.Trigger(HapticEvent.FinishPotDrop);
 
             // Spawn Godot Fireworks + Side Confetti Cannons immediately (at Z=-5.4 in front of Canvas plane)
@@ -809,6 +817,11 @@ namespace SortStreak.Modern
                 if (i < 2) yield return new WaitForSecondsRealtime(0.45f);
             }
 
+            // One announcement for the whole set of badges, after the first-win voice.
+            if (_activeEval.TimeBadge == FinishBadgeKind.Rise || _activeEval.SecondBadge == FinishBadgeKind.Rise ||
+                _activeEval.StreakBadge == FinishBadgeKind.Rise)
+                AudioService.Instance.PlaySfx("record_break_praise", .9f);
+
             // Wait for last card stamp to impact (~0.55s)
             yield return new WaitForSecondsRealtime(0.55f);
 
@@ -822,7 +835,11 @@ namespace SortStreak.Modern
 
             yield return new WaitForSecondsRealtime(0.25f);
             _entranceDone = true;
-            if (!_nextRequested && !_finishAdBusy) _nextBtn.interactable = true;
+            if (!_nextRequested && !_finishAdBusy)
+            {
+                _nextBtn.interactable = true;
+                OnFinishPresented?.Invoke(_activeSnap);
+            }
         }
 
         private IEnumerator RevealRainbowRoutine()
@@ -966,6 +983,7 @@ namespace SortStreak.Modern
             for (int b = 0; b < 3; b++)
             {
                 if (_butterflies[b] == null) continue;
+                _butterflies[b].canvasRenderer.SetAlpha(1f);
                 _butterflies[b].gameObject.SetActive(true);
                 GodotSpineHelper.ReplayUI(_butterflies[b], "animation", true);
             }
@@ -980,6 +998,8 @@ namespace SortStreak.Modern
             if (_cpTooltipGo != null) _cpTooltipGo.SetActive(false);
             AudioService.Instance.PlaySfx("button");
             AudioService.Instance.PlaySfx("finish_cart_exit");
+            if (_activeSnap != null && !_activeSnap.IsPreviewMode)
+                GetComponent<ModernCoinFlights>()?.PlayWin(_nextBtnRt);
             if (_exitRoutine != null) StopCoroutine(_exitRoutine);
             _exitRoutine = StartCoroutine(PlayGodotExitAndAdvance());
         }
@@ -987,9 +1007,7 @@ namespace SortStreak.Modern
         private IEnumerator PlayGodotExitAndAdvance()
         {
             bool useFruitCart = _theme == BoardVisualTheme.FruitSwipeArt || _flowerCartSpine == null;
-            if (useFruitCart && _fruitCart != null)
-                _fruitCart.PlayDisappear();
-            else if (_flowerCartSpine != null)
+            if (!useFruitCart && _flowerCartSpine != null)
                 GodotSpineHelper.ReplayUI(_flowerCartSpine, "Disappear", false);
 
             _butterfliesCarryOut = true;
@@ -1003,6 +1021,12 @@ namespace SortStreak.Modern
                 t += Time.unscaledDeltaTime;
                 _uiFadeGroup.alpha = 1f - Mathf.Clamp01(t / ExitUiFadeDur);
                 float decoA = 1f - Mathf.Clamp01(t / 0.30f);
+                if (useFruitCart)
+                {
+                    if (_fruitCart != null) _fruitCart.SetExitTime(t);
+                    foreach (var butterfly in _butterflies)
+                        if (butterfly != null) butterfly.canvasRenderer.SetAlpha(1f - Mathf.Clamp01(t / CartExitDur));
+                }
                 _rainbowImg.color = new Color(1f, 1f, 1f, decoA);
                 _praiseTitleTmp.alpha = decoA;
                 _glowRays.color = new Color(1f, 0.94f, 0.72f, decoA * 0.78f);
@@ -1058,6 +1082,12 @@ namespace SortStreak.Modern
 
             if (_entranceDone && !_nextRequested && !_finishAdBusy && Input.GetKeyDown(KeyCode.Escape))
             {
+                var shell = GetComponent<ModernShellController>();
+                if (shell != null && shell.ActivePopup == ModernPopupKind.RateUs)
+                {
+                    shell.PopupsView.DismissRateUs();
+                    return;
+                }
                 AudioService.Instance.PlaySfx("button");
                 if (_activeSnap != null && _activeSnap.IsPreviewMode)
                     OnPreviewCloseClicked?.Invoke();
@@ -1160,6 +1190,14 @@ namespace SortStreak.Modern
 
         private void StopAllActiveRoutines()
         {
+            if (IsShowingFinish && _activeSnap != null)
+            {
+                var audio = AudioService.Instance;
+                audio.StopSfx(AudioService.WinSound(_activeSnap.Difficulty));
+                audio.StopSfx("daily_first_win_praise_v2");
+                audio.StopSfx("record_break_praise");
+                audio.StopSfx(_activeSnap.Difficulty > 0 ? "finish_cart_appear_hard" : "finish_cart_appear");
+            }
             StopAllCoroutines();
             ClearTreeNotice();
             ClearWinStandings();

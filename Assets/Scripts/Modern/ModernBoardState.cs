@@ -31,7 +31,8 @@ namespace SortStreak.Modern
         DailyCheckIn,
         StoryAlbum,
         RankSeasonResult,
-        SceneComplete
+        SceneComplete,
+        RateUs
     }
 
     public sealed class ColumnSnapshot
@@ -51,6 +52,8 @@ namespace SortStreak.Modern
         public bool JustArrived;
     }
 
+    internal enum BoosterLesson { None, Hint, AddRope }
+
     public sealed class BoardViewSnapshot
     {
         public bool ShowFruitTreeStreak;
@@ -62,11 +65,11 @@ namespace SortStreak.Modern
         public int Moves;
         public int Coins;
         public int WinStreak;
-        public int RestartStreakAtRisk;
         public int ComboStreak;
         public int IqScore;
         public bool IsWon;
         public bool IsDead;
+        public bool UndoLocked, HintLocked, RopeLocked;
         public bool CanUndo;
         public bool CanAddRope;
         public int UndoCount;
@@ -80,6 +83,7 @@ namespace SortStreak.Modern
         public string HeaderTitle = "";
         public string ToastMessage = "";
         public bool IsTutorialLevel;
+        internal BoosterLesson GuidedBooster;
         public bool ShowTutorialIntro;
         public string TutorialText = "";
         public int SunColor = -1;
@@ -153,7 +157,7 @@ namespace SortStreak.Modern
         public int RankPosition;
         public int RankTier = 1;
         public long RankEndsAtMs;
-        public string RankItem = "elk";
+        public string RankItem = RankSeason.ParrotIcon;
         public int TowerAnchorDay;
         public string ProfileCountry;
         public string RankTierName = "Bronze League";
@@ -167,6 +171,7 @@ namespace SortStreak.Modern
 
     public sealed class FinishSnapshot
     {
+        public bool FirstWinToday;
         public SortStreak.Tower.BloomTowerTier FruitTreeReward;
         public int FruitTreeProgress;
         public int LevelId;
@@ -181,6 +186,7 @@ namespace SortStreak.Modern
         public int StreakCount;
         public int IqScore;
         public int ClearProgressCurrent;
+        public int InitialItemCount;
         public int ClearProgressMax;
         public bool CanClaimAdReward;
         public bool AdRewardClaimed;
@@ -214,7 +220,7 @@ namespace SortStreak.Modern
     {
         public int Tier = 1;
         public long EndsAtMs;
-        public string CollectIcon = "elk";
+        public string CollectIcon = RankSeason.ParrotIcon;
         public int PlayerRank = 1;
         public int PreviousPlayerRank = 1;
         public int PlayerScore;

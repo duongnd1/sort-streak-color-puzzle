@@ -31,7 +31,6 @@ namespace SortStreak.Modern
             public SpriteRenderer IceSr;
             public SpriteRenderer MysterySr;
             public int ColorIndex = -1;
-            public float BaseScale = 1f;
             public float ComputedScale = 1f;
             public float LandBounceTimer;
             public float LandBounceDelay;
@@ -50,6 +49,8 @@ namespace SortStreak.Modern
             public SpriteRenderer DropTick;
             public Transform PotTransform;
             public SpriteRenderer PotSr;
+            public SpriteRenderer PotShadow;
+            public float PotFootHeight;
             public SpriteRenderer PotIceSr;
             public Material PotMeltMat;
             public GameObject WoodLockRoot;
@@ -65,6 +66,7 @@ namespace SortStreak.Modern
             public readonly List<FlowerVisual> Flowers = new List<FlowerVisual>();
             public Vector3 BaseLocalPos;
             public float RopeLengthPx;
+            public float BreezeScale = 1f;
             public float SlotStepPx;
             public float RopeWidthPx;
             public float PotBaseScale = 1f;
@@ -77,6 +79,7 @@ namespace SortStreak.Modern
             public float[] PendingRefillDepths;
             public int LastTargetColor = -99;
             public bool LastIsRankPot;
+            public bool IsParrotNest;
         }
 
         private sealed class FlightVisual
@@ -90,6 +93,7 @@ namespace SortStreak.Modern
             public float StartScale = 1f;
             public float EndScale = 1f;
             public bool ShrinkAtEnd;
+            public SpriteRenderer[] UndoLights;
             public int HideSlot = -1;
             public int HideStartIndex;
             public int HideCount;
@@ -139,6 +143,9 @@ namespace SortStreak.Modern
         public int QuotaDisplayLimit => _pendingQuotaSlots.Count == 0 ? int.MaxValue : _pendingQuotaSlots.Min;
         private const float ClearDuration = 0.81f;
         public bool IsHarvesting => _completionShows.Count > 0 || _flights.Exists(f => f.ShrinkAtEnd);
+        private const double FinalBasketHoldSeconds = 1.0;
+        private double _finalBasketHoldUntil;
+        public bool WaitingForFinish => IsHarvesting || Time.unscaledTimeAsDouble < _finalBasketHoldUntil;
 
         private static readonly string[] GodotComboSkins =
         {
@@ -155,6 +162,7 @@ namespace SortStreak.Modern
         public bool FullJuiceEnabled { get; set; } = true;
         public Func<Vector3> GetRankCollectTargetWorld;
         public Func<int, Vector3> GetQuotaSlotTargetWorld;
+        public Canvas HudCanvas { get; set; }
 
         private MicroCameraShake _cameraShake;
         private readonly List<ColumnRig> _rigs = new List<ColumnRig>();
@@ -175,11 +183,12 @@ namespace SortStreak.Modern
         private int _boardColorIndex;
         private SpriteRenderer _shelfSr;
         private const float ShelfTargetH = 1.38f;
+        internal const float MaxBasketWidthPulse = 1.015f;
+        // The beam center is at row 42.5 of board.png. Seat the base on its top lip.
+        private const float ShelfSeatY = ShelfTargetH * (42.5f - 21f) / 243f;
         private float _potTargetWorld = 0.94f;
-        private float _basketCenterY;
         private const float FirstItemPx = 82f;
         private float _lastCameraAspect = -1f;
-        private bool _noMovesLayout;
         private Rect _lastSafeArea;
 
         private BoardViewSnapshot _lastSnapshot;
@@ -190,6 +199,7 @@ namespace SortStreak.Modern
         private float _ppu = 100f;
         private float _colPitchPx = 148f;
         private float _slotStepPx = 88f;
+        private float _selectionLiftWorld;
         private float _flowerTargetWorld = 0.86f;
         private float _ropeTopWorldY = 1.95f;
         private float _boardSpanWidthWorld = 6.3f;
@@ -357,7 +367,9 @@ namespace SortStreak.Modern
                 _boardColorIndex = _backdropRandom.Next(BoardColors.Length);
                 if (boardCamera != null) boardCamera.backgroundColor = BoardColors[_boardColorIndex];
             }
-            bool isActualNewLevel = forceIntro || snap.LevelId != _lastBoardLevelId || _rigs.Count == 0;
+            // An empty won board may still be showing the final basket flight.
+            bool isActualNewLevel = forceIntro || snap.LevelId != _lastBoardLevelId || (_rigs.Count == 0 && !snap.IsWon);
+            if (isActualNewLevel || !snap.IsWon) _finalBasketHoldUntil = 0;
             if (isActualNewLevel || themeChanged)
             {
                 bool themeChangedOnly = themeChanged && !isActualNewLevel;
@@ -392,7 +404,6 @@ namespace SortStreak.Modern
             int maxCap,
             out float pitchWorld,
             out float startX,
-            out float slotStepWorld,
             out float ropeLengthPx,
             out float potTargetWorld)
         {
@@ -415,31 +426,36 @@ namespace SortStreak.Modern
             _boardSpanWidthWorld = count * pitchWorld;
             startX = -((count - 1) * 0.5f) * pitchWorld;
 
-            potTargetWorld = Mathf.Min(0.72f, pitchWorld * 0.86f);
+            // The painted rim spans 96–97% of the fruit sprite. Its padding is the gap.
+            potTargetWorld = pitchWorld;
             _potTargetWorld = potTargetWorld;
 
             // The rope origin is the beam center. Rest the basket base on its upper edge.
             float potH = potTargetWorld * (220f / 190f);
-            _basketCenterY = 0.09f + potH * 0.5f;
             float topHudPx = ModernHudView.HeaderInset(topSafe, canvasH) + ModernHudView.ShelfBottom + 23f;
             float botHudPx = ModernHudView.DockPad(canvasH) + 216f;
-            // The notice can overlap the rope tails, but must clear the last row of fruit.
-            if (_noMovesLayout) botHudPx += 156f;
+            // The no-moves notice overlays the board without changing its play area.
             float topPlayWorldY = (camH * 0.5f) - (topHudPx / Mathf.Max(1f, canvasH)) * camH;
             float botPlayWorldY = -(camH * 0.5f) + (botHudPx / Mathf.Max(1f, canvasH)) * camH;
 
-            _ropeTopWorldY = topPlayWorldY - _basketCenterY - potH * 0.5f;
+            _ropeTopWorldY = topPlayWorldY - ShelfSeatY - potH;
             float checkClearance = Mathf.Lerp(0.70f, 1.30f, Mathf.InverseLerp(1920f, 2400f, canvasH));
             float firstItem = FirstItemPx / _ppu;
             float tail = ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 0.65f : 0.72f;
             float steps = maxCap - 1 + tail;
             float available = _ropeTopWorldY - botPlayWorldY - checkClearance;
-            slotStepWorld = Mathf.Clamp((available - firstItem) / Mathf.Max(steps, 1f), 0.25f, 0.95f);
-            _slotStepPx = slotStepWorld * _ppu;
-            ropeLengthPx = firstItem * _ppu + steps * _slotStepPx;
+            float originalStep = Mathf.Clamp((available - firstItem) / Mathf.Max(steps, 1f), 0.25f, 0.95f);
+            ropeLengthPx = (firstItem + steps * originalStep) * _ppu;
             float slack = available - ropeLengthPx / _ppu;
             _ropeTopWorldY -= Mathf.Max(0f, slack) * 0.5f;
-            _flowerTargetWorld = Mathf.Min(0.90f, Mathf.Min(pitchWorld * 0.90f, slotStepWorld * 0.94f));
+            _flowerTargetWorld = Mathf.Min(0.90f, Mathf.Min(pitchWorld * 0.90f, originalStep * 0.94f));
+
+            // Fruit art occupies about 92% of its square, including the rim. Halve the
+            // visible gap, keeping one shared pitch for placement, dragging and hit testing.
+            float itemHeight = _flowerTargetWorld * (ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 0.92f : 1f);
+            float gap = (originalStep - itemHeight) * 0.5f;
+            _slotStepPx = (itemHeight + gap) * _ppu;
+            _selectionLiftWorld = Mathf.Min(0.12f, gap * 0.6f);
         }
 
         private void ReconcileColumnsInPlace(BoardViewSnapshot snap)
@@ -451,7 +467,7 @@ namespace SortStreak.Modern
                 if (col.Capacity > maxCap) maxCap = col.Capacity;
 
             ComputeResponsiveBoardMetrics(count, maxCap, out float pitchWorld, out float startX,
-                out _, out float ropeLengthPx, out float potTargetWorld);
+                out float ropeLengthPx, out float potTargetWorld);
 
             RefreshBoardDecorSprites();
 
@@ -468,6 +484,8 @@ namespace SortStreak.Modern
                 if (oldBySlot.TryGetValue(colSnap.SlotId, out var existing))
                 {
                     existing.BaseLocalPos = targetPos;
+                    existing.SlotStepPx = _slotStepPx;
+                    FitPotToShelf(existing, potTargetWorld);
                     nextRigs.Add(existing);
                     keptSlots.Add(colSnap.SlotId);
                 }
@@ -507,7 +525,6 @@ namespace SortStreak.Modern
 
         private void RebuildColumns(BoardViewSnapshot snap, bool playIntro)
         {
-            _noMovesLayout = snap.IsDead;
             CancelDrag();
             _selectedSlot = -1;
             _selectedCut = -1;
@@ -520,7 +537,7 @@ namespace SortStreak.Modern
                 if (col.Capacity > maxCap) maxCap = col.Capacity;
 
             ComputeResponsiveBoardMetrics(count, maxCap, out float pitchWorld, out float startX,
-                out _, out float ropeLengthPx, out float potTargetWorld);
+                out float ropeLengthPx, out float potTargetWorld);
 
             RefreshBoardDecorSprites();
 
@@ -610,6 +627,7 @@ namespace SortStreak.Modern
             ropeGo.transform.SetParent(colGo.transform, false);
             rig.RopeView = ropeGo.AddComponent<GodotRopeMeshView>();
             rig.RopeView.Feedback.Settings.SetEnhancedResponseEnabled(FullJuiceEnabled);
+            rig.RopeView.Feedback.Settings.InteractionAmplitude = RopeSpringSystem.ItemMotionScale;
 
             // 1b. Rope Top Cap (hook knot below pot)
             var topCapGo = new GameObject("RopeTopCap");
@@ -631,10 +649,14 @@ namespace SortStreak.Modern
             RoundLaneEnds(rig.DropHintSr);
             rig.DropTick = CreateDestinationMarker(colGo.transform, "DropCheck", "mark_tick", 18);
 
-            // 2. Flower Pot / Basket / Special Rank Gift Box
+            // 2. Flower pot, fruit basket or rank target
+            rig.PotShadow = new GameObject("BasketContactShadow").AddComponent<SpriteRenderer>();
+            rig.PotShadow.transform.SetParent(colGo.transform, false);
+            rig.PotShadow.sprite = GodotThemeCatalog.LoadResourceSprite("FruitSwipeArt/Sprites/UI/FruitRank/shadow");
+            rig.PotShadow.sortingOrder = 11;
+            rig.PotShadow.color = Color.clear;
             var potGo = new GameObject("Pot");
             potGo.transform.SetParent(colGo.transform, false);
-            potGo.transform.localPosition = new Vector3(0f, _basketCenterY, 0f);
             rig.PotTransform = potGo.transform;
             rig.PotSr = potGo.AddComponent<SpriteRenderer>();
             rig.PotSr.sortingOrder = 32;
@@ -668,7 +690,8 @@ namespace SortStreak.Modern
             lockGo.transform.localPosition = new Vector3(0f, lockCenterY, 0f);
             rig.WoodLockRoot = lockGo;
             rig.WoodDoorLock = lockGo.AddComponent<GodotWoodDoorLock>();
-            rig.WoodDoorLock.Build(potTargetWorld * 0.92f, fullLockH, 36);
+            // The door covers the rope, independently of the wider basket above it.
+            rig.WoodDoorLock.Build(Mathf.Min(0.80f, potTargetWorld * 0.92f) * 0.92f, fullLockH, 36);
             ConfigureWoodDoorCondition(rig, col);
             rig.WasLocked = col.IsLocked;
             rig.LastLockRemaining = col.LockRemaining;
@@ -691,7 +714,7 @@ namespace SortStreak.Modern
             int poolCount = Mathf.Max(col.Capacity, col.Flowers.Length);
             for (int f = 0; f < poolCount; f++)
             {
-                var fv = CreateFlowerVisual(colGo.transform, f, slotStepPx, flowerTargetWorld);
+                var fv = CreateFlowerVisual(colGo.transform, f, slotStepPx);
                 rig.Flowers.Add(fv);
             }
 
@@ -713,6 +736,7 @@ namespace SortStreak.Modern
             int targetColor = col.TargetColor;
             rig.LastTargetColor = targetColor;
             rig.LastIsRankPot = isRankPot;
+            rig.IsParrotNest = isRankPot && _lastSnapshot.RankCollectIcon == RankSeason.ParrotIcon;
             rig.LastIsSunPot = col.IsSunPot;
             rig.Thawing = false;
             Texture2D midTex = GodotThemeCatalog.GetRopeMidTexture(targetColor, ActiveTheme);
@@ -750,27 +774,50 @@ namespace SortStreak.Modern
             if (rig.PotSr != null)
             {
                 Sprite potSp = col.IsSunPot ? GodotThemeCatalog.GetSunPotSprite()
+                    : rig.IsParrotNest ? GodotThemeCatalog.GetRankGiftSprite(RankSeason.ParrotIcon)
                     : isRankPot ? GodotThemeCatalog.GetRankEmptyPotSprite() : null;
                 if (potSp == null) potSp = GodotThemeCatalog.GetPotSprite(targetColor, col.IsLocked, ActiveTheme);
                 rig.PotSr.sprite = potSp;
-                if (potSp != null)
-                {
-                    // gift_empty.png is square (540x540, 86% fill) whereas FruitSwipe baskets are tall (190x220, 99% fill)
-                    float widthMult = isRankPot
-                        ? (ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 1.24f : 1.15f)
-                        : 1.0f;
-                    rig.PotBaseScale = (potTargetWorld * widthMult) / Mathf.Max(0.2f, potSp.bounds.size.x);
-                    rig.PotTransform.localScale = Vector3.one * rig.PotBaseScale;
-                    if (rig.PotIceSr.sprite != null)
-                    {
-                        // Ice covers 143 of the 180 source pixels. Fit the exposed part to the basket.
-                        float width = potSp.bounds.size.x * (ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 1.23f : 1.05f);
-                        rig.PotIceSr.transform.localScale = Vector3.one * (width / rig.PotIceSr.sprite.bounds.size.x);
-                        rig.PotIceSr.transform.localPosition = Vector3.down * (potSp.bounds.size.y * 0.09f);
-                    }
-                }
+                FitPotToShelf(rig, potTargetWorld);
             }
 
+        }
+
+        // Normalize the visible rim using the transparent borders of each source sprite.
+        internal static float BasketWidthFactor(bool sun, bool giftBox, bool flowerPot)
+        {
+            if (sun) return 0.96f * 199f / 144f;
+            if (giftBox) return 0.96f * 540f / 392f;
+            return flowerPot ? 0.96f * 180f / 144f : 1f;
+        }
+
+        private void FitPotToShelf(ColumnRig rig, float width)
+        {
+            var sprite = rig.PotSr.sprite;
+            if (sprite == null) return;
+            bool fruit = ActiveTheme == BoardVisualTheme.FruitSwipeArt;
+            bool giftBox = rig.LastIsRankPot && !rig.IsParrotNest;
+            float widthMult = BasketWidthFactor(rig.LastIsSunPot, giftBox, !fruit && !rig.IsParrotNest);
+            rig.PotBaseScale = width * widthMult / Mathf.Max(0.2f, sprite.bounds.size.x);
+            float bottomPad = rig.IsParrotNest ? 0.01f : giftBox ? 66f / 540f
+                : rig.LastIsSunPot ? 31f / 198f : fruit ? 4f / 220f : 21f / 184f;
+            rig.PotFootHeight = (-sprite.bounds.min.y - bottomPad * sprite.bounds.size.y) * rig.PotBaseScale;
+            rig.PotTransform.localScale = Vector3.one * rig.PotBaseScale;
+            rig.PotTransform.localPosition = Vector3.up * (ShelfSeatY + rig.PotFootHeight);
+
+            if (rig.PotIceSr.sprite != null)
+            {
+                // Match the 140 visible pixels of ice to the rim, even on padded sprites.
+                float iceWidth = sprite.bounds.size.x * (0.96f * 180f / 140f) / widthMult;
+                rig.PotIceSr.transform.localScale = Vector3.one * (iceWidth / rig.PotIceSr.sprite.bounds.size.x);
+                // The ice has 22 pixels of padding on the left and 18 on the right.
+                rig.PotIceSr.transform.localPosition = new Vector3(-iceWidth * (2f / 180f), -sprite.bounds.size.y * 0.09f, 0f);
+            }
+
+            if (rig.PotShadow.sprite == null) return;
+            Vector3 size = rig.PotShadow.sprite.bounds.size;
+            rig.PotShadow.transform.localPosition = Vector3.up * ShelfSeatY;
+            rig.PotShadow.transform.localScale = new Vector3(width / size.x, width * 0.16f / size.y, 1f);
         }
 
         private static void ApplyRopeCapSprite(SpriteRenderer sr, Sprite sp, float targetWorldWidth)
@@ -815,7 +862,7 @@ namespace SortStreak.Modern
             shadow.transform.localPosition = new Vector3(0.55f, -1f, 0f) * (width * offset);
         }
 
-        private FlowerVisual CreateFlowerVisual(Transform parent, int index, float slotStepPx, float targetWorldSize)
+        private FlowerVisual CreateFlowerVisual(Transform parent, int index, float slotStepPx)
         {
             var root = new GameObject($"Flower_{index}");
             root.transform.SetParent(parent, false);
@@ -854,8 +901,7 @@ namespace SortStreak.Modern
                 Shadow = AddShadow(mainSr, 19),
                 HaloSr = haloSr,
                 IceSr = iceSr,
-                MysterySr = mysSr,
-                BaseScale = targetWorldSize
+                MysterySr = mysSr
             };
         }
 
@@ -874,7 +920,8 @@ namespace SortStreak.Modern
                 _rigBySlot[col.SlotId] = rig;
 
                 bool isRankPot = !col.IsSunPot && IsRankItem(col.TargetColor);
-                if (rig.LastTargetColor != col.TargetColor || rig.LastIsRankPot != isRankPot || rig.LastIsSunPot != col.IsSunPot)
+                if (rig.LastTargetColor != col.TargetColor || rig.LastIsRankPot != isRankPot || rig.LastIsSunPot != col.IsSunPot ||
+                    rig.IsParrotNest != (isRankPot && snap.RankCollectIcon == RankSeason.ParrotIcon))
                     ApplyColumnRopeAndPotVisuals(rig, col, isRankPot, _potTargetWorld);
 
                 if (col.IsFrozenPot)
@@ -919,11 +966,12 @@ namespace SortStreak.Modern
                     rig.LastLockTheme = ActiveTheme;
                 }
 
-                // Subtle centered item preview inside the empty Rank Gift Box window
+                // The nest already includes its parrot. Only empty boxes need a separate badge.
                 if (rig.RankBadgeRoot != null)
                 {
-                    rig.RankBadgeRoot.SetActive(isRankPot);
-                    if (isRankPot && rig.RankBadgeSr != null)
+                    bool showBadge = isRankPot && !rig.IsParrotNest;
+                    rig.RankBadgeRoot.SetActive(showBadge);
+                    if (showBadge && rig.RankBadgeSr != null)
                     {
                         var itemSp = GodotThemeCatalog.GetRankCollectSprite(snap.RankCollectIcon);
                         rig.RankBadgeSr.sprite = itemSp;
@@ -943,7 +991,7 @@ namespace SortStreak.Modern
 
                 // Ensure enough pooled flower slots
                 while (rig.Flowers.Count < col.Flowers.Length)
-                    rig.Flowers.Add(CreateFlowerVisual(rig.Root.transform, rig.Flowers.Count, rig.SlotStepPx, _flowerTargetWorld));
+                    rig.Flowers.Add(CreateFlowerVisual(rig.Root.transform, rig.Flowers.Count, rig.SlotStepPx));
 
                 bool isHintSource = snap.HintFromSlot == col.SlotId;
                 bool isHintTarget = snap.HintToSlot == col.SlotId;
@@ -973,7 +1021,7 @@ namespace SortStreak.Modern
                         fv.MainSr.sprite = sp;
                         if (sp != null)
                         {
-                            fv.ComputedScale = (fv.BaseScale * GetBoardItemScaleMult(colorIdx)) / Mathf.Max(0.2f, sp.bounds.size.x);
+                            fv.ComputedScale = (_flowerTargetWorld * GetBoardItemScaleMult(colorIdx)) / Mathf.Max(0.2f, sp.bounds.size.x);
                             fv.Root.transform.localScale = Vector3.one * fv.ComputedScale;
                             if (iced && fv.IceSr.sprite != null)
                             {
@@ -1010,7 +1058,7 @@ namespace SortStreak.Modern
                         fv.HaloSr.gameObject.SetActive(false);
                         if (fv.MysterySr.sprite != null)
                         {
-                            fv.ComputedScale = fv.BaseScale / Mathf.Max(0.2f, fv.MysterySr.sprite.bounds.size.x);
+                            fv.ComputedScale = _flowerTargetWorld / Mathf.Max(0.2f, fv.MysterySr.sprite.bounds.size.x);
                             fv.Root.transform.localScale = Vector3.one * fv.ComputedScale;
                         }
                     }
@@ -1035,6 +1083,7 @@ namespace SortStreak.Modern
                     }
                     else
                     {
+                        AudioService.Instance.PlaySfx("supply_pot_refill", .55f);
                         rig.RefillMotion = new GodotRefillInplaceMotion(_colPitchPx, depths, col.IsLocked, new Vector2(70f, rig.RopeLengthPx));
                     }
                 }
@@ -1136,6 +1185,14 @@ namespace SortStreak.Modern
             // Capture landing effects to trigger right on exact touchdown (no premature rope swing or double fruit!)
             Action onTouchdown = () =>
             {
+                // An accepted move may retire its destination before the fruit lands.
+                // The event retains both the original stack and the actual segment size.
+                if (movedLen > 0)
+                {
+                    AudioService.Instance.PlaySfx(AudioService.FruitSound(movedLen, false));
+                    if (ev.DestinationStartIndex > 0)
+                        AudioService.Instance.PlaySfx("juice_merge_set2", .43f);
+                }
                 if (ev.CupsCollected == 0)
                 {
                     if (_rigBySlot.TryGetValue(ev.ToSlot, out var landRig))
@@ -1149,18 +1206,18 @@ namespace SortStreak.Modern
                     if (FullJuiceEnabled)
                         GodotVfxLibrary.SpawnLandingSparkles(boardRoot, toWorld, leadColor, 76);
 
-                    // Base move SFX + Haptic on touchdown
-                    AudioService.Instance.PlaySfx(movedLen >= 2 ? "juice_merge_set1" : "juice_move");
                     HapticService.Instance.Trigger(movedLen >= 2 ? HapticEvent.FlowerMerge : HapticEvent.MoveOk);
                 }
 
                 // First-Link audio & Spine banner (Godot FirstLinkFeedbackPlayer: effect_combo_flower_clear + combo_play + skin)
-                if (!_firstLinkPlayed && FullJuiceEnabled && movedLen >= 2)
+                bool firstLink = !_firstLinkPlayed && FullJuiceEnabled && movedLen >= 2;
+                if (firstLink)
                 {
                     _firstLinkPlayed = true;
                     string[] firstLinks = { "first_link_perfect_match", "first_link_nice_link", "first_link_smart_move", "first_link_full_bloom" };
                     int pickIdx = UnityEngine.Random.Range(0, firstLinks.Length);
-                    AudioService.Instance.PlaySfx(firstLinks[pickIdx]);
+                    if (!ev.LastPotCompleted && (ev.CupsCollected == 0 || ev.ComboStreak < 2))
+                        AudioService.Instance.PlaySfx(firstLinks[pickIdx]);
                     SpawnTransientSpine("effect_combo_flower_clear", new Vector3(0f, 1.55f, 0f), 0.66f, 1.35f, 92,
                         "combo_play", false, GodotFirstLinkSkins[pickIdx]);
                 }
@@ -1181,7 +1238,7 @@ namespace SortStreak.Modern
                 {
                     SpawnTransientSpine("effect_smart_move", new Vector3(0f, 1.35f, 0f), 0.69f, 1.35f, 90,
                         "Animation", false, "Smart Move!");
-                    AudioService.Instance.PlaySfx("smart_move");
+                    if (!firstLink) AudioService.Instance.PlaySfx("smart_move");
                 }
 
                 // Mechanics on touchdown - spawn IceShatter at exact thawed flower position!
@@ -1207,7 +1264,10 @@ namespace SortStreak.Modern
                     if (revIdx >= 0 && revIdx < fromRig.Flowers.Count)
                         fromRig.Flowers[revIdx].RevealFlipTimer = 0.30f;
                 }
-                GodotVfxLibrary.SpawnMysteryReveal(boardRoot, revealPos, 86);
+                var source = FindColumnSnapshot(_lastSnapshot, ev.FromSlot);
+                int revealed = ev.CutIndex - 1;
+                bool iced = source != null && revealed >= 0 && revealed < source.Ice.Length && source.Ice[revealed];
+                GodotVfxLibrary.SpawnMysteryReveal(boardRoot, revealPos, 86, iced);
             }
             if (ev.CreatedEmptyRope && FullJuiceEnabled && fromRig != null)
             {
@@ -1241,6 +1301,8 @@ namespace SortStreak.Modern
 
         public void TriggerSunlightMeltSequence()
         {
+            if (_rigs.Exists(r => r.Thawing))
+                AudioService.Instance.PlaySfx("frozen_pot_thaw");
             _sunlightClock = 0f;
             if (_sunlightQuad == null)
             {
@@ -1267,7 +1329,6 @@ namespace SortStreak.Modern
                 mr.sortingOrder = 96;
             }
             _sunlightQuad.SetActive(true);
-            AudioService.Instance.PlaySfx("ice_shatter");
         }
 
         private bool IsSlotHiddenByFlight(int slotId, int flowerIndex)
@@ -1295,14 +1356,49 @@ namespace SortStreak.Modern
             }
         }
 
+        public bool UndoBlockedByMotion => _isDragging || _flights.Count > 0 || _completionShows.Count > 0;
+        public bool IsUndoing => _flights.Exists(f => f.UndoLights != null);
+
+        public Vector3? UndoOrigin(int slot, int start, bool collected)
+        {
+            if (collected || !_rigBySlot.TryGetValue(slot, out var rig) ||
+                start >= rig.Flowers.Count || !rig.Flowers[start].Root.activeSelf) return null;
+            return rig.Flowers[start].Root.transform.position;
+        }
+
+        public void PlayUndo(Board.SegmentMove move, Vector3? origin)
+        {
+            var source = FindColumnSnapshot(_lastSnapshot, move.Source);
+            if (source == null || !_rigBySlot.TryGetValue(move.Source, out var rig)) return;
+            int cut = move.StartIndex;
+            int count = source.Flowers.Length - cut;
+            if (count <= 0) return;
+            if (!origin.HasValue && _rigBySlot.TryGetValue(move.Destination, out var basket))
+                origin = basket.PotSr.transform.position;
+            if (!origin.HasValue) return;
+
+            _selectedSlot = _selectedCut = -1;
+            var colors = new int[count];
+            var covered = new bool[count];
+            Array.Copy(source.Flowers, cut, colors, 0, count);
+            if (source.Covered.Length > cut)
+                Array.Copy(source.Covered, cut, covered, 0, Mathf.Min(count, source.Covered.Length - cut));
+            Vector3 home = rig.Root.transform.position + Vector3.down * ((FirstItemPx + cut * rig.SlotStepPx) / _ppu);
+            SpawnFlightVisual(colors, covered, origin.Value, home, 0.42f, 0.38f, 1f, 1f, false,
+                move.Source, cut, count, undo: true);
+            UpdateColumnsInPlace(_lastSnapshot);
+        }
+
         private void SpawnFlightVisual(int[] colors, bool[] covered, Vector3 fromWorld, Vector3 toWorld, float duration, float arcHeight,
-            float startScale, float endScale, bool shrinkAtEnd, int hideSlot = -1, int hideStartIndex = 0, int hideCount = 0, Action onComplete = null)
+            float startScale, float endScale, bool shrinkAtEnd, int hideSlot = -1, int hideStartIndex = 0, int hideCount = 0, Action onComplete = null, bool undo = false)
         {
             var go = new GameObject("FlightRun");
             go.transform.SetParent(boardRoot, false);
             go.transform.position = fromWorld;
             go.transform.localScale = Vector3.one * startScale;
             float stepWorld = _slotStepPx / _ppu;
+            var lights = undo ? new SpriteRenderer[colors.Length] : null;
+            var glow = undo ? GodotThemeCatalog.GetGodotSprite("et_glow_601", "et_shine_701") : null;
             for (int i = 0; i < colors.Length; i++)
             {
                 bool isCov = covered != null && i < covered.Length && covered[i];
@@ -1315,6 +1411,17 @@ namespace SortStreak.Modern
                 sr.sprite = sp;
                 if (!isCov) sr.sharedMaterial = GetItemRim(sp, colors[i]);
                 AddShadow(sr, 80, 0.05f);
+                if (glow != null)
+                {
+                    var light = new GameObject("UndoGlow").AddComponent<SpriteRenderer>();
+                    light.transform.SetParent(go.transform, false);
+                    light.transform.localPosition = fGo.transform.localPosition;
+                    light.transform.localScale = Vector3.one * (1.6f * _flowerTargetWorld / Mathf.Max(0.01f, glow.bounds.size.x));
+                    light.sprite = glow;
+                    light.sortingOrder = 95;
+                    light.color = Color.clear;
+                    lights[i] = light;
+                }
                 if (sp != null)
                 {
                     float mult = isCov ? 1f : GetBoardItemScaleMult(colors[i]);
@@ -1332,6 +1439,7 @@ namespace SortStreak.Modern
                 StartScale = startScale,
                 EndScale = endScale,
                 ShrinkAtEnd = shrinkAtEnd,
+                UndoLights = lights,
                 HideSlot = hideSlot,
                 HideStartIndex = hideStartIndex,
                 HideCount = hideCount,
@@ -1343,14 +1451,24 @@ namespace SortStreak.Modern
         {
             var go = new GameObject("HarvestQuotaFlight");
             go.transform.SetParent(boardRoot, false);
-            go.transform.position = fromWorld;
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sortingOrder = 92;
+            // Keep both ends of the flight in front of the tray until the HUD takes over.
+            if (HudCanvas != null && HudCanvas.renderMode == RenderMode.ScreenSpaceCamera)
+            {
+                sr.sortingLayerID = HudCanvas.sortingLayerID;
+                sr.sortingOrder = HudCanvas.sortingOrder + 1;
+                fromWorld.z = toWorld.z = HudCanvas.transform.position.z - 0.4f;
+            }
+            else sr.sortingOrder = 92;
+            go.transform.position = fromWorld;
             sr.sprite = IsSunItem(colorIdx) ? GodotThemeCatalog.GetSunPotSprite()
                 : !string.IsNullOrEmpty(rankGiftIcon) ? GodotThemeCatalog.GetRankGiftSprite(rankGiftIcon)
                 : null;
             if (sr.sprite == null) sr.sprite = GodotThemeCatalog.GetHarvestSprite(colorIdx, ActiveTheme);
-            float scale = _potTargetWorld / (sr.sprite != null ? Mathf.Max(0.2f, sr.sprite.bounds.size.x) : 1f);
+            bool rankGift = !string.IsNullOrEmpty(rankGiftIcon);
+            float widthFactor = BasketWidthFactor(IsSunItem(colorIdx), rankGift && rankGiftIcon != RankSeason.ParrotIcon,
+                !rankGift && ActiveTheme != BoardVisualTheme.FruitSwipeArt);
+            float scale = _potTargetWorld * widthFactor / (sr.sprite != null ? Mathf.Max(0.2f, sr.sprite.bounds.size.x) : 1f);
             go.transform.localScale = Vector3.one * scale;
 
             _flights.Add(new FlightVisual
@@ -1368,6 +1486,8 @@ namespace SortStreak.Modern
                 {
                     _pendingQuotaSlots.Remove(firstSlot);
                     OnQuotaHarvestArrived?.Invoke(_lastSnapshot);
+                    if (_lastSnapshot != null && _lastSnapshot.IsWon && _pendingQuotaSlots.Count == 0)
+                        _finalBasketHoldUntil = Time.unscaledTimeAsDouble + FinalBasketHoldSeconds;
                 }
             });
         }
@@ -1382,7 +1502,11 @@ namespace SortStreak.Modern
         private float GetBoardItemScaleMult(int colorIdx)
         {
             if (IsRankItem(colorIdx))
+            {
+                // The parrot's crest fills the square. Keep it within the fruit slot.
+                if (_lastSnapshot.RankCollectIcon == RankSeason.ParrotIcon) return 0.97f;
                 return ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 1.22f : 1.14f;
+            }
             return 1.0f;
         }
 
@@ -1743,6 +1867,92 @@ namespace SortStreak.Modern
             if (rootGo != null) Destroy(rootGo);
         }
 
+        // Combo_title03 keeps transparent margins of different widths around each word.
+        // Anchor each fruit and its two effect layers to the visible outline, in Spine units.
+        private static void AlignComboFruit(SkeletonAnimation banner, string skin)
+        {
+            if (banner.Skeleton == null || string.IsNullOrEmpty(skin) || skin == "Nice!") return;
+            var word = skin.TrimEnd('!').ToLowerInvariant();
+            var anchors = new List<(Spine.Bone bone, float x)>(15);
+            float unit = banner.SkeletonDataAsset.scale;
+
+            void AddLayer(string name, float x)
+            {
+                var bone = banner.Skeleton.FindBone(name);
+                if (bone != null) anchors.Add((bone, x * unit));
+            }
+
+            void Fruit(string id, float x)
+            {
+                string prefix = "flower_" + id + "_";
+                AddLayer(prefix + word, x);
+                AddLayer(prefix + "shadow_" + word, x);
+                AddLayer(prefix + "glow_" + word, x);
+            }
+
+            // 1 and 2 are the left and right fruit. The smaller accents use s and ss.
+            switch (word)
+            {
+                case "great":
+                    Fruit("1", -175); Fruit("2", 165);
+                    break;
+                case "excellent":
+                    Fruit("1", -239); Fruit("2", 239);
+                    break;
+                case "amazing":
+                    Fruit("1", -237); Fruit("2", 238); Fruit("1s", -225);
+                    break;
+                case "incredible":
+                    Fruit("1", -302); Fruit("2", 302); Fruit("1s", -283);
+                    break;
+                case "unstoppable":
+                    Fruit("1", -360); Fruit("2", 352); Fruit("1s", -359); Fruit("2s", 339);
+                    break;
+                case "legendary":
+                    Fruit("1", -309); Fruit("2", 303); Fruit("1s", -297); Fruit("2s", 299); Fruit("2ss", 289);
+                    break;
+                default: return;
+            }
+
+            // Spine keys the shadow and glow translations. Reapply X after each pose,
+            // preserving the authored bounce, rotation, opacity and vertical offsets.
+            banner.UpdateLocal += _ =>
+            {
+                foreach (var anchor in anchors) anchor.bone.X = anchor.x;
+            };
+            banner.Update(0f);
+        }
+
+        private static void AlignFirstLinkFruit(SkeletonAnimation banner, string skin)
+        {
+            if (banner.Skeleton == null) return;
+            // These four labels pop independently of their side icons. Measure the two
+            // visible half-widths separately, before their animated scales are applied.
+            string suffix, leftId, rightId;
+            float textRadius, fruitRadius;
+            switch (skin)
+            {
+                case "fullbloom":    suffix = "";  leftId = "";  rightId = "2"; textRadius = 370; fruitRadius = 41; break;
+                case "smartmove":    suffix = "2"; leftId = "3"; rightId = "4"; textRadius = 377; fruitRadius = 37; break;
+                case "nicelink":     suffix = "3"; leftId = "5"; rightId = "6"; textRadius = 294; fruitRadius = 44; break;
+                case "perfectmatch": suffix = "4"; leftId = "7"; rightId = "8"; textRadius = 444; fruitRadius = 42; break;
+                default: return;
+            }
+
+            var text = banner.Skeleton.FindBone("combo_fullbioom_main" + suffix);
+            var left = banner.Skeleton.FindBone("image_combo_fullbioom_flower" + leftId);
+            var right = banner.Skeleton.FindBone("image_combo_fullbioom_flower" + rightId);
+            if (text == null || left == null || right == null) return;
+            float unit = banner.SkeletonDataAsset.scale;
+            banner.UpdateLocal += _ =>
+            {
+                float edge = textRadius * Mathf.Abs(text.ScaleX) + 4f;
+                left.X = text.X - (edge + fruitRadius * Mathf.Abs(left.ScaleX)) * unit;
+                right.X = text.X + (edge + fruitRadius * Mathf.Abs(right.ScaleX)) * unit;
+            };
+            banner.Update(0f);
+        }
+
         private void SpawnTransientSpine(
             string key,
             Vector3 pos,
@@ -1761,6 +1971,8 @@ namespace SortStreak.Modern
                 skinName, queuedAnim, queuedLoop, timeScale, mixDuration);
             if (sa != null)
             {
+                if (key == "Combo_title03") AlignComboFruit(sa, skinName);
+                else if (key == "effect_combo_flower_clear") AlignFirstLinkFruit(sa, skinName);
                 _transientVfx.Add(sa.gameObject);
                 Destroy(sa.gameObject, lifeSec);
             }
@@ -1769,10 +1981,8 @@ namespace SortStreak.Modern
         private void Update()
         {
             if (boardRoot == null || !boardRoot.gameObject.activeInHierarchy) return;
-            // Rebuilding destroys active flights, so let the last move finish before resizing.
-            bool noticeChanged = _lastSnapshot != null && _lastSnapshot.IsDead != _noMovesLayout
-                && _flights.Count == 0 && _completionShows.Count == 0;
-            if (boardCamera != null && (noticeChanged || !Mathf.Approximately(boardCamera.aspect, _lastCameraAspect) || Screen.safeArea != _lastSafeArea))
+            if (boardCamera != null && !IsHarvesting &&
+                (!Mathf.Approximately(boardCamera.aspect, _lastCameraAspect) || Screen.safeArea != _lastSafeArea))
             {
                 _lastCameraAspect = boardCamera.aspect;
                 _lastSafeArea = Screen.safeArea;
@@ -2098,7 +2308,10 @@ namespace SortStreak.Modern
                         if (rig.PendingRefill)
                         {
                             rig.PendingRefill = false;
+                            if (rig.PendingRefillDepths != null)
+                                AudioService.Instance.PlaySfx("supply_pot_refill", .55f);
                             var depths = rig.PendingRefillDepths ?? Array.Empty<float>();
+                            rig.PendingRefillDepths = null;
                             rig.RefillMotion = new GodotRefillInplaceMotion(_colPitchPx, depths, rig.PendingRefillLocked, new Vector2(70f, rig.RopeLengthPx));
                         }
                     }
@@ -2123,10 +2336,10 @@ namespace SortStreak.Modern
                     baseDx = h => rp.x + GodotIntroMotion.RopeTipBend(rp.z, h / Mathf.Max(rig.RopeLengthPx, 1f), safeLen);
 
                     Vector4 pp = _introMotion.PotPose(i);
-                    rig.PotTransform.localPosition = new Vector3(pp.x / _ppu, _basketCenterY - pp.y / _ppu, 0f);
+                    rig.PotTransform.localPosition = new Vector3(pp.x / _ppu, ShelfSeatY + rig.PotFootHeight * pp.z - pp.y / _ppu, 0f);
                     rig.PotTransform.localRotation = Quaternion.Euler(0f, 0f, -_introMotion.PotRotationRad(i) * Mathf.Rad2Deg);
                     rig.PotTransform.localScale = new Vector3(rig.PotBaseScale, rig.PotBaseScale * pp.z, 1f);
-                    SetPotAlpha(rig, pp.w);
+                    SetPotAlpha(rig, pp.w, pp.y / _ppu);
                 }
                 else if (refill != null)
                 {
@@ -2139,10 +2352,10 @@ namespace SortStreak.Modern
 
                     Vector4 pp = refill.PotPose();
                     Vector2 pScale = refill.PotScale();
-                    rig.PotTransform.localPosition = new Vector3(pp.x / _ppu, _basketCenterY - pp.y / _ppu, 0f);
+                    rig.PotTransform.localPosition = new Vector3(pp.x / _ppu, ShelfSeatY + rig.PotFootHeight * pScale.y - pp.y / _ppu, 0f);
                     rig.PotTransform.localRotation = Quaternion.identity;
-                    rig.PotTransform.localScale = new Vector3(rig.PotBaseScale * pScale.x, rig.PotBaseScale * pScale.y, 1f);
-                    SetPotAlpha(rig, pp.w);
+                    rig.PotTransform.localScale = new Vector3(rig.PotBaseScale * Mathf.Min(pScale.x, MaxBasketWidthPulse), rig.PotBaseScale * pScale.y, 1f);
+                    SetPotAlpha(rig, pp.w, pp.y / _ppu);
                 }
                 else
                 {
@@ -2152,19 +2365,19 @@ namespace SortStreak.Modern
                     {
                         rig.RejectShakeTimer = Mathf.Max(0f, rig.RejectShakeTimer - dt);
                         float u = 1f - rig.RejectShakeTimer / 0.32f;
-                        rejectShakeX = Mathf.Sin(u * Mathf.PI * 4f) * (1f - u) * 0.11f;
+                        rejectShakeX = Mathf.Sin(u * Mathf.PI * 4f) * (1f - u) * _potTargetWorld * 0.025f;
                         rejectTint = Mathf.Sin(u * Mathf.PI) * 0.45f;
                     }
-                    rig.PotTransform.localPosition = new Vector3(rejectShakeX, _basketCenterY, 0f);
                     rig.PotTransform.localRotation = Quaternion.identity;
                     float popMult = 1f;
                     if (rig.PotPopTimer > 0f)
                     {
                         rig.PotPopTimer = Mathf.Max(0f, rig.PotPopTimer - dt);
                         float u = 1f - rig.PotPopTimer / 0.26f;
-                        popMult = 1f + 0.16f * Mathf.Sin(u * Mathf.PI);
+                        popMult = 1f + 0.05f * Mathf.Sin(u * Mathf.PI);
                     }
-                    rig.PotTransform.localScale = Vector3.one * (rig.PotBaseScale * popMult);
+                    rig.PotTransform.localPosition = new Vector3(rejectShakeX, ShelfSeatY + rig.PotFootHeight * popMult, 0f);
+                    rig.PotTransform.localScale = new Vector3(Mathf.Min(popMult, MaxBasketWidthPulse), popMult, 1f) * rig.PotBaseScale;
                     SetPotAlpha(rig, 1f);
                     if (rejectTint > 0.001f && rig.PotSr != null)
                         rig.PotSr.color = Color.Lerp(Color.white, new Color(1f, 0.52f, 0.48f, 1f), rejectTint);
@@ -2173,7 +2386,9 @@ namespace SortStreak.Modern
                     if (FullJuiceEnabled)
                     {
                         float phase = Time.unscaledTime * 1.45f + i * 1.18f;
-                        float breezeAmp = ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 3.4f : 1.8f;
+                        bool holding = rig.SlotId == _dragSourceSlot || rig.SlotId == _selectedSlot;
+                        rig.BreezeScale = Mathf.MoveTowards(rig.BreezeScale, holding ? RopeSpringSystem.ItemMotionScale : 1f, dt * 8f);
+                        float breezeAmp = (ActiveTheme == BoardVisualTheme.FruitSwipeArt ? 3.4f : 1.8f) * rig.BreezeScale;
                         float sway = (Mathf.Sin(phase) + 0.35f * Mathf.Sin(phase * 1.73f + 0.8f)) * breezeAmp;
                         float invLen = 1f / Mathf.Max(rig.RopeLengthPx, 1f);
                         baseDx = h =>
@@ -2237,7 +2452,8 @@ namespace SortStreak.Modern
                     if (!fv.Root.activeSelf) continue;
                     float hPx = FirstItemPx + f * rig.SlotStepPx;
                     float dxWorld = rig.RopeView.SampleWorldDx(hPx);
-                    float extraY = (isSelCol && _selectedCut >= 0 && f >= _selectedCut && !_isDragging) ? 0.12f : 0f;
+                    float extraY = (isSelCol && _selectedCut >= 0 && f >= _selectedCut && !_isDragging)
+                        ? (_selectedCut == 0 ? 0.12f : _selectionLiftWorld) : 0f;
 
                     if (_introMotion != null)
                     {
@@ -2326,8 +2542,25 @@ namespace SortStreak.Modern
                 // Silky EaseOutCubic (matches Godot drop snap feel)
                 float inv = 1f - t;
                 float u = fl.ShrinkAtEnd ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.32f, 1f, t)) : 1f - inv * inv * inv;
+                float arcTime = t;
+                if (fl.UndoLights != null)
+                {
+                    // A restored column can still be sliding into place after a basket clear.
+                    if (_rigBySlot.TryGetValue(fl.HideSlot, out var homeRig))
+                    {
+                        float height = FirstItemPx + fl.HideStartIndex * homeRig.SlotStepPx;
+                        fl.ToWorld = homeRig.Root.transform.position +
+                            new Vector3(homeRig.RopeView.SampleWorldDx(height), -height / _ppu, 0f);
+                    }
+                    // Light the group at rest, then fade the highlight as it returns.
+                    arcTime = Mathf.InverseLerp(0.20f, 1f, t);
+                    u = Mathf.SmoothStep(0f, 1f, arcTime);
+                    float alpha = Mathf.Min(1f, t / 0.16f) * (1f - u) * 0.68f;
+                    foreach (var light in fl.UndoLights)
+                        if (light != null) light.color = new Color(1f, 0.94f, 0.64f, alpha);
+                }
                 Vector3 pos = Vector3.Lerp(fl.FromWorld, fl.ToWorld, u);
-                pos.y += Mathf.Sin(t * Mathf.PI) * fl.ArcHeight;
+                pos.y += Mathf.Sin(arcTime * Mathf.PI) * fl.ArcHeight;
                 if (fl.Root != null)
                 {
                     fl.Root.transform.position = pos;
@@ -2361,11 +2594,17 @@ namespace SortStreak.Modern
             if (rig.Root.activeSelf != visible) rig.Root.SetActive(visible);
         }
 
-        private static void SetPotAlpha(ColumnRig rig, float alpha)
+        private static void SetPotAlpha(ColumnRig rig, float alpha, float verticalOffset = 0f)
         {
             if (rig == null) return;
             float a = Mathf.Clamp01(alpha);
             if (rig.PotSr != null) rig.PotSr.color = new Color(1f, 1f, 1f, a);
+            if (rig.PotShadow != null && rig.PotShadow.sprite != null)
+            {
+                float contact = Mathf.Clamp01(1f - Mathf.Abs(verticalOffset) / 0.28f);
+                rig.PotShadow.transform.localPosition = new Vector3(rig.PotTransform.localPosition.x, ShelfSeatY, 0f);
+                rig.PotShadow.color = new Color(1f, 1f, 1f, 0.5f * a * contact);
+            }
             if (rig.PotIceSr != null) rig.PotIceSr.color = new Color(1f, 1f, 1f, a);
             if (rig.RankBadgeSr != null) rig.RankBadgeSr.color = new Color(1f, 1f, 1f, 0.55f * a);
         }
@@ -2398,7 +2637,8 @@ namespace SortStreak.Modern
             root.transform.SetParent(boardRoot, false);
             root.transform.position = colWorldPos;
 
-            Vector3 potLocal = new Vector3(0f, _basketCenterY, 0f);
+            Vector3 potLocal = Vector3.up * (ShelfSeatY + source.PotFootHeight);
+            Instantiate(source.PotShadow, root.transform, false);
 
             // Preserve the original weave and both knots while the next rig is being populated.
             var oldRopeGo = new GameObject("OldRope");
@@ -2487,13 +2727,15 @@ namespace SortStreak.Modern
                 // 1:1 Godot: mid-level rank gift flies into its QuotaTray slot and waits there until level win!
                 SpawnHarvestQuotaFlight(colorIdx, potWorldOrigin, quotaDest, firstSlot, (ev.CollectedRankItem || wasRankPot) ? ev.RankItemIcon : null);
 
-                AudioService.Instance.PlaySfx("juice_burst_set1");
+                AudioService.Instance.PlaySfx("juice_burst");
+                if (ev.LastPotCompleted)
+                    AudioService.Instance.PlaySfx("last_pot_full_bloom");
                 HapticService.Instance.Trigger(HapticEvent.CupDone);
                 _cameraShake?.Shake(0.08f + Mathf.Min(ev.ComboStreak, 8) * 0.012f, 0.22f);
 
                 if (ev.ComboStreak >= 2)
                 {
-                    AudioService.Instance.PlayComboSfx(ev.ComboStreak);
+                    AudioService.Instance.PlayComboSfx(ev.ComboStreak, playVoice: !ev.LastPotCompleted);
                     HapticService.Instance.TriggerCombo(ev.ComboStreak);
                     string comboSkin = GodotComboSkins[Mathf.Clamp(ev.ComboStreak - 2, 0, GodotComboSkins.Length - 1)];
                     SpawnTransientSpine("Combo_title03", new Vector3(0f, 1.65f, 0f), 0.78f, 1.40f, 94, "Animation", false, comboSkin);
@@ -2505,7 +2747,7 @@ namespace SortStreak.Modern
                     _firstLinkPlayed = true;
                     SpawnTransientSpine("effect_combo_flower_clear", new Vector3(0f, 1.55f, 0f), 0.66f, 1.35f, 92,
                         "combo_play", false, "fullbloom");
-                    AudioService.Instance.PlaySfx("first_link_full_bloom");
+                    if (!ev.LastPotCompleted) AudioService.Instance.PlaySfx("first_link_full_bloom");
                 }
 
                 if (ev.LastPotCompleted && FullJuiceEnabled)
@@ -2556,8 +2798,9 @@ namespace SortStreak.Modern
                 // Swell pot & brighten flash halo as flowers pour in
                 if (sh.PotTransform != null)
                 {
-                    float swell = 1f + 0.24f * Mathf.Sin(intake * Mathf.PI);
-                    sh.PotTransform.localScale = Vector3.one * (sh.PotBaseScale * swell);
+                    float swell = 1f + 0.07f * Mathf.Sin(intake * Mathf.PI);
+                    sh.PotTransform.localPosition = Vector3.up * (ShelfSeatY + (sh.PotLocalPos.y - ShelfSeatY) * swell);
+                    sh.PotTransform.localScale = new Vector3(Mathf.Min(swell, MaxBasketWidthPulse), swell, 1f) * sh.PotBaseScale;
                 }
                 if (sh.FlashHaloSr != null)
                 {
@@ -2646,7 +2889,9 @@ namespace SortStreak.Modern
 
         private void HandlePointerInput()
         {
-            if (_lastSnapshot == null || _lastSnapshot.IsWon || _lastSnapshot.ShowTutorialIntro || _introMotion != null || boardCamera == null)
+            if (IsUndoing) return;
+            if (_lastSnapshot == null || _lastSnapshot.IsWon || _lastSnapshot.ShowTutorialIntro ||
+                _lastSnapshot.GuidedBooster != BoosterLesson.None || _introMotion != null || boardCamera == null)
                 return;
             // Ignore clicks over uGUI buttons/HUD
             if (!_isDragging && _dragSourceSlot < 0 &&
@@ -2716,7 +2961,7 @@ namespace SortStreak.Modern
                         else
                             _dragGrabOffset = Vector3.zero;
 
-                        AudioService.Instance.PlaySfx("juice_pick");
+                        AudioService.Instance.PlaySfx(AudioService.FruitSound(col.Flowers.Length - hitCut, true));
                         HapticService.Instance.Trigger(HapticEvent.PickUp);
                     }
                     else if (_selectedSlot >= 0)
@@ -2801,7 +3046,11 @@ namespace SortStreak.Modern
                                 }
                                 Vector3 homeSlot = r.Root.transform.position + new Vector3(0f, -(FirstItemPx + cut * r.SlotStepPx) / _ppu, 0f);
                                 SpawnFlightVisual(segColors, segCov, releaseGhostPos, homeSlot, 0.12f, 0.08f, 1f, 1f, false,
-                                    src, cut, len, () => TriggerLandingBounce(r, cut, len));
+                                    src, cut, len, () =>
+                                    {
+                                        AudioService.Instance.PlaySfx(AudioService.FruitSound(len, false), .65f);
+                                        TriggerLandingBounce(r, cut, len);
+                                    });
                             }
                         }
                         if (_lastSnapshot != null) UpdateColumnsInPlace(_lastSnapshot);

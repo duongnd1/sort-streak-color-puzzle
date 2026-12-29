@@ -309,6 +309,40 @@ MonoBehaviour:
     folder: tower_treasure_box
     skeletonData: {fileID: 11400000, guid: 360f86fb10c7f364a9ee83900a0dbe02, type: 2}
   audioClips:
+  - key: pick_light_1_2
+    clip: {fileID: 8300000, guid: 78ea54a3d2fae72a878756781e3d8bb8, type: 3}
+  - key: pick_medium_3_4
+    clip: {fileID: 8300000, guid: f21d0573f710eedec51e2bd9d8a9c8b2, type: 3}
+  - key: pick_heavy_5_plus
+    clip: {fileID: 8300000, guid: f8ce6534ea40fa14660cda7e95ef5c0d, type: 3}
+  - key: drop_light_1_2
+    clip: {fileID: 8300000, guid: ff6615847c64a820ccca9a50dec46049, type: 3}
+  - key: drop_medium_3_4
+    clip: {fileID: 8300000, guid: 345ef8457ae95bd4a433502982f2fad8, type: 3}
+  - key: drop_heavy_5_plus
+    clip: {fileID: 8300000, guid: f019a2d137f8dea0face6c80b506142d, type: 3}
+  - key: frozen_pot_thaw
+    clip: {fileID: 8300000, guid: b1f440f3fe66f29c3902882fabae8a17, type: 3}
+  - key: mystery_material_ice_reveal
+    clip: {fileID: 8300000, guid: 3b97b7e32fe19d27822bbdb0c6fda36c, type: 3}
+  - key: level_complete_spirited_1
+    clip: {fileID: 8300000, guid: 835355d3bb089870f57dfb2c3ea95709, type: 3}
+  - key: level_complete_spirited_2
+    clip: {fileID: 8300000, guid: de6e409a4766c5c9bab087529543f6df, type: 3}
+  - key: level_complete_spirited_3
+    clip: {fileID: 8300000, guid: cd8011f6fc03c48931db34c56fc28aaa, type: 3}
+  - key: finish_cart_appear_hard
+    clip: {fileID: 8300000, guid: 8e344be1781e9b1ab760fec617bf94e1, type: 3}
+  - key: record_break_praise
+    clip: {fileID: 8300000, guid: 0caefcecdeec6241df11cf6031881ac3, type: 3}
+  - key: last_pot_full_bloom
+    clip: {fileID: 8300000, guid: c803b45c42693795f96087eb18d1a064, type: 3}
+  - key: daily_first_win_praise_v2
+    clip: {fileID: 8300000, guid: e4fe4e9dea508921508d5343cb02cf77, type: 3}
+  - key: daily_win_checkin_appear
+    clip: {fileID: 8300000, guid: 3364993e3475b850ca9e071796c67965, type: 3}
+  - key: daily_win_checkin_chest_open
+    clip: {fileID: 8300000, guid: 08b6f6b9db6bb9ab51a3151fccc3bc34, type: 3}
   - key: button
     clip: {fileID: 8300000, guid: 6ebe25eb71d644f43b982c64191bf336, type: 3}
   - key: check_confirm
@@ -342,17 +376,17 @@ MonoBehaviour:
   - key: coin_fly
     clip: {fileID: 8300000, guid: e4f6e36648ad00a458b31f0b01f2cdc8, type: 3}
   - key: combo_amazing
-    clip: {fileID: 8300000, guid: 52d844542414ce14f865a760c52d6539, type: 3}
+    clip: {fileID: 8300000, guid: 27fb688739b9204479d87aac635bb21d, type: 3}
   - key: combo_excellent
-    clip: {fileID: 8300000, guid: f7396c394971eb546b48cb6e3032a327, type: 3}
+    clip: {fileID: 8300000, guid: fc597d6c4b9f4da4f87fcb78e8902226, type: 3}
   - key: combo_great
-    clip: {fileID: 8300000, guid: d2c51659492c97a4b8a53bf6a95100dd, type: 3}
+    clip: {fileID: 8300000, guid: 83d5315d27b0a3d4ebba57ebee3e67a7, type: 3}
   - key: combo_incredible
-    clip: {fileID: 8300000, guid: 427886c156eaa2d409b772d49a9609f0, type: 3}
+    clip: {fileID: 8300000, guid: a160ff3b357a5e941becc575e562abf9, type: 3}
   - key: combo_legendary
-    clip: {fileID: 8300000, guid: 085f4036f70ba5549b2164b817558320, type: 3}
+    clip: {fileID: 8300000, guid: 411e2c8ddf7461d49b8fde965ae2d4bd, type: 3}
   - key: combo_nice
-    clip: {fileID: 8300000, guid: bed2d5359a02aff4aaf592c5b5f82e79, type: 3}
+    clip: {fileID: 8300000, guid: bb36cae2d99735f47b0e5257ce758e54, type: 3}
   - key: combo_set1_level1
     clip: {fileID: 8300000, guid: bc237b2bdad44734a8fb970202d05e33, type: 3}
   - key: combo_set1_level2
@@ -370,7 +404,7 @@ MonoBehaviour:
   - key: combo_set1_level8
     clip: {fileID: 8300000, guid: 172df522f7357be47922258d300c15c8, type: 3}
   - key: combo_unstoppable
-    clip: {fileID: 8300000, guid: 0ad65d3b374d1094e8d77d22c4c4c3b0, type: 3}
+    clip: {fileID: 8300000, guid: f60b32c0116098640980970825caf399, type: 3}
   - key: daily_first_win_stamp
     clip: {fileID: 8300000, guid: e1ee00c5de3ed0b43bb419da22270de4, type: 3}
   - key: empty_rope_applaud

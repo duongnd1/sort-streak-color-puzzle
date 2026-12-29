@@ -17,6 +17,7 @@ namespace SortStreak
             public int source,cut,target;
         }
         public int id,rankBase,rankColor,iq;
+        public IqRound.Progress iqProgress;
         public string stamp,rankEvent,rankRound,uid;
         public string kind,variant,replacement,propUnlock;
         public int difficulty;
@@ -33,6 +34,7 @@ namespace SortStreak
         {
             var result=(CampaignRound)MemberwiseClone();
             result.actions=new List<Action>(actions);
+            result.iqProgress=iqProgress?.Copy();
             return result;
         }
     }
@@ -45,12 +47,14 @@ namespace SortStreak
 
         CampaignRound CaptureRound()
         {
+            roundIq.elapsedMs = RoundElapsedMs;
             return new CampaignRound
             {
                 id=CurrentLevelId,stamp=boardStamp,rankEvent=rankEvent,rankRound=rankRound,uid=activeUid,
-                variant=variantUid,replacement=replacedProp,propUnlock=propUnlock,
+                variant=variantUid,replacement=replacedProp,
                 kind=PlayingLevel.target.ToLowerInvariant(),difficulty=PlayingLevel.difficulty,
                 rankBase=rankBase,rankColor=rankColor,iq=verifiedRoundScoreIq,dead=wasDead,
+                iqProgress=roundIq.Copy(),
                 actions=new List<CampaignRound.Action>(accepted)
             };
         }
@@ -63,7 +67,6 @@ namespace SortStreak
             resumeRound=null;
             foreach(var step in saved.actions)
             {
-                var prior=verifiedOrder.ToArray();
                 if(step.source==-2 || step.source==-3)
                 {
                     var fill=verifiedPreview.BuildFill(step.cut,step.source==-3,step.target);
@@ -75,8 +78,7 @@ namespace SortStreak
                 }
                 if(step.source<0)
                 {
-                    var settings=new VerifiedBoard.AddRopeSettings{UnlockLevel=1,UsageLimit=10};
-                    if(verifiedPreview.AddRope(settings,step.cut,1)!=VerifiedMoveStatus.Applied)
+                    if(step.source != -1 || !verifiedPreview.RestoreRecordedRope(step.cut))
                         throw new InvalidOperationException("Invalid saved rope");
                     verifiedOrder.Add(verifiedPreview.Count-1);
                 }
@@ -85,26 +87,34 @@ namespace SortStreak
                     var move=new Board.SegmentMove(step.source,step.cut,step.target);
                     if(verifiedPreview.ExecuteTracked(move,out var effects)!=VerifiedMoveStatus.Applied)
                         throw new InvalidOperationException("Invalid saved move");
+                    verifiedOrderHistory.Push(verifiedOrder.ToArray());
                     verifiedOrder.RemoveAll(i=>verifiedPreview.Get(i)==null || Array.IndexOf(effects.ArrivalSlots,i)>=0);
                     verifiedOrder.AddRange(effects.ArrivalSlots);
                     foreach(var c in effects.Collections) quotaColors.Add(c.Color);
                 }
                 accepted.Add(step);
-                verifiedOrderHistory.Push(prior);
             }
-            verifiedRoundScoreIq=saved.iq;
+            if (saved.iqProgress != null && saved.iqProgress.goal == roundIq.goal && roundIq.goal > 0)
+                roundIq = saved.iqProgress.Copy();
+            else
+            {
+                // Legacy saves used a different scale. Rebuild from actual progress.
+                roundIq.steps = verifiedPreview.Moves;
+                roundIq.usedProp = saved.actions.Exists(a => a.source < 0);
+            }
+            roundIq.highWater = Mathf.Max(roundIq.highWater, verifiedPreview.Cups);
+            verifiedStartedAt = Time.unscaledTime - roundIq.elapsedMs / 1000f;
+            verifiedComboStreak = roundIq.streak;
+            verifiedCombo.Restore(roundIq.steps, verifiedPreview.Cups, roundIq.streak, roundIq.lastCupStep, roundIq.lastCupMs);
             wasDead=saved.dead;
             ResetMotion(false);
-            verifiedCombo?.SyncProgress(verifiedPreview.Moves,verifiedPreview.Cups);
         }
 
         RewardEconomy StageBooster()
         {
             if(!RecordsBoard) return Economy;
             var next=ledger.Begin();
-            return new RewardEconomy(
-                key=>key==RewardEconomy.HintStock ? Economy.Hints : next.Read(key),
-                next.Put,()=>stagedBooster=next);
+            return new RewardEconomy(next.Read, next.Put, () => stagedBooster = next);
         }
     }
 }

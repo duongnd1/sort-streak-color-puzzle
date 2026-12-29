@@ -7,13 +7,26 @@ namespace SortStreak
     {
         private RewardEconomy economy;
         private RewardEconomy Economy => economy ?? (economy =
-            new RewardEconomy(key => PlayerPrefs.GetInt(key,key==RewardEconomy.HintStock ? RewardEconomy.InitialHints :
-                key==RewardEconomy.UndoStock ? RewardEconomy.InitialUndos : 0),
+            new RewardEconomy(key => PlayerPrefs.GetInt(key, RewardEconomy.InitialStock(key)),
                 PlayerPrefs.SetInt, PlayerPrefs.Save));
+
+        private static void InitializeBoosterStock()
+        {
+            bool changed = false;
+            foreach (var key in new[] { RewardEconomy.UndoStock, RewardEconomy.HintStock, RewardEconomy.Tickets })
+            {
+                // A saved zero means the player has already spent their free uses.
+                if (PlayerPrefs.HasKey(key)) continue;
+                PlayerPrefs.SetInt(key, RewardEconomy.InitialStock(key));
+                changed = true;
+            }
+            if (changed) Security.SecureSaveGuard.CheckpointEconomy();
+        }
         private bool InCampaign => !TestingLevel && !specialMode && mainExpansionIndex >= 0 && mainExpansionSource == 0 && verifiedPreview != null;
         private int CurrentLevelId => mainExpansionSource==0 ? mainExpansionIndex+1 : mainExpansion.levels[mainExpansionIndex].id;
-        private int ownedRibbons, offerLevel, offerCount, finishCoins;
-        private int availableRibbons => ownedRibbons - verifiedPreview.AddedRopes;
+        private int offerLevel, finishCoins;
+        private bool CanAddLevelRope => verifiedPreview != null && !verifiedPreview.Won && !RopeLocked
+            && verifiedPreview.AddedRopes == 0 && verifiedPreview.Count < 10;
         private bool chapterCompleted, worldPrizePending;
         private float prizeStart, coinFlight = -10f, pieceStart = -10f;
         private int newPiece = -1, revealedPiece = -1;
@@ -32,35 +45,26 @@ namespace SortStreak
         {
             CancelPointer();
             offerLevel = BoosterId;
-            offerCount = ownedRibbons;
             overlay = Overlay.RibbonOffer;
         }
 
-        private bool AddPaidSlot()
+        private bool TryAddLevelRope()
         {
-            if (!PaidBoard || verifiedPreview.Won || verifiedPreview.Count >= 10 ||
-                pendingAction || Time.unscaledTime < verifiedFlightEnd) return false;
-            var rule = new VerifiedBoard.AddRopeSettings { UnlockLevel = 1, UsageLimit = 10 };
-            return verifiedPreview.AddRope(rule, Mathf.Max(4, GetMaxBoardCapacity()), 1) == VerifiedMoveStatus.Applied;
-        }
-
-        private void ApplyOwnedRibbon()
-        {
-            if (availableRibbons <= 0 || !AddPaidSlot()) return;
-            verifiedOrderHistory.Push(verifiedOrder.ToArray());
-            ShowVerifiedExtraRope();
+            if (!CanAddLevelRope) return false;
+            var rule = new VerifiedBoard.AddRopeSettings { UnlockLevel = 1, UsageLimit = 1 };
+            int capacity = mainExpansionIndex >= 0 && PlayingLevel != null && PlayingLevel.addRopeCapacity > 0
+                ? PlayingLevel.addRopeCapacity : Mathf.Max(4, GetMaxBoardCapacity());
+            return verifiedPreview.AddRope(rule, capacity, 1) == VerifiedMoveStatus.Applied;
         }
 
         private void BuyRibbon(bool useVoucher)
         {
             if (overlay != Overlay.RibbonOffer || !PaidBoard || BoosterId != offerLevel ||
-                ownedRibbons != offerCount || availableRibbons != 0) return;
+                !CanAddLevelRope || pendingAction || Time.unscaledTime < verifiedFlightEnd) return;
             overlay = Overlay.None;
-            if (!StageBooster().Purchase(offerLevel,offerCount,useVoucher,AddPaidSlot)) return;
-            ownedRibbons++;
-            verifiedOrderHistory.Push(verifiedOrder.ToArray());
-            InvalidateProgressCache();
+            if (!StageBooster().Purchase(offerLevel, 0, useVoucher, TryAddLevelRope)) return;
             ShowVerifiedExtraRope();
+            InvalidateProgressCache();
         }
 
         private void DrawRibbonOffer()
@@ -114,7 +118,11 @@ namespace SortStreak
             ShadowText(banner,UiText.Pick("DAILY","ĐIỂM DANH"),UiText.IsVi ? 10 : 12,Color.white);
             if (fsCoinStack) GUI.DrawTexture(new Rect(icon.center.x-16,icon.y+23,32,32),fsCoinStack,ScaleMode.ScaleToFit);
             if (claimReady) Surface(new Rect(icon.xMax-8,icon.y-6,14,14),Color.white,Color.red,7);
-            if (ClickButton(r)) overlay = Overlay.DailyCalendar;
+            if (ClickButton(r))
+            {
+                overlay = Overlay.DailyCalendar;
+                PlaySfx(Polish.PolishMaterialRegistry.Instance?.GetAudio("daily_win_checkin_appear"));
+            }
         }
 
         private void DrawCalendar()
@@ -150,7 +158,7 @@ namespace SortStreak
                     claimReady = false;
                     InvalidateProgressCache();
                     if (RewardEconomy.Prize(day) > 0) coinFlight = Time.unscaledTime;
-                    PlaySfx(collectTone);
+                    PlaySfx(Polish.PolishMaterialRegistry.Instance?.GetAudio("daily_win_checkin_chest_open") ?? collectTone);
                 }
                 overlay = Overlay.None;
             }

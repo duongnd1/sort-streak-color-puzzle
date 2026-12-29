@@ -70,6 +70,7 @@ namespace SortStreak.Modern
             _treeNotice.anchoredPosition = resting;
             fill.rectTransform.sizeDelta = new Vector2(596, 56);
             count.text = $"{tier.Threshold}/{tier.Threshold}";
+            AudioService.Instance.PlaySfx("tower_touch_reward", .75f);
             status.text = vi ? "Đủ chuỗi thắng để mở quà!" : "Streak reached! Gift unlocked!";
             for (float t = 0; t < 1.05f; t += Time.unscaledDeltaTime)
             {
@@ -84,14 +85,15 @@ namespace SortStreak.Modern
             prizes.SetParent(_treeNotice, false);
             prizes.anchoredPosition = new Vector2(-95, -82);
             status.gameObject.SetActive(false);
-            void Prize(int x, string path, int amount)
+            RectTransform Prize(int x, string path, int amount)
             {
-                CreateImg("RewardIcon", prizes, new Vector2(x - 62, 0), Vector2.one * 78,
+                var icon = CreateImg("RewardIcon", prizes, new Vector2(x - 62, 0), Vector2.one * 78,
                     GodotThemeCatalog.LoadResourceSprite(art + "UI/" + path));
                 CreateTmp("Amount", prizes, new Vector2(x + 54, 0), new Vector2(166, 64),
                     "+" + amount, 42, ink, false);
+                return icon.rectTransform;
             }
-            Prize(-138, "FruitHome/game_coin_icon", tier.Coins);
+            var coin = Prize(-138, "FruitHome/game_coin_icon", tier.Coins);
             Prize(122, tier.Hint > 0 ? "PlayHud/play_btn_hint" : "PlayHud/play_btn_undo", tier.Hint + tier.Undo);
             for (float t = 0; t < .3f; t += Time.unscaledDeltaTime)
             {
@@ -101,7 +103,7 @@ namespace SortStreak.Modern
                 yield return null;
             }
             prizes.localScale = gift.rectTransform.localScale = Vector3.one;
-            AudioService.Instance.PlaySfx("coin_fly");
+            GetComponent<ModernCoinFlights>()?.PlayTree(coin);
             yield return new WaitForSecondsRealtime(1.15f);
             for (float t = 0; t < .24f; t += Time.unscaledDeltaTime)
             {

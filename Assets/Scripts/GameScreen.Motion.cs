@@ -157,7 +157,8 @@ namespace SortStreak
                 CompletePendingFlightImpulse();
                 if (landingStrength > 0)
                 {
-                    PlaySfx(landingTone, 0.82f);
+                    // ModernBoardView plays the count-specific sound on visual touchdown.
+                    if (!IsModernBackendActive) PlaySfx(landingTone, 0.82f);
                     if (landingStrength == 2) HapticFeedback.HeavyTick();
                     else HapticFeedback.MediumTick();
                     landingStrength = 0;
@@ -185,7 +186,7 @@ namespace SortStreak
                 if (!active) return;
                 BeginCoinWin(now);
                 vfx.SpawnConfettiShower(canvasWidth, canvasHeight * 0.36f, 64);
-                PlaySfx(winTone != null ? winTone : collectTone, 0.9f);
+                if (!IsModernBackendActive) PlaySfx(winTone != null ? winTone : collectTone, 0.9f);
                 HapticFeedback.HeavyTick();
             }
         }
